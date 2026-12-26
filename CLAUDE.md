@@ -187,7 +187,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   clips (`<hero>.bytes`, format DCW1, with `_c`, `_n`, `_g` jpgs) and `fx.json`, which says per weapon id how it looks: flash,
   tracer, impact, what flies, and where a body holds it. `WeaponView` draws first person (it never moves the camera, so shots land on
   the crosshair), `HeldWeapon` other players' weapons, `WeaponFx` every effect as one mesh. The files are made by the scripts in
-  the project's art/hero-weapons-v1/scripts (`export.py`, `fxsrc.py`); tune effects in `fx.json`. `WeaponArtTests` checks them.
+  the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. `WeaponArtTests` checks them.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is
   up and no reveal status is. Turrets (objects with maxTargets), minions and Bastions skip a stealthed enemy
   (`DamageRules.IsHidden`); `CombatView` hides them beyond `Ruleset.stealthShimmerRange`. Firing (`WeaponRules.BeforeShot`)

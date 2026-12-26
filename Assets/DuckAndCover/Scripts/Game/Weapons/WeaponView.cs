@@ -38,6 +38,7 @@ namespace DuckAndCover.Game
         private HeroWeaponArt.Clip clip;
         private float clipTime;
         private float clipSpeed = 1f;
+        private float idleTime;
         private HeroWeaponArt.Pose[] current = new HeroWeaponArt.Pose[0];
         private HeroWeaponArt.Pose[] blendFrom = new HeroWeaponArt.Pose[0];
         private float blendLeft;
@@ -89,6 +90,7 @@ namespace DuckAndCover.Game
             }
             bones = new Transform[0];
             clip = null;
+            idleTime = 0f;
             blendLeft = 0f;
             guarding = false;
             sweep.Clear();
@@ -106,7 +108,7 @@ namespace DuckAndCover.Game
             {
                 bones[i] = new GameObject(art.bones[i].name).transform;
                 bones[i].SetParent(arms, false);
-                current[i] = art.Rest(i);
+                current[i] = PoseAt(i, 0f);
                 Place(i);
             }
             skin.sharedMesh = art.mesh;
@@ -234,9 +236,12 @@ namespace DuckAndCover.Game
                 clipTime += dt * clipSpeed;
                 if (clipTime >= clip.seconds && !guarding)
                 {
+                    // Every clip ends in the hold the idle starts from.
                     clip = null;
+                    idleTime = 0f;
                 }
             }
+            idleTime = Mathf.Repeat(idleTime + dt, art.idle.seconds);
             blendLeft = Mathf.Max(0f, blendLeft - dt);
             float old = Mathf.SmoothStep(0f, 1f, blendLeft / blendTotal);
             for (int i = 0; i < bones.Length; i++)
@@ -252,7 +257,7 @@ namespace DuckAndCover.Game
 
         HeroWeaponArt.Pose PoseAt(int bone, float time)
         {
-            return clip == null ? art.Rest(bone) : clip.At(time, bone, bones.Length);
+            return clip == null ? art.idle.At(idleTime, bone, bones.Length) : clip.At(time, bone, bones.Length);
         }
 
         void Place(int i)

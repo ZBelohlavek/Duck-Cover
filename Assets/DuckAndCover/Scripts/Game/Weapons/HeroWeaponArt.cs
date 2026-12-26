@@ -8,14 +8,13 @@ namespace DuckAndCover.Game
 {
     /// <summary>
     /// One hero's weapon and first-person arms, read from Data/Resources/HeroWeapons (format DCW1, written by
-    /// export.py in the project's art/hero-weapons-v1/scripts). Binary meshes and JPEGs need no Git LFS.
-    /// The mesh is modelled in camera space (x right, y up, z ahead) in its resting hold. Clips store each
-    /// bone's place at 60 frames a second.
+    /// export2.py in the project's art/hero-weapons-v2/scripts). Binary meshes and JPEGs need no Git LFS.
+    /// The mesh is modelled with the grip at the origin and the bore along z. Clips put each bone in camera
+    /// space (x right, y up, z ahead); the "idle" clip is the resting hold and loops.
     /// </summary>
     public class HeroWeaponArt
     {
         public const string Folder = "HeroWeapons/";
-        public const float FrameRate = 60f;
 
         public struct Bone
         {
@@ -59,6 +58,8 @@ namespace DuckAndCover.Game
         public Bone[] bones;
         public Socket[] sockets;
         public readonly Dictionary<string, Clip> clips = new Dictionary<string, Clip>();
+        /// <summary>The resting hold, with a slow breath.</summary>
+        public Clip idle;
         /// <summary>The weapon alone, in the frame of the hand that holds it: "gun", and "shield" or "bolt" for some.</summary>
         public readonly Dictionary<string, Mesh> parts = new Dictionary<string, Mesh>();
 
@@ -102,11 +103,6 @@ namespace DuckAndCover.Game
             };
         }
 
-        public Pose Rest(int bone)
-        {
-            return new Pose { position = bones[bone].pivot, rotation = Quaternion.identity, scale = 1f };
-        }
-
         public Socket Find(string name)
         {
             foreach (Socket socket in sockets)
@@ -121,7 +117,7 @@ namespace DuckAndCover.Game
 
         // ============================================================================
         // Reading the file
-        // Same order as export.py writes it.
+        // Same order as export2.py writes it.
         // ============================================================================
 
         static HeroWeaponArt Read(string id, byte[] bytes)
@@ -196,6 +192,7 @@ namespace DuckAndCover.Game
                     Clip clip = ReadClip(reader, art.bones.Length);
                     art.clips[clip.name] = clip;
                 }
+                art.idle = art.clips["idle"];
                 art.material = BuildMaterial(id);
                 return art;
             }
