@@ -137,7 +137,7 @@
     },
     {
       "id": "scrap_rifle",
-      "displayName": "Scrap Rifle",
+      "displayName": "Speargun",
       "kind": 0,
       "automatic": true,
       "fireInterval": 0.15,
@@ -275,22 +275,19 @@
     {
       "heroId": "",
       "weapons": [
-        "rifle",
-        "pistol"
+        "rifle"
       ]
     },
     {
       "heroId": "bulwark",
       "weapons": [
-        "shotgun",
-        "pistol"
+        "shotgun"
       ]
     },
     {
       "heroId": "lancer",
       "weapons": [
-        "rifle",
-        "pistol"
+        "rifle"
       ]
     },
     {
@@ -302,8 +299,7 @@
     {
       "heroId": "rigger",
       "weapons": [
-        "smg",
-        "pistol"
+        "smg"
       ]
     },
     {

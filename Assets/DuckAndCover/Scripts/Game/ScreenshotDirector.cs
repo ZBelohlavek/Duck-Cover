@@ -57,6 +57,16 @@ namespace DuckAndCover.Game
             new Shot("11d-vampire", DummyVampireGrabs, 1.0f),
             new Shot("12-hero-hud", LevelUpAndLook, 1.2f),
             new Shot("12b-bars", AllyAndEnemyBars, 0.8f),
+            // Every hero's weapon in first person while it fires, then the bodies that hold them.
+            new Shot("12f-fp-lancer", () => FireInHand("rifle"), 0.7f),
+            new Shot("12g-fp-mender", () => FireInHand("mender_sidearm"), 0.7f),
+            new Shot("12h-fp-rigger", () => FireInHand("smg"), 0.7f),
+            new Shot("12i-fp-skulk", () => FireInHand("scrap_rifle"), 0.7f),
+            new Shot("12j-fp-bulwark", () => FireInHand("shotgun"), 0.45f),
+            new Shot("12k-fp-nocturne", () => FireInHand("blood_darts"), 0.7f),
+            new Shot("12l-fp-gashrak", () => FireInHand("greataxe"), 0.45f),
+            new Shot("12m-fp-bolete", () => FireInHand("spore_bombs"), 0.7f),
+            new Shot("12n-held-weapons", DummiesHoldWeapons, 0.8f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -720,6 +730,49 @@ namespace DuckAndCover.Game
                 if (hits == 0) Debug.LogError("Duck and Cover: the capture fired " + shots + " shots at a dummy and the server counted no hits.");
                 else Debug.Log("Duck and Cover: capture shots hit " + hits + " times.");
             }));
+        }
+
+        /// <summary>Give the player a weapon and keep the trigger down until the shot is taken.</summary>
+        static void FireInHand(string weaponId)
+        {
+            var runner = SessionRunner.Instance;
+            var view = CombatView.Instance;
+            if (runner == null || runner.Combat == null || runner.Client == null || view == null || view.Local == null) { Debug.LogError("Duck and Cover: the capture has no match to fire a weapon in."); return; }
+            HideTraits = true;
+            view.Local.freeCamera = false;
+            var given = runner.Combat.Weapons.SetLoadout(runner.Client.PlayerId, new[] { weaponId });
+            if (!given.IsAccepted) Debug.LogError("Duck and Cover: the capture could not hand out '" + weaponId + "': " + given.reason);
+            view.StartCoroutine(HoldTrigger(view.Local, weaponId));
+        }
+
+        static IEnumerator HoldTrigger(LocalPlayer local, string weaponId)
+        {
+            int fired = 0;
+            float until = Time.realtimeSinceStartup + 0.75f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                if (local.FireOnce()) fired++;
+                yield return null;
+            }
+            if (fired == 0) Debug.LogError("Duck and Cover: the capture could not fire '" + weaponId + "'.");
+        }
+
+        /// <summary>The practice dummies side by side, each with another hero's weapon, seen from the front.</summary>
+        static void DummiesHoldWeapons()
+        {
+            var runner = SessionRunner.Instance;
+            if (runner == null || runner.Combat == null || runner.Client == null) return;
+            var mine = runner.Combat.Movement.Motion(runner.Client.PlayerId);
+            if (mine == null) return;
+            Vec3 ahead = MoveMath.Forward(mine.yaw), side = MoveMath.Right(mine.yaw);
+            string[] held = { "shotgun", "greataxe", "blood_darts", "scrap_rifle" };
+            for (int i = 0; i < held.Length; i++)
+            {
+                int dummy = CombatServer.FirstDummyId + i;
+                runner.Combat.Weapons.SetLoadout(dummy, new[] { held[i] });
+                runner.Combat.Movement.Teleport(dummy, mine.position + ahead * 4f + side * (1.6f * (i - 1.5f)), mine.yaw + 160f);
+            }
+            WatchFrom(mine.position.ToVector3() + Vector3.up * 1.8f, (mine.position + ahead * 4f).ToVector3() + Vector3.up * 1f);
         }
 
         /// <summary>Take the camera off the player and look at the scene from outside.</summary>

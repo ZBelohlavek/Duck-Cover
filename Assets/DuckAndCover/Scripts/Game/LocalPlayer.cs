@@ -60,7 +60,8 @@ namespace DuckAndCover.Game
         public const float ChoiceHoldSeconds = 0.35f;
 
         CharacterController controller;
-        Transform viewModel;
+        WeaponView weaponView;
+        bool wasReloading;
         CombatView view;
         SessionClient client;
         Ruleset rules;
@@ -112,7 +113,7 @@ namespace DuckAndCover.Game
         {
             Bind(null);
             ReleaseCursor();
-            if (viewModel != null) Destroy(viewModel.gameObject);
+            if (weaponView != null) Destroy(weaponView.gameObject);
             if (Instance == this) Instance = null;
         }
 
@@ -196,7 +197,7 @@ namespace DuckAndCover.Game
             if (Active == on) return;
             Active = on;
             controller.enabled = on;
-            if (viewModel != null) viewModel.gameObject.SetActive(on && !freeCamera);
+            if (weaponView != null) weaponView.gameObject.SetActive(on && !freeCamera);
             if (!on)
             {
                 ReleaseCursor();
@@ -237,7 +238,9 @@ namespace DuckAndCover.Game
             Report();
             bool stunned = unit != null && unit.HasStatus(AbilityLibrary.StunStatus);
             fireRate = unit == null ? 1f : Mathf.Max(0.1f, unit.stats.Get(StatIds.FireRate));
-            Weapons(keyboard, mouse, focused, snapshot.Weapons(me.id), stunned || WeaponHeldBack(unit));
+            bool shieldUp = WeaponHeldBack(unit);
+            if (weaponView != null) weaponView.Guard(shieldUp);
+            Weapons(keyboard, mouse, focused, snapshot.Weapons(me.id), stunned || shieldUp);
             Abilities(keyboard, focused, unit);
             Choices(keyboard, focused, snapshot, me);
         }
@@ -518,33 +521,46 @@ namespace DuckAndCover.Game
         {
             var cam = Camera.main;
             if (cam == null) return;
-            if (viewModel == null) viewModel = BuildViewModel(cam.transform);
-            if (viewModel.gameObject.activeSelf == freeCamera) viewModel.gameObject.SetActive(!freeCamera);
+            if (weaponView == null) weaponView = WeaponView.Create(cam.transform);
+            if (weaponView.gameObject.activeSelf == freeCamera) weaponView.gameObject.SetActive(!freeCamera);
             if (freeCamera) return;
             cam.transform.SetPositionAndRotation(transform.position + Vector3.up * eyeHeight, Quaternion.Euler(pitch, yaw, 0f));
         }
 
-        static Transform BuildViewModel(Transform camera)
-        {
-            var root = new GameObject("ViewModel").transform;
-            root.SetParent(camera, false);
-            root.localPosition = new Vector3(0.22f, -0.2f, 0.45f);
-            var dark = new Color(0.10f, 0.11f, 0.13f);
-            Paint.Block(root, "Barrel", new Vector3(0f, 0.03f, 0.18f), new Vector3(0.05f, 0.05f, 0.5f), dark, false);
-            Paint.Block(root, "Body", new Vector3(0f, 0f, -0.05f), new Vector3(0.07f, 0.11f, 0.32f), new Color(0.93f, 0.78f, 0.25f), false);
-            Paint.Block(root, "Grip", new Vector3(0f, -0.1f, -0.12f), new Vector3(0.05f, 0.14f, 0.07f), dark, false);
-            return root;
-        }
-
-        /// <summary>Where shots leave from on screen: the end of the gun in the player's hands.</summary>
+        /// <summary>Where shots leave from on screen: the end of the weapon in the player's hands.</summary>
         public Vector3 Muzzle
         {
             get
             {
-                var cam = Camera.main;
-                if (viewModel != null) return viewModel.TransformPoint(new Vector3(0f, 0.03f, 0.45f));
-                return cam != null ? cam.transform.position : transform.position;
+                if (weaponView != null && weaponView.gameObject.activeSelf) return weaponView.Muzzle;
+                return transform.position + Vector3.up * eyeHeight;
             }
+        }
+
+        /// <summary>Move the arms and draw the blade's streak. CombatView calls it once the camera is in place.</summary>
+        public void DrawWeapon(Camera cam, WeaponFx fx)
+        {
+            if (!Active || freeCamera || weaponView == null || weaponView.Look == null) return;
+            float speed = controller.isGrounded ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
+            weaponView.Tick(cam, yaw, pitch, speed, Sprinting);
+            weaponView.DrawSweep(fx);
+        }
+
+        /// <summary>The flash at the end of the player's own weapon. It rides on the camera, so turning doesn't leave it behind.</summary>
+        public void DrawFlash(WeaponFx fx, WeaponLook look)
+        {
+            var cam = Camera.main;
+            if (cam == null || !Active || freeCamera || weaponView == null) return;
+            fx.EmitOnCamera(look.flash, cam.transform.InverseTransformPoint(Muzzle), weaponView.EffectScale);
+        }
+
+        void HoldWeapon(WeaponDef def, WeaponState state)
+        {
+            if (weaponView == null) return;
+            weaponView.Show(WeaponLooks.Current.ForWeapon(def.id));
+            if (state.Reloading && !wasReloading) weaponView.Reload(state.reloadLeft);
+            else if (!state.Reloading && wasReloading) weaponView.StopReload();
+            wasReloading = state.Reloading;
         }
 
         void Report()
@@ -574,6 +590,7 @@ namespace DuckAndCover.Game
             if (unacknowledged == 0) { shotBaseline = state.shotsFired; shotsSent = 0; }
             if (wantedSlot == state.current) wantedSlot = -1;
 
+            HoldWeapon(def, state);
             WeaponName = def.displayName;
             Magazine = state.CurrentMagazine > 0 ? state.CurrentMagazine : def.magazine;
             Reloading = state.Reloading;
@@ -635,8 +652,8 @@ namespace DuckAndCover.Game
             Vec3 direction = MoveMath.AimDirection(yaw, pitch);
             // The tick this player is looking at: other players are drawn a little in the past.
             client.Send(new FireCommand { weaponId = def.id, origin = origin, direction = direction, tick = view != null ? view.RenderTick : 0 });
-            if (view != null && def.kind == WeaponKind.Hitscan) view.DrawOwnShot(def, origin, direction, Muzzle);
-            if (view != null && def.kind == WeaponKind.Melee) view.DrawSwing(client.PlayerId, def.range, def.arcDegrees, origin, direction);
+            if (weaponView != null) weaponView.Fire(def.fireInterval / fireRate);
+            if (view != null && def.kind == WeaponKind.Hitscan) view.DrawOwnShot(def, origin, direction, HealRounds);
             return true;
         }
 

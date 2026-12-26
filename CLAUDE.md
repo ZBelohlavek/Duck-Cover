@@ -183,6 +183,11 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   (`Ruleset.abilityCooldownFloor`/`Ceiling`; cooldown-rate stats can't beat the floor; anything shorter needs
   `AbilityDef.shortCooldownReason`), no single ability kills a full-health hero, and area damage stays below
   single-target damage. `AbilityRulesTests` checks every hero in the data; `report abilities` prints the table.
+- Weapon art (`Game/Weapons/`): one weapon per hero, no sidearms. `Data/Resources/HeroWeapons` holds each hero's arms, weapon and
+  clips (`<hero>.bytes`, format DCW1, with `_c`, `_n`, `_g` jpgs) and `fx.json`, which says per weapon id how it looks: flash,
+  tracer, impact, what flies, and where a body holds it. `WeaponView` draws first person (it never moves the camera, so shots land on
+  the crosshair), `HeldWeapon` other players' weapons, `WeaponFx` every effect as one mesh. The files are made by the scripts in
+  the project's art/hero-weapons-v1/scripts (`export.py`, `fxsrc.py`); tune effects in `fx.json`. `WeaponArtTests` checks them.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is
   up and no reveal status is. Turrets (objects with maxTargets), minions and Bastions skip a stealthed enemy
   (`DamageRules.IsHidden`); `CombatView` hides them beyond `Ruleset.stealthShimmerRange`. Firing (`WeaponRules.BeforeShot`)

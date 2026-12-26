@@ -6,7 +6,7 @@ namespace DuckAndCover.Game
     /// <summary>
     /// The stand-in hero body until real models arrive: legs, torso and head built from the same
     /// numbers as the hitboxes (so what you see is what you can hit), in the team's colour, with a
-    /// dark visor and a gun to show which way it faces, and an <see cref="OverheadBar"/> (health and level).
+    /// dark visor and its real weapon to show which way it faces, and an <see cref="OverheadBar"/> (health and level).
     /// It has no colliders: hits are decided by the rules, not by physics.
     /// </summary>
     public class PlaceholderBody : MonoBehaviour
@@ -15,6 +15,9 @@ namespace DuckAndCover.Game
         public static readonly Color TeamB = new Color(0.95f, 0.55f, 0.20f);
         static readonly Color Dark = new Color(0.08f, 0.09f, 0.11f);
         const float BarWidth = 1.05f;
+
+        /// <summary>The weapon in this body's hands. CombatView says which one and when it fires.</summary>
+        public HeldWeapon Weapon { get; private set; }
 
         Transform figure;
         OverheadBar bar;
@@ -43,9 +46,9 @@ namespace DuckAndCover.Game
             Capsule("Legs", r.legsBottom, r.legsTop, r.legsRadius, trim);
             Capsule("Torso", r.torsoBottom, r.torsoTop, r.torsoRadius, main);
             Paint.Shape(PrimitiveType.Sphere, figure, "Head", new Vector3(0f, r.headHeight, 0f), Vector3.one * (r.headRadius * 2f), main, false);
-            // A full-face visor and a gun, both pointing the way the body faces (+z).
+            // A full-face visor and the weapon in hand, both pointing the way the body faces (+z).
             Paint.Block(figure, "Visor", new Vector3(0f, r.headHeight + 0.02f, r.headRadius * 0.75f), new Vector3(r.headRadius * 1.5f, r.headRadius * 0.7f, r.headRadius * 0.7f), Dark, false);
-            Paint.Block(figure, "Gun", new Vector3(r.torsoRadius * 0.8f, r.torsoTop - 0.12f, r.torsoRadius + 0.25f), new Vector3(0.09f, 0.12f, 0.7f), Dark, false);
+            Weapon = HeldWeapon.Create(figure);
 
             bar = OverheadBar.Create(transform, new Vector3(0f, r.standHeight + 0.4f, 0f), BarWidth, PhysicsWorld.PlayerLayer);
 

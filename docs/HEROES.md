@@ -156,7 +156,7 @@ harmful effect.
 
 ## Skulk (striker)
 
-Health 200. Weapon: Scrap Rifle, his only gun (automatic, 22 damage a round, 20 rounds). A goblin jungler: fast in the
+Health 200. Weapon: Speargun (quick short bolts: automatic, 22 damage a bolt, 20 bolts). A goblin jungler: fast in the
 jungle, fed by camp kills, and finishing enemies up close with a knife that gets sharper with every kill.
 
 - **E: Shrapnel Charge.** Toss a charge up to 8 m ahead. After 0.6 seconds it bursts, dealing 40 damage to each enemy within 3 m. Cooldown 14 s.
@@ -281,7 +281,7 @@ as `Tests/CoreSim/Tests/WaveKitTests.cs` checks it:
   Bloom Cap heals his own minions.
 - **Gashrak** cleaves: every swing hits every minion in front of him, so he clears a wave fastest of all from up
   close, but has to walk into it to do so.
-- **Skulk** clears with the Scrap Rifle and Shrapnel Charge, and every minion his knife finishes notches it for the match.
+- **Skulk** clears with the Speargun and Shrapnel Charge, and every minion his knife finishes notches it for the match.
 - **Gashrak** cleaves: every swing hits every minion in front of him, so he clears a wave fastest of all from up
   close, but has to walk into it to do so.
 - **Rigger** slips past a lane: minions and Bastions don't shoot him while he is cloaked, so he can get behind a wave
