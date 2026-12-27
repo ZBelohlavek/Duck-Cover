@@ -105,6 +105,12 @@ namespace DuckAndCover.Core
                 if (t.shape == Shapes.Ray && t.range <= 0f) errors.Add(w + "a ray needs a range");
                 if (t.shape == Shapes.Sphere && t.radius <= 0f) errors.Add(w + "a sphere needs a radius");
                 if (t.shape == Shapes.Arc && (t.range <= 0f || t.spreadDegrees <= 0f)) errors.Add(w + "an arc needs a range and a spreadDegrees");
+                if (t.shape == Shapes.Hook)
+                {
+                    if (t.range <= 0f || t.radius <= 0f || t.speed <= 0f) errors.Add(w + "a hook needs a range, a radius and a speed");
+                    if (t.count != 1 || t.needsTarget || a.held || !string.IsNullOrEmpty(a.scriptId)) errors.Add(w + "a hook can't have a count, needsTarget, a script, or be held");
+                }
+                else if (t.speed != 0f) errors.Add(w + "speed only works on a hook");
                 if (t.shape == Shapes.Sphere && t.origin == Origins.AimPoint && t.range <= 0f) errors.Add(w + "an aimed sphere needs a range");
                 if (t.ground && (t.shape != Shapes.Sphere || t.origin != Origins.AimPoint)) errors.Add(w + "ground only works on an aimed sphere");
                 if (t.count < 1) errors.Add(w + "count must be at least 1");
@@ -205,6 +211,7 @@ namespace DuckAndCover.Core
                         break;
                     case EffectKinds.Push:
                         if (e.amount <= 0f && e.lift <= 0f) errors.Add(x + "needs a distance (amount) or a lift");
+                        if (e.speed < 0f) errors.Add(x + "speed can't be negative");
                         if (e.lift < 0f) errors.Add(x + "lift can't be negative");
                         if (!PushDirections.IsKnown(e.direction)) errors.Add(x + "unknown direction '" + e.direction + "'");
                         break;

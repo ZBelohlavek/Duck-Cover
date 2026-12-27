@@ -27,9 +27,9 @@ namespace DuckAndCover.Core
         }
 
         /// <summary>A caster's ray: through their own team's barriers when the world can tell (see <see cref="ICasterQuery"/>).</summary>
-        bool CastRay(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit)
+        bool CastRay(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit, Func<int, bool> passThrough = null)
         {
-            if (world is ICasterQuery q) return q.RaycastFor(casterId, origin, dir, max, tick, out hit);
+            if (world is ICasterQuery q) return q.RaycastFor(casterId, origin, dir, max, tick, out hit, passThrough);
             return world.Raycast(origin, dir, max, tick, out hit);
         }
 
@@ -73,6 +73,10 @@ namespace DuckAndCover.Core
                         var c = center + new Vec3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) * radius;
                         areas.Add(Query(c, radius, t.affects, casterId, team, t.maxTargets, tick));
                     }
+                    break;
+
+                case Shapes.Hook: // catches someone on its way (TickHooks), not now
+                    areas.Add(new EffectArea { point = origin + dir * t.range });
                     break;
 
                 case Shapes.Arc:

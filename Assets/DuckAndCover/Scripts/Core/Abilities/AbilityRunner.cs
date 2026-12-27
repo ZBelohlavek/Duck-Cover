@@ -253,6 +253,7 @@ namespace DuckAndCover.Core
             string why = UseCheck == null ? null : UseCheck(playerId, def.id);
             if (!string.IsNullOrEmpty(why)) return CommandResult.Reject(why);
             if (IsSilenced(playerId) && !def.breaksControl) return CommandResult.Reject(IsStunned(playerId) ? "stunned" : "silenced");
+            if (IsRooted(playerId) && !def.breaksControl && MovesCaster(Resolved(unit, s.abilityId))) return CommandResult.Reject("rooted");
             foreach (var other in unit.slots) if (other.casting) return CommandResult.Reject("already casting");
             if (s.charges <= 0) return CommandResult.Reject("on cooldown");
             if (!string.IsNullOrEmpty(def.scriptId) && !scripts.ContainsKey(def.scriptId)) return CommandResult.Reject("script '" + def.scriptId + "' is not registered");
@@ -307,6 +308,7 @@ namespace DuckAndCover.Core
             s.aimOrigin = use.aimOrigin;
             s.aimDirection = dir;
             s.castTick = use.tick;
+            TryGetPosition(unit.playerId, out s.castFrom);
 
             IAbility script = null;
             if (!string.IsNullOrEmpty(def.scriptId))
@@ -364,12 +366,30 @@ namespace DuckAndCover.Core
                 chargesLeft = s.charges, rechargeLeft = s.rechargeLeft,
             });
 
+            if (def.targeting.shape == Shapes.Hook) { ThrowHook(unit, slotIndex, def); return; }
+
+            RunEffects(unit, s, ability, areas);
+
+            if (!string.IsNullOrEmpty(def.scriptId) && scripts.TryGetValue(def.scriptId, out var script))
+            {
+                script.Activate(Context(unit, slotIndex, ability, areas.ToArray()));
+                s.activeLeft = def.duration;
+            }
+        }
+
+        /// <summary>Apply an ability's effects to what it caught, and queue the delayed ones.</summary>
+        void RunEffects(HeroUnit unit, AbilitySlotState s, ResolvedAbility ability, List<EffectArea> areas)
+        {
+            var def = ability.def;
+            var team = Match.Player(unit.playerId).team;
+            int caught = 0;
+            foreach (var area in areas) caught += area.targets.Length;
             bool requery = def.targeting.shape == Shapes.Sphere;
             float radius = def.targeting.radius * Combat.Stat(unit.playerId, StatIds.AbilityRadius);
             foreach (var effect in def.effects)
             {
                 if (!ability.IsOn(effect)) continue;
-                if (effect.minTargets > 0 && all.Count < effect.minTargets) continue; // didn't catch enough
+                if (effect.minTargets > 0 && caught < effect.minTargets) continue; // didn't catch enough
                 var e = effect;
                 if (e.duration <= 0f && def.duration > 0f && LastsForAbility(e.kind))
                 {
@@ -394,12 +414,6 @@ namespace DuckAndCover.Core
                 }
                 RunEffect(e, unit.playerId, team, def.id, 0, s.aimDirection, areas, 1f, ability);
             }
-
-            if (!string.IsNullOrEmpty(def.scriptId) && scripts.TryGetValue(def.scriptId, out var script))
-            {
-                script.Activate(Context(unit, slotIndex, ability, areas.ToArray()));
-                s.activeLeft = def.duration;
-            }
         }
 
         /// <summary>
@@ -416,6 +430,14 @@ namespace DuckAndCover.Core
                 if (!string.IsNullOrEmpty(e.affects) && e.affects != Affects.Self) return false;
             }
             return true;
+        }
+
+        /// <summary>A dash or leap: someone rooted can't use it.</summary>
+        static bool MovesCaster(ResolvedAbility ability)
+        {
+            foreach (var e in ability.def.effects)
+                if (e != null && e.kind == EffectKinds.Push && e.affects == Affects.Self && ability.IsOn(e)) return true;
+            return false;
         }
 
         static bool LastsForAbility(string kind) =>
@@ -450,6 +472,7 @@ namespace DuckAndCover.Core
                 TickStatuses(unit, dt);
             }
             TickPending(dt);
+            TickHooks(dt);
             TickObjects(dt);
         }
 
@@ -504,6 +527,7 @@ namespace DuckAndCover.Core
                     var unit = Combat.Unit(down.playerId);
                     if (unit == null) return;
                     CancelCasts(unit, "eliminated");
+                    DropHooksOf(down.playerId);
                     for (int i = 0; i < unit.slots.Count; i++) Lower(unit, i, "lowered");
                     ClearStatuses(unit, "eliminated");
                     unit.ambushLeft = 0f;

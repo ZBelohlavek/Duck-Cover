@@ -237,10 +237,13 @@ steals their health and sweeps through a crowd to heal. Nocturne is a working na
 - **Left mouse: Blood Darts.** Each chop of a hand throws one red dart: 28 damage, four throws a second. Darts fly fast
   (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. No ammo
   and no reload: the throwing rhythm is the only limit.
-- **E: Grasping Claw.** A huge claw lunges up to 6 m where you aim and seizes the enemy nearest that spot (within 1.5 m):
-  45 damage, a 2 m pull toward him, and he steals 30 of their max health for 30 seconds (they lose it; he gains it, and
-  the health with it). Each grab refreshes the steal and adds to it, up to 3 times (90). A miss steals nothing. The
-  drain is a harmful effect, so a cleanse (Mender's Purge) gives it back. Cooldown 14 s.
+- **E: Grasping Claw.** After a 0.25 s wind-up he throws a huge claw on a tether of blood: up to 12 m along his aim at
+  30 m/s. It entangles the first enemy it hits (or passes within 0.6 m of) and drags them all the way in, at
+  20 m/s, to 1.2 m in front of him: 45 damage, no walking or dashing for 0.8 seconds (they can still shoot), and he
+  steals 30 of their max health for 30 seconds (they lose it; he gains it, and the health with it). Each grab refreshes
+  the steal and adds to it, up to 3 times (90). It flies through teammates; walls and enemy barriers stop it, minions get
+  in the way, and Bastions don't budge. A miss steals nothing. The drain and the entangling are harmful effects, so a
+  cleanse (Mender's Purge) ends both. Cooldown 14 s.
 - **F: Bat Swarm.** Burst into a cloud of bats and fly 7 m along your aim. For half a second he takes no damage and
   enemies can't put harmful effects on him. Cooldown 13 s.
 - **X: Crimson Sweep.** Rake the claws through everyone within 5 m in a 120 degree arc in front of him: 50 damage each,

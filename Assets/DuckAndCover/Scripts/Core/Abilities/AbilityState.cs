@@ -93,6 +93,24 @@ namespace DuckAndCover.Core
         }
     }
 
+    /// <summary>A hook in flight (<see cref="Shapes.Hook"/>): thrown, and not caught on anything yet.</summary>
+    [Serializable]
+    public class HookState
+    {
+        public int id;
+        public int ownerId = -1;
+        public TeamId team = TeamId.None;
+        /// <summary>The owner's slot and the ability it holds.</summary>
+        public int slot;
+        public string abilityId = "";
+        public Vec3 position;
+        public Vec3 direction;
+        /// <summary>Metres it can still fly.</summary>
+        public float metresLeft;
+
+        public HookState Clone() => (HookState)MemberwiseClone();
+    }
+
     /// <summary>
     /// Everything the Combat and Abilities rules know: each hero's unit, the objects in the world and
     /// the effects waiting on a delay. Plain data, copied into snapshots.
@@ -103,7 +121,9 @@ namespace DuckAndCover.Core
         public List<HeroUnit> units = new List<HeroUnit>();
         public List<ObjectState> objects = new List<ObjectState>();
         public List<PendingEffect> pending = new List<PendingEffect>();
+        public List<HookState> hooks = new List<HookState>();
         public int nextObjectId;
+        public int nextHookId = 1;
 
         public HeroUnit Unit(int playerId)
         {
@@ -122,7 +142,9 @@ namespace DuckAndCover.Core
             units = units.ConvertAll(u => u.Clone()),
             objects = objects.ConvertAll(o => o.Clone()),
             pending = pending.ConvertAll(p => p.Clone()),
+            hooks = hooks.ConvertAll(h => h.Clone()),
             nextObjectId = nextObjectId,
+            nextHookId = nextHookId,
         };
     }
 }

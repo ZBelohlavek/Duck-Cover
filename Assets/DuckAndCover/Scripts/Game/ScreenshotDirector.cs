@@ -503,7 +503,7 @@ namespace DuckAndCover.Game
 
         /// <summary>
         /// The Mender dummy becomes the vampire 4 m in front of the player, on the clear line the war chief came in
-        /// along (the war chief steps aside): seen through the player's eyes, Grasping Claw seizes them (stealing max
+        /// along (the war chief steps aside): seen through the player's eyes, Grasping Claw flies out, catches them and drags them in (stealing max
         /// health, so the health bar shortens) and he keeps throwing red Blood Darts until the shot is taken.
         /// </summary>
         static void DummyVampireGrabs()
@@ -537,7 +537,7 @@ namespace DuckAndCover.Game
                 local.LookAt(yaw, 6f);
             }
             CombatView.Instance.StartCoroutine(GrabThenThrow(runner, vampire, me));
-            CombatView.Instance.StartCoroutine(Expect(() => runner.Combat.Damage.Unit(me) != null && runner.Combat.Damage.Unit(me).HasStatus("vampire_drained"), 0.75f,
+            CombatView.Instance.StartCoroutine(Expect(() => runner.Combat.Damage.Unit(me) != null && runner.Combat.Damage.Unit(me).HasStatus("vampire_drained"), 0.9f,
                 "the player drained by Grasping Claw"));
         }
 
@@ -551,6 +551,7 @@ namespace DuckAndCover.Game
             if (!DummyCast(runner, vampire, 0, targetId, 0f)) Debug.LogError("Duck and Cover: the capture's vampire could not use Grasping Claw.");
             else
             {
+                yield return new WaitForSecondsRealtime(0.45f); // the wind-up and the claw's flight
                 var u = runner.Combat.Damage.Unit(targetId);
                 Debug.Log("Duck and Cover: the capture's vampire grabbed; the player has " + (u == null ? "no unit" : u.health.ToString("0") + " of "
                     + runner.Combat.Damage.MaxHealth(targetId).ToString("0") + " health" + (u.HasStatus("vampire_drained") ? ", drained" : ", not drained")) + ".");

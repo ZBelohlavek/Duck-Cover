@@ -8,7 +8,7 @@ namespace DuckAndCover.Game
     /// Draws what abilities do, from what the server sends (WP11): the objects heroes place
     /// (barriers and gates as walls in the owner's team colour, fields as discs on the ground, mines,
     /// sentries, drones as balls; shields and drones that ride on a hero follow the body drawn here), a flash where an ability lands (a disc for areas, a beam for rays), wind-ups, and
-    /// mines going off. Placeholder art; it decides nothing.
+    /// mines going off, and hooks (Nocturne's Grasping Claw) flying out on a tether and dragging in who they caught. Placeholder art; it decides nothing.
     ///
     /// Walls get a collider on the players' layer, so this machine's player bumps into them while the
     /// map's rays (<see cref="PhysicsWorld"/>) skip them: the rules keep their own copy for shots.
@@ -46,6 +46,8 @@ namespace DuckAndCover.Game
             client = next;
             foreach (var p in placed.Values) if (p.go != null) Destroy(p.go);
             placed.Clear();
+            foreach (var h in hooks.Values) if (h.go != null) Destroy(h.go);
+            hooks.Clear();
             if (client != null) client.Events.Subscribe(OnEvent);
         }
 
@@ -56,6 +58,7 @@ namespace DuckAndCover.Game
             var snapshot = client == null ? null : client.Snapshot;
             var state = snapshot == null ? null : snapshot.abilities;
             if (state == null) return;
+            DrawHooks(Time.deltaTime);
 
             scratch.Clear();
             scratch.AddRange(placed.Keys);
@@ -188,6 +191,134 @@ namespace DuckAndCover.Game
             return at;
         }
 
+        // ---- Hooks ----
+
+        /// <summary>Seconds a claw takes to come home after a miss, and the longest it stays on someone it caught.</summary>
+        const float HookReturnSeconds = 0.25f, HookHoldSeconds = 0.8f;
+        static readonly Color ClawColor = new Color(0.62f, 0.05f, 0.09f);
+        static readonly Color TetherColor = new Color(0.40f, 0.02f, 0.05f);
+
+        sealed class Hook
+        {
+            public GameObject go;
+            public Transform claw, tether;
+            public int ownerId, targetId = -1;
+            public Vector3 at, direction;
+            public float speed, metresLeft;
+            public bool ended;
+            /// <summary>After it ended: seconds until it is gone (coming home, or holding who it caught).</summary>
+            public float left;
+        }
+
+        readonly Dictionary<int, Hook> hooks = new Dictionary<int, Hook>();
+        readonly List<int> goneHooks = new List<int>();
+
+        void ThrowHook(HookThrownEvent thrown)
+        {
+            var root = new GameObject("Hook " + thrown.hookId);
+            root.transform.SetParent(transform, false);
+            var claw = new GameObject("Claw").transform;
+            claw.SetParent(root.transform, false);
+            Paint.Block(claw, "Palm", Vector3.zero, new Vector3(0.34f, 0.12f, 0.3f), ClawColor, false);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.18f + 0.12f * i;
+                var finger = Paint.Block(claw, "Finger" + i, new Vector3(x, 0.02f, 0.32f), new Vector3(0.07f, 0.07f, 0.4f), ClawColor, false);
+                finger.transform.localRotation = Quaternion.Euler(12f, x * 60f, 0f);
+            }
+            var thumb = Paint.Block(claw, "Thumb", new Vector3(0.24f, -0.03f, 0.12f), new Vector3(0.07f, 0.07f, 0.28f), ClawColor, false);
+            thumb.transform.localRotation = Quaternion.Euler(20f, 35f, 0f);
+            var tether = Paint.Block(root.transform, "Tether", Vector3.zero, Vector3.one, TetherColor, false).transform;
+            var h = new Hook
+            {
+                go = root, claw = claw, tether = tether, ownerId = thrown.playerId, at = thrown.origin.ToVector3(),
+                direction = thrown.direction.ToVector3(), speed = thrown.speed, metresLeft = thrown.range,
+            };
+            hooks[thrown.hookId] = h;
+            Place(h);
+        }
+
+        void EndHook(HookEndedEvent ended)
+        {
+            if (!hooks.TryGetValue(ended.hookId, out var h)) return;
+            h.ended = true;
+            h.at = ended.point.ToVector3();
+            h.targetId = ended.targetId;
+            h.left = ended.targetId >= 0 ? HookHoldSeconds : HookReturnSeconds;
+        }
+
+        /// <summary>Fly the claws between the server's two events: out along the aim, then home, or on whoever they caught until the drag is done.</summary>
+        void DrawHooks(float dt)
+        {
+            goneHooks.Clear();
+            foreach (var pair in hooks)
+            {
+                var h = pair.Value;
+                if (!h.ended)
+                {
+                    float step = Mathf.Min(h.speed * dt, h.metresLeft);
+                    h.metresLeft -= step;
+                    h.at += h.direction * step;
+                }
+                else
+                {
+                    if (h.targetId >= 0 && ChestOf(h.targetId, out Vector3 chest)) h.at = chest;
+                    else if (h.targetId >= 0) h.left = 0f; // they went down
+                    else h.at = Vector3.Lerp(h.at, HandOf(h), Mathf.Clamp01(dt / Mathf.Max(0.01f, h.left)));
+                    h.left -= dt;
+                    if (h.left <= 0f) { goneHooks.Add(pair.Key); continue; }
+                }
+                Place(h);
+            }
+            foreach (int id in goneHooks)
+            {
+                if (hooks[id].go != null) Destroy(hooks[id].go);
+                hooks.Remove(id);
+            }
+        }
+
+        /// <summary>The claw where it is now, pointing away from the hand, with the tether stretched between them.</summary>
+        void Place(Hook h)
+        {
+            Vector3 hand = HandOf(h);
+            Vector3 along = h.at - hand;
+            float length = along.magnitude;
+            var turn = Quaternion.LookRotation(length > 0.05f ? along.normalized : h.direction);
+            h.claw.SetPositionAndRotation(h.at, turn);
+            h.tether.gameObject.SetActive(length > 0.05f);
+            h.tether.SetPositionAndRotation((hand + h.at) * 0.5f, turn);
+            h.tether.localScale = new Vector3(0.05f, 0.05f, length);
+        }
+
+        /// <summary>The thrower's left hand, held out along the throw.</summary>
+        Vector3 HandOf(Hook h)
+        {
+            var view = CombatView.Instance;
+            if (view == null || !view.DrawnFeet(h.ownerId, out Vector3 feet)) return h.at;
+            Vector3 flat = new Vector3(h.direction.x, 0f, h.direction.z);
+            flat = flat.sqrMagnitude < 1e-6f ? Vector3.forward : flat.normalized;
+            Vector3 left = new Vector3(-flat.z, 0f, flat.x);
+            return feet + Vector3.up * 1.3f + flat * 0.45f + left * 0.25f;
+        }
+
+        /// <summary>The chest of a player or unit as drawn here (units: as last sent). False when they are gone.</summary>
+        bool ChestOf(int id, out Vector3 chest)
+        {
+            chest = Vector3.zero;
+            if (!UnitIds.IsUnit(id))
+            {
+                var view = CombatView.Instance;
+                if (view == null || !view.DrawnFeet(id, out Vector3 feet)) return false;
+                chest = feet + Vector3.up * 1.1f;
+                return true;
+            }
+            var units = client == null || client.Snapshot == null ? null : client.Snapshot.units;
+            if (units == null) return false;
+            foreach (var u in units)
+                if (u.id == id) { chest = u.position.ToVector3() + Vector3.up; return true; }
+            return false;
+        }
+
         // ---- Flashes ----
 
         void OnEvent(GameEvent e)
@@ -196,6 +327,12 @@ namespace DuckAndCover.Game
             {
                 case AbilityUsedEvent used:
                     Landed(used);
+                    break;
+                case HookThrownEvent thrown:
+                    ThrowHook(thrown);
+                    break;
+                case HookEndedEvent ended:
+                    EndHook(ended);
                     break;
                 case AbilityCastStartedEvent cast:
                 {

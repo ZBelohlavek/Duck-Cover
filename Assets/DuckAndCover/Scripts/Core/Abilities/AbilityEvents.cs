@@ -31,7 +31,11 @@ namespace DuckAndCover.Core
         public string reason;
     }
 
-    /// <summary>An ability landed: its effects were applied on this tick (delayed effects follow).</summary>
+    /// <summary>
+    /// An ability landed: its effects were applied on this tick (delayed effects follow). A hook
+    /// (<see cref="Shapes.Hook"/>) has only been thrown: nobody is caught yet, and what it does follows its
+    /// <see cref="HookEndedEvent"/>.
+    /// </summary>
     public sealed class AbilityUsedEvent : GameEvent
     {
         public int playerId;
@@ -46,6 +50,32 @@ namespace DuckAndCover.Core
         /// <summary>Charges left and seconds until the next one, so clients needn't wait for a snapshot.</summary>
         public int chargesLeft;
         public float rechargeLeft;
+    }
+
+    /// <summary>A hook flew out (<see cref="Shapes.Hook"/>). Clients fly their own copy until its <see cref="HookEndedEvent"/>.</summary>
+    public sealed class HookThrownEvent : GameEvent
+    {
+        public int hookId;
+        public int playerId;
+        public string abilityId;
+        public Vec3 origin;
+        public Vec3 direction;
+        /// <summary>Metres a second, and how many metres it can fly.</summary>
+        public float speed;
+        public float range;
+    }
+
+    /// <summary>A hook's flight is over. When it caught someone, what it does to them follows on the same tick.</summary>
+    public sealed class HookEndedEvent : GameEvent
+    {
+        public int hookId;
+        public int playerId;
+        public string abilityId;
+        public Vec3 point;
+        /// <summary>Who it caught, or -1.</summary>
+        public int targetId = -1;
+        /// <summary>"caught", "blocked" (a wall or barrier), "missed", "ownerDown" or "gone" (the owner changed hero).</summary>
+        public string reason;
     }
 
     /// <summary>A hero went into stealth or came out of it (a stealth status began or ended, or a reveal covered it).</summary>
