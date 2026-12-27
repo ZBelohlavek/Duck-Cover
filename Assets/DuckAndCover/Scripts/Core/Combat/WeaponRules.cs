@@ -389,7 +389,7 @@ namespace DuckAndCover.Core
             var p = new ProjectileState
             {
                 id = nextProjectileId++, ownerId = cmd.playerId, weaponId = w.id,
-                position = cmd.origin, velocity = dir * w.projectileSpeed, gravity = w.projectileGravity,
+                position = cmd.origin, velocity = w.ThrowDirection(dir) * w.projectileSpeed, gravity = w.projectileGravity,
             };
             projectiles.Add(p);
             Publish(new ProjectileLaunchedEvent

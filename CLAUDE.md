@@ -187,7 +187,8 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   clips (`<hero>.bytes`, format DCW1, with `_c`, `_n`, `_g` jpgs) and `fx.json`, which says per weapon id how it looks: flash,
   tracer, impact, what flies, and where a body holds it. `WeaponView` draws first person (it never moves the camera, so shots land on
   the crosshair), `HeldWeapon` other players' weapons, `WeaponFx` every effect as one mesh. The files are made by the scripts in
-  the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Clips are
+  the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Tracer speeds are looks only
+  (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair. Clips are
   `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
   hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. `WeaponArtTests` checks them.
 - Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint

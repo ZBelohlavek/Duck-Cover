@@ -16,8 +16,8 @@ namespace DuckAndCover.Game
         const float NearestDepth = 0.05f;
         // A tracer is never thinner or thicker than this on screen (half width, per metre from the eye), so a
         // shooter can follow a shot across the map and the end next to the gun does not fill the view.
-        const float ThinnestStreak = 0.008f;
-        const float ThickestStreak = 0.016f;
+        const float ThinnestStreak = 0.010f;
+        const float ThickestStreak = 0.020f;
         const float TraceWidth = 0.55f;
         const float TraceStrength = 0.95f;
         // Seen from behind the gun, the near end is most of the line on screen: keep it bright.
@@ -25,6 +25,13 @@ namespace DuckAndCover.Game
         // The coloured edge covers part of what is behind it, so it also shows against a bright wall.
         const float EdgeCover = 0.7f;
         const float CoreWidth = 0.5f;
+        // A wide, soft light around the line, so the eye catches a shot and can follow it.
+        const float GlowWidth = 3.4f;
+        const float GlowStrength = 0.42f;
+        // The front of a shot is a glowing point: from behind the gun it is what the eye follows.
+        const int SoftCell = 0;
+        const float HeadSize = 3.2f;
+        const float HeadStrength = 0.9f;
 
         struct Particle
         {
@@ -47,6 +54,8 @@ namespace DuckAndCover.Game
             public Vector3 from;
             public Vector3 to;
             public float age;
+            /// <summary>The mark it leaves when it gets there, or null.</summary>
+            public string mark;
         }
 
         private readonly List<Particle> particles = new List<Particle>();
@@ -143,11 +152,16 @@ namespace DuckAndCover.Game
             }
         }
 
-        public void Shoot(FxBeam look, Vector3 from, Vector3 to)
+        /// <summary>A tracer from the weapon to where the shot landed. The mark appears when the tracer arrives.</summary>
+        public void Shoot(FxBeam look, Vector3 from, Vector3 to, string mark)
         {
             if (look.width > 0f && look.speed > 0f && mesh != null)
             {
-                beams.Add(new Beam { look = look, from = from, to = to });
+                beams.Add(new Beam { look = look, from = from, to = to, mark = mark });
+            }
+            else if (!string.IsNullOrEmpty(mark))
+            {
+                Emit(mark, to, from - to);
             }
         }
 
@@ -207,10 +221,15 @@ namespace DuckAndCover.Game
             {
                 Beam beam = beams[i];
                 beam.age += dt;
-                beams[i] = beam;
                 Vector3 along = beam.to - beam.from;
                 float length = along.magnitude;
                 float head = beam.look.speed * beam.age;
+                if (head >= length && !string.IsNullOrEmpty(beam.mark))
+                {
+                    Emit(beam.mark, beam.to, -along);
+                    beam.mark = null;
+                }
+                beams[i] = beam;
                 float tail = head - beam.look.length;
                 if (length < 0.05f || (tail >= length && beam.age >= beam.look.trace))
                 {
@@ -299,11 +318,26 @@ namespace DuckAndCover.Game
             Quad(at - u - w, at + u - w, at + u + w, at - u + w, emit.cell, tint, tint);
         }
 
-        /// <summary>A streak from tail to head: a coloured edge round a white-hot core, brightest at the head.</summary>
+        /// <summary>A streak from tail to head: a soft glow, a coloured edge and a white-hot core, brightest at the head.</summary>
         public void Streak(FxBeam look, Vector3 tail, Vector3 head)
         {
+            Line(tail, head, look.width, GlowWidth, look.tint, look.alpha * GlowStrength * TailStrength, look.alpha * GlowStrength, 0f);
             Line(tail, head, look.width, 1f, look.tint, look.alpha * TailStrength, look.alpha, EdgeCover);
             Line(tail, head, look.width, CoreWidth, Color.Lerp(look.tint, Color.white, 0.75f), look.alpha * TailStrength, look.alpha, 0f);
+            Head(head, look);
+        }
+
+        void Head(Vector3 at, FxBeam look)
+        {
+            if (mesh == null || cam == null || Vector3.Distance(at, cam.position) < NearestDepth)
+            {
+                return;
+            }
+            float size = WidthAt(at, look.width) * HeadSize;
+            Vector3 u = cam.right * size;
+            Vector3 w = cam.up * size;
+            Color32 tint = Tint(Color.Lerp(look.tint, Color.white, 0.35f), look.alpha * HeadStrength, true);
+            Quad(at - u - w, at + u - w, at + u + w, at - u + w, SoftCell, tint, tint);
         }
 
         void Line(Vector3 tail, Vector3 head, float width, float share, Color color, float tailStrength, float headStrength, float cover)

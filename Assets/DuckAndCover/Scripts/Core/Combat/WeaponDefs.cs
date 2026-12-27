@@ -76,6 +76,8 @@ namespace DuckAndCover.Core
         public float projectileSpeed = 30f;
         /// <summary>Downward pull on the projectile, m/s². 0 flies straight.</summary>
         public float projectileGravity = 9f;
+        /// <summary>Degrees above the crosshair a thrown projectile leaves at, so it arcs up before it falls.</summary>
+        public float loftDegrees = 0f;
         /// <summary>Full splash damage at the centre, falling to <see cref="splashMinShare"/> at the edge.</summary>
         public float splashRadius = 0f;
         public float splashDamage = 0f;
@@ -110,8 +112,22 @@ namespace DuckAndCover.Core
             double v2 = (double)projectileSpeed * projectileSpeed, g = projectileGravity;
             double root = v2 * v2 - g * (g * x * x + 2.0 * d.y * v2);
             double angle = root < 0.0 ? Math.PI / 4.0 : Math.Atan((v2 - Math.Sqrt(root)) / (g * x));
+            angle = Math.Max(-SteepestThrow, angle - loftDegrees * Math.PI / 180.0); // the throw adds the loft back
             Vec3 across = flat * (1f / x);
             return (across * (float)Math.Cos(angle) + Vec3.Up * (float)Math.Sin(angle)).Normalized;
+        }
+
+        const double SteepestThrow = 89.0 * Math.PI / 180.0;
+
+        /// <summary>The direction a projectile leaves in when the thrower aims along <paramref name="aim"/>: raised by the loft.</summary>
+        public Vec3 ThrowDirection(Vec3 aim)
+        {
+            var flat = new Vec3(aim.x, 0f, aim.z);
+            float across = flat.Magnitude;
+            if (loftDegrees == 0f || across < 1e-4f) return aim;
+            double angle = Math.Atan2(aim.y, across);
+            angle = Math.Max(angle, Math.Min(SteepestThrow, angle + loftDegrees * Math.PI / 180.0));
+            return (flat * ((float)Math.Cos(angle) / across) + Vec3.Up * (float)Math.Sin(angle)).Normalized;
         }
 
         /// <summary>Furthest a lobbed projectile carries on flat ground (v²/g); a straight weapon's range.</summary>
@@ -157,6 +173,7 @@ namespace DuckAndCover.Core
             else
             {
                 if (projectileSpeed <= 0f) e.Add(me + ": projectileSpeed must be positive");
+                if (loftDegrees < 0f || loftDegrees > 45f) e.Add(me + ": loftDegrees must be 0..45");
                 if (damage < 0f || splashDamage < 0f || splashRadius < 0f) e.Add(me + ": damage numbers can't be negative");
                 if (damage <= 0f && splashDamage <= 0f) e.Add(me + ": a projectile needs damage or splash");
                 if (splashMinShare < 0f || splashMinShare > 1f) e.Add(me + ": splashMinShare must be 0..1");
@@ -278,7 +295,7 @@ namespace DuckAndCover.Core
                 new WeaponDef { id = "mender_sidearm", displayName = "Mending sidearm", automatic = true, fireInterval = 0.16f, magazine = 18, reloadSeconds = 1.4f,
                     damage = 15f, headMultiplier = 1.5f, legsMultiplier = 0.85f, range = 60f, falloffStart = 15f, falloffEnd = 35f, falloffMinShare = 0.5f },
                 new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 6, reloadSeconds = 2f,
-                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 24f, projectileGravity = 18f,
+                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 18f, projectileGravity = 10f, loftDegrees = 8f,
                     splashRadius = 2.5f, splashDamage = 25f, splashMinShare = 0.4f },
                 new WeaponDef { id = "blood_darts", displayName = "Blood Darts", kind = WeaponKind.Projectile, automatic = true, fireInterval = 0.25f, magazine = 16, reloadSeconds = 1.6f,
                     damage = 28f, headMultiplier = 1.75f, legsMultiplier = 0.85f, projectileSpeed = 75f, projectileGravity = 0f },

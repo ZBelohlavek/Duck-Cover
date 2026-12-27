@@ -52,16 +52,24 @@ static class BoleteKitTests
         var w = h.Combat.Weapons.Library.Weapon("spore_bombs");
         Check.Equal(WeaponKind.Projectile, w.kind, "a thrown projectile");
         Check.True(w.projectileGravity > 0f, "that falls");
-        // The arc has to show: thrown flat, a bomb is more than a body's height lower after 15 m.
-        float seconds = 15f / w.projectileSpeed;
-        Check.True(0.5f * w.projectileGravity * seconds * seconds > 1.8f, "in an arc anyone can see");
+        // Hang time: thrown level it climbs first, and stays up for about a second before it lands.
+        var level = w.ThrowDirection(new Vec3(0f, 0f, 1f));
+        float climb = level.y * w.projectileSpeed;
+        Check.True(climb > 0f, "that leaves above the crosshair");
+        float seconds = (climb + (float)System.Math.Sqrt(climb * climb + 2f * w.projectileGravity * 1.6f)) / w.projectileGravity;
+        Check.True(seconds > 0.8f && seconds < 1.2f, "and hangs in the air for most of a second, not " + seconds);
+        Check.True(w.Reach > 30f, "and still reaches 30 m");
+        // Up close it still goes where the crosshair is: aimed at a chest 5 m away, it doesn't clear the head.
+        float over = 5f * level.y / level.z - 0.5f * w.projectileGravity * (float)System.Math.Pow(5f / (level.z * w.projectileSpeed), 2);
+        Check.True(over < 0.45f, "and doesn't sail over someone 5 m away: " + over);
+        Check.Near(1f, w.ThrowDirection(new Vec3(0f, 1f, 0f)).y, "straight up stays straight up");
         // Area damage stays below single-target damage: a bomb's best (direct hit plus burst) is less a second than Mender's sidearm.
         var sidearm = h.Combat.Weapons.Library.Weapon("mender_sidearm");
         float Sustained(WeaponDef x, float perShot) => perShot * x.magazine / (x.magazine * x.fireInterval + x.reloadSeconds);
         Check.True((w.damage + w.splashDamage) / w.fireInterval < sidearm.damage / sidearm.fireInterval, "bombs hit less hard a second than Mender's sidearm");
         Check.True(Sustained(w, w.damage + w.splashDamage) < Sustained(sidearm, sidearm.damage), "with reloads too");
         var aim = w.AimAt(h.Eye(A1), h.ChestOf(B1));
-        Check.True(aim.y > (h.ChestOf(B1) - h.Eye(A1)).Normalized.y + 0.01f, "so it is thrown above the line to the target");
+        Check.True(w.ThrowDirection(aim).y > (h.ChestOf(B1) - h.Eye(A1)).Normalized.y + 0.01f, "so it is thrown above the line to the target");
 
         // A second enemy 1.5 m beside the first, and a teammate beside him too.
         h.Place(B2, 1.5f, 12f);

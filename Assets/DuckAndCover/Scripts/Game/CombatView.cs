@@ -398,8 +398,9 @@ namespace DuckAndCover.Game
         void DrawShot(WeaponLook look, Vector3 from, Vector3 to, bool landed, bool onBody)
         {
             Vector3 back = from - to;
-            fx.Shoot(look.beam, from, to);
-            if (landed) fx.Emit(look.hit, to, back);
+            // On a body the mark shows at once: it tells the shooter that the shot counted.
+            fx.Shoot(look.beam, from, to, landed && !onBody ? look.hit : null);
+            if (landed && onBody) fx.Emit(look.hit, to, back);
             if (onBody && !look.Heals) fx.Emit(WeaponLooks.BodyHit, to, back);
             if (string.IsNullOrEmpty(look.model) || back.sqrMagnitude < 0.01f) return;
             var go = WeaponPart(look, "Bolt", from);

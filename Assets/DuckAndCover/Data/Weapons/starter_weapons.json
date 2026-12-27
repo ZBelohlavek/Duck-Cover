@@ -23,6 +23,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -50,6 +51,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -77,6 +79,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -104,6 +107,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -131,6 +135,7 @@
       "maxTargets": 0,
       "projectileSpeed": 32,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 3.5,
       "splashDamage": 70,
       "splashMinShare": 0.3
@@ -158,6 +163,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -185,6 +191,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -212,6 +219,7 @@
       "maxTargets": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -237,8 +245,9 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
-      "projectileSpeed": 24,
-      "projectileGravity": 18,
+      "projectileSpeed": 18,
+      "projectileGravity": 10,
+      "loftDegrees": 8,
       "splashRadius": 2.5,
       "splashDamage": 25,
       "splashMinShare": 0.4
@@ -266,6 +275,7 @@
       "maxTargets": 0,
       "projectileSpeed": 75,
       "projectileGravity": 0,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
