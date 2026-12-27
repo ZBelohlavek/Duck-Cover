@@ -148,7 +148,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   `Game/Env/EnvTheme`): painted textures, chamfered meshes, sky and light, all made in code. Dressing works
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.
 - Modelled wall and cover pieces (`Game/Env/EnvArt`) never match their neighbours: `Core/Maps/PieceVariety` picks the
-  model (`<name>`, `B`, `C`), paint coat (`_c.jpg`, `_c2.jpg`, `_c3.jpg`), bend, turn and mirroring from where a piece
+  model (`<name>`, then `B`, `C` up to `H`), paint coat (`_c.jpg`, `_c2.jpg`, `_c3.jpg`), bend, turn and mirroring from where a piece
   stands and what stands within 14 m. A new variant only needs its files in Data/Resources/EnvArt under those names.
 - The host can add practice dummies in the lobby. Controls: WASD, mouse, Shift sprint, Ctrl or C crouch,
   Space jump or vault, left mouse fire, R reload, 1/2 or Q or the wheel switch weapon, E and F the

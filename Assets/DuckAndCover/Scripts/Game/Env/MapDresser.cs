@@ -262,13 +262,11 @@ namespace DuckAndCover.Game
                     return false;
             }
             float wobble = b.kind == BlockKind.Crate ? 2.5f : 0f;
-            if (EnvArt.FitRun(c.root, new[] { piece }, centre, size, module, c.rng, c.variety, 0f, 0.04f, 0.06f, wobble) == 0) return false;
+            if (EnvArt.FitRun(c.root, piece, centre, size, module, c.rng, c.variety, 0f, 0.04f, 0.06f, wobble) == 0) return false;
             Hide(go);
             return true;
         }
 
-        static readonly string[] Hedges = { "EnvHedge", "EnvHedgeB", "EnvHedgeC" };
-        static readonly string[] RockWalls = { "EnvRockWall", "EnvRockWallB", "EnvRockWallC" };
         static readonly string[] TreeArt = { "EnvTree", "EnvTreeB" };
 
         /// <summary>
@@ -287,11 +285,11 @@ namespace DuckAndCover.Game
             float thin = Math.Min(size.x, size.z);
             int placed;
             if (rocks && size.y < 2f)
-                placed = EnvArt.FitRun(c.root, new[] { "EnvRockCover" }, centre, size, 2f, c.rng, c.variety, 0.3f, 0.04f, 0.1f);
+                placed = EnvArt.FitRun(c.root, "EnvRockCover", centre, size, 2f, c.rng, c.variety, 0.3f, 0.04f, 0.1f);
             else if (rocks)
-                placed = EnvArt.FitRun(c.root, RockWalls, centre, size, 4f, c.rng, c.variety, 0.45f, 0.05f, 0.08f);
+                placed = EnvArt.FitRun(c.root, "EnvRockWall", centre, size, 4f, c.rng, c.variety, 0.45f, 0.05f, 0.08f);
             else
-                placed = EnvArt.FitRun(c.root, Hedges, centre, size, 4f, c.rng, c.variety, 0.6f, 0.06f, 0.1f, 0f, (m, i, at) =>
+                placed = EnvArt.FitRun(c.root, ArtHedge, centre, size, 4f, c.rng, c.variety, 0.6f, 0.06f, 0.1f, 0f, (m, i, at) =>
                 {
                     // Now and then a tree rises out of the tree line: trunk inside the wall, crown above 9 m.
                     if (c.rng.NextDouble() >= 0.2) return;

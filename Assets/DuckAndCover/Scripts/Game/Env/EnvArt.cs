@@ -20,8 +20,8 @@ namespace DuckAndCover.Game
     /// depth along z. <see cref="Fit"/> stretches modules over a block's box so the drawing never leaves
     /// the collider. When a piece is missing, <see cref="Has"/> is false and callers keep the code-made look.
     ///
-    /// So that pieces side by side don't look copied, a piece may have more models (&lt;name&gt;B, &lt;name&gt;C) and
-    /// more paint coats of one model (&lt;name&gt;_c2.jpg, _c3.jpg: other shades, moss, wear), and every model is also
+    /// So that pieces side by side don't look copied, a piece may have more models (&lt;name&gt;B, C and on to H, each with its own stones) and
+    /// more paint coats of one model (&lt;name&gt;_c2.jpg, _c3.jpg: other cracks, shades, moss, wear), and every model is also
     /// bent into a few shapes here. <see cref="PieceVariety"/> decides which one stands where.
     /// </summary>
     public static class EnvArt
@@ -206,13 +206,16 @@ namespace DuckAndCover.Game
             return mesh;
         }
 
-        /// <summary>Every model a piece has: the name itself, then its B and C versions.</summary>
-        static List<string> Models(string[] names)
+        static readonly Dictionary<string, List<string>> models = new Dictionary<string, List<string>>();
+
+        /// <summary>Every model a piece has: the name itself, then its B, C, D ... versions, as far as the build has them.</summary>
+        static List<string> Models(string name)
         {
-            var have = new List<string>();
-            foreach (var n in names) if (Get(n) != null) have.Add(n);
-            if (names.Length == 1)
-                foreach (var letter in new[] { "B", "C" }) if (Get(names[0] + letter) != null) have.Add(names[0] + letter);
+            if (models.TryGetValue(name, out var have)) return have;
+            have = new List<string>();
+            if (Get(name) != null) have.Add(name);
+            for (char letter = 'B'; have.Count > 0 && letter <= 'H' && Get(name + letter) != null; letter++) have.Add(name + letter);
+            models[name] = have;
             return have;
         }
 
@@ -297,7 +300,7 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>
-        /// Covers a box with a run of modules picked from several variants of a piece, so a long wall doesn't
+        /// Covers a box with a run of modules picked from all of a piece's models, so a long wall doesn't
         /// read as one object copied over and over: module lengths vary, neighbours overlap by
         /// <paramref name="overlap"/> metres so their rounded ends melt together, and each module is set back a
         /// little from the faces (<paramref name="depthJitter"/>) and a little lower (<paramref name="heightJitter"/>).
@@ -307,10 +310,10 @@ namespace DuckAndCover.Game
         /// <paramref name="each"/> gets every module with its index and its centre on the floor. Returns how many
         /// modules were placed.
         /// </summary>
-        public static int FitRun(Transform parent, string[] names, Vector3 centre, Vector3 size, float module, System.Random rng, PieceVariety variety,
+        public static int FitRun(Transform parent, string name, Vector3 centre, Vector3 size, float module, System.Random rng, PieceVariety variety,
             float overlap = 0f, float heightJitter = 0f, float depthJitter = 0f, float wobble = 0f, Action<GameObject, int, Vector3> each = null)
         {
-            var have = Models(names);
+            var have = Models(name);
             if (have.Count == 0) return 0;
             int coats = Coats(have);
             bool alongX = size.x >= size.z;
@@ -337,7 +340,7 @@ namespace DuckAndCover.Game
                 // A module about as long as it is deep can face any of four ways.
                 var first = Get(have[0]).bounds.size;
                 bool square = Alike(hi - lo, d) && Alike(first.x, first.z);
-                var look = variety.Next(names[0], at.x, at.z, have.Count, coats, Bends, square);
+                var look = variety.Next(name, at.x, at.z, have.Count, coats, Bends, square);
                 var model = Get(have[look.shape]).bounds.size;
                 float shrink = 1f / (Mathf.Cos(off * Mathf.Deg2Rad) + Mathf.Abs(Mathf.Sin(off * Mathf.Deg2Rad)));
                 float wide = (hi - lo) * shrink, deep = d * shrink;
@@ -360,24 +363,24 @@ namespace DuckAndCover.Game
         /// </summary>
         public static int Fit(Transform parent, string name, Vector3 centre, Vector3 size, float module, PieceVariety variety, Action<GameObject, int> each = null)
         {
-            var p = Get(name);
-            if (p == null) return 0;
-            var model = p.bounds.size;
+            var have = Models(name);
+            if (have.Count == 0) return 0;
+            int coats = Coats(have);
             bool alongX = size.x >= size.z;
             float length = alongX ? size.x : size.z, depth = alongX ? size.z : size.x;
             int n = Math.Max(1, (int)Math.Round(length / module));
             float step = length / n;
             var rotation = alongX ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f);
-            var scale = new Vector3(step / Math.Max(0.01f, model.x), size.y / Math.Max(0.01f, model.y), depth / Math.Max(0.01f, model.z));
             var axis = alongX ? Vector3.right : Vector3.forward;
             var bottom = centre - new Vector3(0f, size.y * 0.5f, 0f);
             for (int i = 0; i < n; i++)
             {
                 var at = bottom + axis * (-length * 0.5f + step * (i + 0.5f));
-                var look = variety.Next(name, at.x, at.z, 1, p.coats.Length, Bends, false);
-                var stand = scale;
-                if (look.mirror) stand.x = -stand.x;
-                var go = Place(parent, name, at, rotation * Quaternion.Euler(0f, 90f * look.turn, 0f), stand, look);
+                var look = variety.Next(name, at.x, at.z, have.Count, coats, Bends, false);
+                var model = Get(have[look.shape]).bounds.size;
+                var scale = new Vector3(step / Math.Max(0.01f, model.x), size.y / Math.Max(0.01f, model.y), depth / Math.Max(0.01f, model.z));
+                if (look.mirror) scale.x = -scale.x;
+                var go = Place(parent, have[look.shape], at, rotation * Quaternion.Euler(0f, 90f * look.turn, 0f), scale, look);
                 if (each != null) each(go, i);
             }
             return n;
