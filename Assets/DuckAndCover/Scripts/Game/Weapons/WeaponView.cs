@@ -320,8 +320,9 @@ namespace DuckAndCover.Game
             sight = HasSight ? sighted : 0f;
             // Follows the camera's zoom too, so the weapon keeps its size on screen while the world comes closer.
             float wide = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(DesignFieldOfView * 0.5f * Mathf.Deg2Rad);
-            // Up at the eye the weapon is drawn at full depth, or the camera's near plane would cut its back off.
-            float depth = Mathf.Lerp(DepthScale, 1f, sight);
+            // Up at the eye the weapon is drawn at full depth, or the camera's near plane would cut its back off. So are the arms that go past it in a leap.
+            bool leaping = clip != null && clip.name == "leap";
+            float depth = leaping ? 1f : Mathf.Lerp(DepthScale, 1f, sight);
             transform.localScale = new Vector3(depth * wide, depth * wide, depth);
 
             MoveArms(dt, yaw, pitch, speed, sprinting && clip == null);
