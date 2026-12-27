@@ -40,7 +40,7 @@ namespace DuckAndCover.Game
         public int Magazine { get; private set; }
         /// <summary>The weapon in hand is a melee weapon: no ammo to show, nothing to reload.</summary>
         public bool Melee { get; private set; }
-        /// <summary>The weapon in hand spends no ammo (a melee weapon, or endless thrown darts): no ammo to show, nothing to reload.</summary>
+        /// <summary>The weapon in hand spends no ammo (a melee weapon, or an endless one): no ammo to show, nothing to reload.</summary>
         public bool NoAmmo { get; private set; }
         public string WeaponName { get; private set; } = "";
         public bool Reloading { get; private set; }

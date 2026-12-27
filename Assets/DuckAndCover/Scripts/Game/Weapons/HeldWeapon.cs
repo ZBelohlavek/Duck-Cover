@@ -92,6 +92,10 @@ namespace DuckAndCover.Game
             }
             float dt = Time.deltaTime;
             sinceFire += dt;
+            if (reloading)
+            {
+                alternate = false;
+            }
             reload = Mathf.MoveTowards(reload, reloading ? 1f : 0f, dt / 0.2f);
 
             Vector3 offset = Vector3.zero;

@@ -143,6 +143,7 @@ namespace DuckAndCover.Game
             {
                 return;
             }
+            alternate = false;
             Play(reload, reload.seconds / Mathf.Max(0.1f, seconds));
         }
 

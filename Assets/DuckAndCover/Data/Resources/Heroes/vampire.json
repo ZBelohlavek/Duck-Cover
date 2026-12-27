@@ -168,7 +168,7 @@
         {
             "id": "vampire_quick_hands",
             "displayName": "Quick Hands",
-            "description": "You throw darts 8% faster.",
+            "description": "You shoot darts 8% faster.",
             "kind": "trait",
             "stats": [
                 {

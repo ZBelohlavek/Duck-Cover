@@ -232,12 +232,14 @@ object's pulse, which reaches the owner only while they stand in it (Heart of th
 `splashRadius` stat. Bots and tests aim lobbed weapons on their arc with `WeaponDef.AimAt`.
 ## Nocturne, the vampire lord (striker)
 
-Health 250. Weapon: Blood Darts, thrown from his hands (no gun). A brawler who drains what he hits: he grabs a foe,
+Health 250. Weapon: Blood Darts, shot from his fingertips (no gun). A brawler who drains what he hits: he grabs a foe,
 steals their health and sweeps through a crowd to heal. Nocturne is a working name.
 
-- **Left mouse: Blood Darts.** Each chop of a hand throws one red dart: 28 damage, four throws a second. Darts fly fast
-  (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. No ammo
-  and no reload: the throwing rhythm is the only limit.
+- **Left mouse: Blood Darts.** Finger guns: his hands take turns, each shooting a red dart off the fingertip:
+  28 damage, four a second. Darts fly fast
+  (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. Sixteen
+  darts a load, then 1.6 s to reload: he shakes the blood off, closes his fists, and it covers his hands again. That
+  is 112 damage a second while shooting and 80 counting reloads.
 - **E: Grasping Claw.** A huge claw lunges up to 6 m where you aim and seizes the enemy nearest that spot (within 1.5 m):
   45 damage, a 2 m pull toward him, and he steals 30 of their max health for 30 seconds (they lose it; he gains it, and
   the health with it). Each grab refreshes the steal and adds to it, up to 3 times (90). A miss steals nothing. The
@@ -260,7 +262,7 @@ with the darts, and an execute on the grab.
 |---|---|---|
 | 2 trait | **Thick Blood**: +25 max health. | **Keen Eye**: Your head hits deal 10% more damage. |
 | 4 talent | **Deep Siphon**: Crimson Sweep heals you for 60% of its damage instead of 40%. | **Long Flight**: Bat Swarm flies 3 m further. |
-| 6 trait | **Thirst**: Heal for 8% of the damage your darts deal. | **Quick Hands**: You throw darts 8% faster. |
+| 6 trait | **Thirst**: Heal for 8% of the damage your darts deal. | **Quick Hands**: You shoot darts 8% faster. |
 | 8 ultimate | **Wide Sweep**: Crimson Sweep reaches 1.5 m further and sweeps 180 degrees instead of 120. | **Quick Sweep**: Crimson Sweep recovers 3 seconds sooner. |
 | 10 passive | **Blood Bank**: Healing you receive is 10% stronger. | **Night Runner**: Move 8% faster. |
 | 12 talent | **Greedy Grasp**: Grasping Claw steals 45 max health a grab instead of 30. | **Twin Flight**: Bat Swarm holds two charges. |
