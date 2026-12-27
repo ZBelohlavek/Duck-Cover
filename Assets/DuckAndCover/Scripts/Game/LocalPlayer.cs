@@ -210,6 +210,7 @@ namespace DuckAndCover.Game
             pushVelocity = moves ? dir.normalized * (pushed.distance / seconds) : Vector3.zero;
             pushLeft = seconds;
             pushLifting = pushed.lift > 0f;
+            if (pushed.mode == PushDirections.Leap && weaponView != null) weaponView.Leap(seconds);
             if (pushLifting) velocity.y = Mathf.Sqrt(2f * rules.gravity * pushed.lift);
             vaultTime = -1f;
         }
@@ -633,6 +634,7 @@ namespace DuckAndCover.Game
         {
             if (!Active || freeCamera || weaponView == null || weaponView.Look == null) return;
             float speed = controller.isGrounded ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
+            weaponView.SwingOn = scripted || TriggerHeld();
             weaponView.Tick(cam, yaw, pitch, speed, Sprinting || poseSprint, AimView.Fraction);
             weaponView.DrawSweep(fx);
         }
@@ -811,6 +813,12 @@ namespace DuckAndCover.Game
         }
 
         // ---- For the screenshot run, which has no keyboard or mouse ----
+
+        /// <summary>Only the arms' part of a leap.</summary>
+        public void PoseLeap(float seconds)
+        {
+            if (weaponView != null) weaponView.Leap(seconds);
+        }
 
         public void LookAt(float newYaw, float newPitch)
         {

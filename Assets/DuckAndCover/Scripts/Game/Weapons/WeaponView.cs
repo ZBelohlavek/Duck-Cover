@@ -23,8 +23,16 @@ namespace DuckAndCover.Game
         const int SweepSteps = 4;
         // The empty arm is off the screen by then, and a new bomb may start to grow.
         const float ThrownSeconds = 0.16f;
-        // The axe clips are made for one swing every 0.96 s, and go on into a slow recovery when no swing follows.
+        // The axe clips are made for one swing every 0.96 s. "fire" and "fire2" chain in a figure eight, so the blade turns over on its way round.
         const float SwingInterval = 0.96f;
+        // Past this the axe rises into the next swing. With the trigger let go it is drawn back the way it came instead ("recover").
+        const float TurnBackSeconds = 0.5f;
+        // A swing that was meant to follow but did not: the axe swings down low and home ("carry"). Early in that, the next swing can still be the one back.
+        const float CarryAfterSeconds = SwingInterval + 0.05f;
+        const float CarryLeftSeconds = 0.35f;
+        const float SettleBlendSeconds = 0.12f;
+        // The leap clip slams down at this time, when the body lands.
+        const float SlamSeconds = 0.8f;
         /// <summary>When the axe head passes the crosshair, in a swing of that length: the greataxe's contactSeconds.</summary>
         public const float ContactSeconds = 0.36f;
         // A hit catches the axe for a moment before its weight pulls it through.
@@ -42,6 +50,9 @@ namespace DuckAndCover.Game
         }
 
         public WeaponLook Look { get; private set; }
+
+        /// <summary>The player is holding fire, so another swing follows this one.</summary>
+        public bool SwingOn { get; set; }
 
         private Transform arms;
         private SkinnedMeshRenderer skin;
@@ -168,15 +179,55 @@ namespace DuckAndCover.Game
         /// <summary>The swing back starts where the first one ended, so it only follows one that is still going.</summary>
         void Swing(float interval)
         {
-            bool back = clip != null && clip.name == "fire" && art.clips.ContainsKey("fire2");
+            bool onLeft = clip != null && (clip.name == "fire" || clip.name == "carry" && clipTime < CarryLeftSeconds);
+            bool settling = clip != null && !clip.name.StartsWith("fire");
+            bool back = onLeft && art.clips.ContainsKey("fire2");
             catchLeft = 0f;
             Play(art.clips[back ? "fire2" : "fire"], SwingInterval / Mathf.Max(0.02f, interval));
+            if (settling)
+            {
+                StartBlend(SettleBlendSeconds);
+            }
+        }
+
+        /// <summary>A leap that lands after this many seconds: the axe goes up behind the head and comes down with the body.</summary>
+        public void Leap(float seconds)
+        {
+            if (art == null || !art.clips.TryGetValue("leap", out HeroWeaponArt.Clip leap))
+            {
+                return;
+            }
+            catchLeft = 0f;
+            Play(leap, SlamSeconds / Mathf.Max(0.1f, seconds));
+            StartBlend(SettleBlendSeconds);
+        }
+
+        /// <summary>Where the first swing goes once it is past: on into the next, or home.</summary>
+        void SettleSwing(float before)
+        {
+            if (clip == null || clip.name != "fire" || Look.sweepAlpha <= 0f)
+            {
+                return;
+            }
+            string next = "";
+            if (before < TurnBackSeconds && clipTime >= TurnBackSeconds && !SwingOn)
+            {
+                next = "recover";
+            }
+            else if (clipTime >= CarryAfterSeconds)
+            {
+                next = "carry";
+            }
+            if (next != "" && art.clips.TryGetValue(next, out HeroWeaponArt.Clip settle))
+            {
+                Play(settle, 1f);
+            }
         }
 
         /// <summary>The swing just hit someone: the axe catches, if the word came before its head is well past.</summary>
         public void Strike()
         {
-            bool swinging = clip != null && Look.sweepAlpha > 0f && clip.name != "reload";
+            bool swinging = clip != null && Look.sweepAlpha > 0f && clip.name.StartsWith("fire");
             if (swinging && clipTime < ContactSeconds + LateCatchSeconds)
             {
                 catchLeft = CatchSeconds;
@@ -322,6 +373,7 @@ namespace DuckAndCover.Game
                     step *= CatchSpeed;
                 }
                 clipTime += step;
+                SettleSwing(clipTime - step);
                 if (clipTime >= clip.seconds && holding == "")
                 {
                     // Every clip ends in the hold the idle starts from.

@@ -74,6 +74,8 @@ namespace DuckAndCover.Game
             new Shot("12q-aim-bolete", () => AimInHand("spore_bombs"), 0.8f),
             // Looking through the rifle's sight: the ring sits round the crosshair and the view is 1.6 times closer.
             new Shot("12r-sight-lancer", () => SightInHand("rifle"), 0.8f),
+            // War Leap: the axe coming down from behind his head, just before it lands.
+            new Shot("12s-leap-gashrak", () => LeapInHand("greataxe"), 0.9f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -772,6 +774,19 @@ namespace DuckAndCover.Game
         {
             var local = HandOver(weaponId);
             if (local != null) local.StartCoroutine(PoseSight(local));
+        }
+
+        /// <summary>Hand the player a weapon and play its leap.</summary>
+        static void LeapInHand(string weaponId)
+        {
+            var local = HandOver(weaponId);
+            if (local != null) local.StartCoroutine(PoseLeap(local));
+        }
+
+        static IEnumerator PoseLeap(LocalPlayer local)
+        {
+            yield return new WaitForSecondsRealtime(0.2f); // the weapon comes to hand first
+            local.PoseLeap(0.8f);
         }
 
         static IEnumerator PoseSight(LocalPlayer local)

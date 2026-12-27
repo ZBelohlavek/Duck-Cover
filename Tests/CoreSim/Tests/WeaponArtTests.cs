@@ -102,7 +102,11 @@ static class WeaponArtTests
             for (int i = 0; i < clipCount; i++)
             {
                 clips.Add(Name(r));
-                Check.True(r.ReadSingle() > 0f, id + " clip length");
+                float seconds = r.ReadSingle();
+                Check.True(seconds > 0f, id + " clip length");
+                // WeaponView leaves the first swing at 1.01 s for a carry home; the leap slams down 0.8 s in.
+                if (id == "warchief" && clips[i] == "fire") Check.True(seconds > 1.01f, "the axe is still moving when the next swing is due");
+                if (id == "warchief" && clips[i] == "leap") Check.True(seconds > 0.8f, "the leap goes on past its slam");
                 int frames = r.ReadInt32();
                 Check.True(frames >= 2, id + " clip frames");
                 Check.Equal(frames * bones * 32, r.ReadBytes(frames * bones * 32).Length, id + " clip data");
@@ -120,6 +124,8 @@ static class WeaponArtTests
                 Check.True(aim.GetProperty("enter").GetSingle() > 0f && aim.GetProperty("exit").GetSingle() > 0f, id + " raises and lowers its sight");
             }
             var weapon = weapons.Weapon(look.GetProperty("weapon").GetString());
+            if (weapon.id == "greataxe")
+                foreach (string clip in new[] { "fire2", "recover", "carry", "leap" }) Check.True(clips.Contains(clip), id + " has its clip " + clip);
             if (!weapon.NoAmmo()) Check.True(clips.Contains("reload"), id + " reloads");
         }
     }
