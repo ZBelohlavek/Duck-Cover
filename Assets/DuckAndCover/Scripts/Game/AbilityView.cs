@@ -195,13 +195,15 @@ namespace DuckAndCover.Game
 
         /// <summary>Seconds a claw takes to come home after a miss, and the longest it stays on someone it caught.</summary>
         const float HookReturnSeconds = 0.25f, HookHoldSeconds = 0.8f;
+        /// <summary>How far behind the claw's palm its wrist is.</summary>
+        const float WristMetres = 0.2f;
         static readonly Color ClawColor = new Color(0.62f, 0.05f, 0.09f);
         static readonly Color TetherColor = new Color(0.40f, 0.02f, 0.05f);
 
         sealed class Hook
         {
-            public GameObject go;
-            public Transform claw, tether;
+            public GameObject go, open, closed;
+            public Transform claw, tether, strands;
             public int ownerId, targetId = -1;
             public Vector3 at, direction;
             public float speed, metresLeft;
@@ -219,19 +221,14 @@ namespace DuckAndCover.Game
             root.transform.SetParent(transform, false);
             var claw = new GameObject("Claw").transform;
             claw.SetParent(root.transform, false);
-            Paint.Block(claw, "Palm", Vector3.zero, new Vector3(0.34f, 0.12f, 0.3f), ClawColor, false);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = -0.18f + 0.12f * i;
-                var finger = Paint.Block(claw, "Finger" + i, new Vector3(x, 0.02f, 0.32f), new Vector3(0.07f, 0.07f, 0.4f), ClawColor, false);
-                finger.transform.localRotation = Quaternion.Euler(12f, x * 60f, 0f);
-            }
-            var thumb = Paint.Block(claw, "Thumb", new Vector3(0.24f, -0.03f, 0.12f), new Vector3(0.07f, 0.07f, 0.28f), ClawColor, false);
-            thumb.transform.localRotation = Quaternion.Euler(20f, 35f, 0f);
+            var open = EnvArt.Place(claw, "VampireClawOpen", Vector3.zero, Quaternion.identity, Vector3.one);
+            var closed = EnvArt.Place(claw, "VampireClawClosed", Vector3.zero, Quaternion.identity, Vector3.one);
+            if (closed != null) closed.SetActive(false);
+            if (open == null) Paint.Block(claw, "Palm", Vector3.zero, new Vector3(0.34f, 0.12f, 0.5f), ClawColor, false);
             var tether = Paint.Block(root.transform, "Tether", Vector3.zero, Vector3.one, TetherColor, false).transform;
             var h = new Hook
             {
-                go = root, claw = claw, tether = tether, ownerId = thrown.playerId, at = thrown.origin.ToVector3(),
+                go = root, open = open, closed = closed, claw = claw, tether = tether, ownerId = thrown.playerId, at = thrown.origin.ToVector3(),
                 direction = thrown.direction.ToVector3(), speed = thrown.speed, metresLeft = thrown.range,
             };
             hooks[thrown.hookId] = h;
@@ -245,6 +242,36 @@ namespace DuckAndCover.Game
             h.at = ended.point.ToVector3();
             h.targetId = ended.targetId;
             h.left = ended.targetId >= 0 ? HookHoldSeconds : HookReturnSeconds;
+            if (ended.targetId < 0) return;
+            if (h.closed != null)
+            {
+                if (h.open != null) h.open.SetActive(false);
+                h.closed.SetActive(true);
+            }
+            h.strands = BuildStrands(h.go.transform);
+        }
+
+        /// <summary>Five tilted loops of blood round whoever is entangled, centred on the chest.</summary>
+        static Transform BuildStrands(Transform parent)
+        {
+            const int Loops = 5, Pieces = 10;
+            const float Radius = 0.42f;
+            var strands = new GameObject("Strands").transform;
+            strands.SetParent(parent, false);
+            for (int i = 0; i < Loops; i++)
+            {
+                var loop = new GameObject("Loop" + i).transform;
+                loop.SetParent(strands, false);
+                loop.localPosition = new Vector3(0f, -0.6f + 0.25f * i, 0f);
+                loop.localRotation = Quaternion.Euler(i % 2 == 0 ? 14f : -14f, 0f, i % 2 == 0 ? -8f : 10f);
+                for (int k = 0; k < Pieces; k++)
+                {
+                    var turn = Quaternion.Euler(0f, 360f * k / Pieces, 0f);
+                    var piece = Paint.Block(loop, "Piece", turn * (Vector3.forward * Radius), new Vector3(0.29f, 0.05f, 0.05f), k % 2 == 0 ? ClawColor : TetherColor, false);
+                    piece.transform.localRotation = turn;
+                }
+            }
+            return strands;
         }
 
         /// <summary>Fly the claws between the server's two events: out along the aim, then home, or on whoever they caught until the drag is done.</summary>
@@ -262,7 +289,13 @@ namespace DuckAndCover.Game
                 }
                 else
                 {
-                    if (h.targetId >= 0 && ChestOf(h.targetId, out Vector3 chest)) h.at = chest;
+                    if (h.targetId >= 0 && ChestOf(h.targetId, out Vector3 chest))
+                    {
+                        // The claw grips the near side of them, and the strands go round the body.
+                        Vector3 back = HandOf(h) - chest;
+                        h.at = chest + back.normalized * Mathf.Min(0.35f, back.magnitude);
+                        if (h.strands != null) h.strands.position = chest;
+                    }
                     else if (h.targetId >= 0) h.left = 0f; // they went down
                     else h.at = Vector3.Lerp(h.at, HandOf(h), Mathf.Clamp01(dt / Mathf.Max(0.01f, h.left)));
                     h.left -= dt;
@@ -282,12 +315,13 @@ namespace DuckAndCover.Game
         {
             Vector3 hand = HandOf(h);
             Vector3 along = h.at - hand;
-            float length = along.magnitude;
-            var turn = Quaternion.LookRotation(length > 0.05f ? along.normalized : h.direction);
+            var turn = Quaternion.LookRotation(along.magnitude > 0.05f ? along.normalized : h.direction);
             h.claw.SetPositionAndRotation(h.at, turn);
+            // The tether joins at the claw's wrist, behind the palm.
+            float length = along.magnitude - WristMetres;
             h.tether.gameObject.SetActive(length > 0.05f);
-            h.tether.SetPositionAndRotation((hand + h.at) * 0.5f, turn);
-            h.tether.localScale = new Vector3(0.05f, 0.05f, length);
+            h.tether.SetPositionAndRotation(hand + along.normalized * (length * 0.5f), turn);
+            h.tether.localScale = new Vector3(0.05f, 0.05f, Mathf.Max(0.05f, length));
         }
 
         /// <summary>The thrower's left hand, held out along the throw.</summary>
