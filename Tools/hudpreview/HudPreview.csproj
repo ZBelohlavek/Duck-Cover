@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pictures of the HUD without Unity: the game's own HUD drawing code, run on a small stand-in for the parts of
+       Unity's UI it uses (MiniUnity.cs), and painted with SkiaSharp.
+       Usage, from the repo root: dotnet run, with project Tools/hudpreview (see Program.cs) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>HudPreviewTool</RootNamespace>
+    <NoWarn>CS0649;CS0108</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.8" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/DuckAndCover/Scripts/Core/Common/*.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/Game/DisplayFont.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/Game/GlyphPath.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/Game/OverheadBar.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/Game/VisorGraphic.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/HudArt.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/HudModel.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/HudView*.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/Tracking.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/UIKit.cs" />
+    <Compile Include="../../Assets/DuckAndCover/Scripts/UI/UITheme.cs" />
+  </ItemGroup>
+</Project>

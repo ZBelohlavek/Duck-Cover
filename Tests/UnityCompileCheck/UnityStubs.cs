@@ -131,6 +131,12 @@ namespace UnityEngine
         public float GetInheritedAlpha() => 1f;
     }
 
+    public struct UIVertex
+    {
+        public Vector3 position;
+        public Color32 color;
+    }
+
     public enum FontStyle { Normal = 0, Bold = 1, Italic = 2, BoldAndItalic = 3 }
 
     public struct Vector4
@@ -271,6 +277,9 @@ namespace UnityEngine
     {
         public float x, y;
         public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static Vector2 operator +(Vector2 a, Vector2 b) => a;
+        public static Vector2 operator -(Vector2 a, Vector2 b) => a;
+        public static Vector2 operator *(Vector2 a, float d) => a;
         public static Vector2 zero => default;
         public static Vector2 one => new Vector2(1, 1);
     }
@@ -577,15 +586,22 @@ namespace UnityEngine.UI
         public void Clear() { }
         public void AddVert(Vector3 position, Color32 color, Vector4 uv0) { }
         public void AddTriangle(int idx0, int idx1, int idx2) { }
+        public void PopulateUIVertex(ref UIVertex vertex, int i) { }
+        public void SetUIVertex(UIVertex vertex, int i) { }
         public void Dispose() { }
     }
 
-    public abstract class BaseMeshEffect : MonoBehaviour { }
+    public abstract class BaseMeshEffect : MonoBehaviour
+    {
+        public virtual bool IsActive() => true;
+        public abstract void ModifyMesh(VertexHelper vh);
+    }
 
     public class Shadow : BaseMeshEffect
     {
         public Color effectColor { get; set; }
         public Vector2 effectDistance { get; set; }
+        public override void ModifyMesh(VertexHelper vh) { }
     }
 
     public class Outline : Shadow { }
@@ -601,6 +617,8 @@ namespace UnityEngine.UI
         public TextAnchor alignment { get; set; }
         public HorizontalWrapMode horizontalOverflow { get; set; }
         public VerticalWrapMode verticalOverflow { get; set; }
+        public virtual float preferredWidth => 0f;
+        public virtual float preferredHeight => 0f;
     }
 
     public class CanvasScaler : MonoBehaviour

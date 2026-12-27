@@ -57,6 +57,7 @@ namespace DuckAndCover.Game
             new Shot("11d-vampire", DummyVampireGrabs, 1.0f),
             new Shot("12-hero-hud", LevelUpAndLook, 1.2f),
             new Shot("12b-bars", AllyAndEnemyBars, 0.8f),
+            new Shot("12c-hud-low", HurtThePlayer, 0.12f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -585,6 +586,20 @@ namespace DuckAndCover.Game
             if (runner == null || runner.Heroes == null || local == null) return;
             runner.Heroes.Progression.Grant(runner.Client.PlayerId, 1000f, ExperienceSource.Match);
             local.freeCamera = false;
+        }
+
+        /// <summary>The player's eyes just after an enemy took them to 15% health: the red bar, the warning and the hit direction.</summary>
+        static void HurtThePlayer()
+        {
+            var runner = SessionRunner.Instance;
+            var local = CombatView.Instance == null ? null : CombatView.Instance.Local;
+            var me = runner == null || runner.Combat == null || runner.Client == null ? null : runner.Combat.Damage.Unit(runner.Client.PlayerId);
+            if (me == null || local == null) { Debug.LogError("Duck and Cover: the capture has no player to hurt."); return; }
+            int enemy = -1;
+            for (int i = 0; i < 3 && enemy < 0; i++)
+                if (runner.Match.State.IsAlive(CombatServer.FirstDummyId + i)) enemy = CombatServer.FirstDummyId + i;
+            local.freeCamera = false;
+            runner.Combat.Damage.Damage(enemy, runner.Client.PlayerId, me.health - me.stats.Get(StatIds.MaxHealth) * 0.15f);
         }
 
         /// <summary>A dummy uses an ability (server side, as a client's command would), aimed at a player's chest, dipped by <paramref name="dip"/>.</summary>

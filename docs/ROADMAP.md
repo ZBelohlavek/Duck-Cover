@@ -111,6 +111,9 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
 - WP14 to WP21: units, lanes, waves, camps and Bastions in Core folders of their own (`Core/Units`,
   `Core/Lanes`, `Core/Overrun`, `Core/Flag`), Breakwater beside Gantry Yard in `Core/Maps`, mode data in
   `Data/Modes`; the Unity side in `Game` and `UI`.
+- Visor HUD, second version (Dec 27, from Zach's mockup): one HUD for every hero, drawn from data. Still to come from
+  his next sheets: reticles for the heroes other than Lancer, and their final ability icons (all but Lancer's,
+  Rampart, Patch Drone and Jungle Stalker are stand-ins).
 
 ## Playable milestones
 

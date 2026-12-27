@@ -28,3 +28,6 @@
 # Binary files kept in plain git (no LFS): baked env textures and binary meshes
 *.jpg binary
 *.bytes binary
+
+# The HUD's fonts are small and stay in plain git (no LFS), so every checkout can draw the HUD
+Assets/DuckAndCover/Data/Resources/Fonts/*.ttf -filter -diff -merge -text

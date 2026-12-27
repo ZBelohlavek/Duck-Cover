@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DuckAndCover.Core;
+using DuckAndCover.Game;
+using DuckAndCover.UI;
+using SkiaSharp;
+using UnityEngine;
+
+namespace HudPreviewTool
+{
+    /// <summary>
+    /// Draws the HUD to pictures without Unity, for checking its look on a machine that has none. It runs the game's own
+    /// HudView on made-up matches. Unity's text and blending differ a little, so a real capture still has the last word.
+    ///
+    ///   dotnet run --project Tools/hudpreview -- outFolder [--background picture] [--only name] [--scale 1]
+    /// </summary>
+    static class Program
+    {
+        static int Main(string[] args)
+        {
+            string folder = args.Length > 0 && !args[0].StartsWith("--") ? args[0] : "Logs/hudpreview";
+            string Option(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+            string only = Option("--only"), behind = Option("--background");
+            int scale = int.Parse(Option("--scale") ?? "1");
+            Directory.CreateDirectory(folder);
+            using var background = behind == null ? null : SKBitmap.Decode(behind);
+            if (behind != null && background == null) { Console.WriteLine("Can't read the picture " + behind); return 1; }
+            foreach (var (name, model, bars) in Scenes.All())
+            {
+                if (only != null && !name.Contains(only)) continue;
+                var root = new GameObject("Screen", typeof(RectTransform));
+                root.GetComponent<RectTransform>().sizeDelta = new Vector2(1920f, 1080f);
+                foreach (var bar in bars)
+                {
+                    var at = new GameObject("Head", typeof(RectTransform));
+                    at.transform.SetParent(root.transform, false);
+                    at.GetComponent<RectTransform>().anchoredPosition = new Vector2(bar.x - 960f, bar.y - 540f);
+                    OverheadBar.Create(at.transform, default, 198f, 0).Show(bar.health, bar.friendly, bar.level, null);
+                }
+                new HudView(root.transform).Show(model);
+                using var picture = Painter.Paint(root.transform, background, scale, new Color(0.30f, 0.38f, 0.36f));
+                string file = Path.Combine(folder, name + ".png");
+                using (var image = SKImage.FromBitmap(picture))
+                using (var data = image.Encode(SKEncodedImageFormat.Png, 90))
+                using (var stream = File.Create(file)) data.SaveTo(stream);
+                Console.WriteLine(file);
+            }
+            Console.WriteLine(Debug.Problems == 0 ? "HUD PREVIEW DONE" : "HUD PREVIEW FAILED: " + Debug.Problems + " problems");
+            return Debug.Problems == 0 ? 0 : 1;
+        }
+    }
+
+    struct Bar { public float x, y, health; public bool friendly; public int level; }
+
+    static class Scenes
+    {
+        static readonly Bar[] TwoHeads =
+        {
+            new Bar { x = 949f, y = 750f, health = 250f / 300f, level = 5 }, new Bar { x = 587f, y = 670f, health = 0.75f, friendly = true, level = 4 },
+        };
+
+        public static IEnumerable<(string, HudModel, Bar[])> All()
+        {
+            yield return ("01-lancer", Lancer(), TwoHeads);
+            yield return ("02-low", Low(), TwoHeads);
+            yield return ("03-hurt", Hurt(), TwoHeads);
+            yield return ("04-silenced", Silenced(), TwoHeads);
+            yield return ("05-choice", Choice(), TwoHeads);
+            yield return ("06-bulwark-overrun", Bulwark(), TwoHeads);
+            yield return ("07-skulk-flag", Skulk(), TwoHeads);
+            yield return ("08-mender", Mender(), TwoHeads);
+            yield return ("09-rigger", Rigger(), TwoHeads);
+            yield return ("10-gashrak", Gashrak(), TwoHeads);
+            yield return ("11-bolete", Bolete(), TwoHeads);
+            yield return ("12-nocturne", Nocturne(), TwoHeads);
+        }
+
+        static SlotModel Ready(string key, string id, string title) => new SlotModel { state = SlotState.Ready, key = key, abilityId = id, title = title, charges = 1, maxCharges = 1 };
+        static SlotModel Wait(string key, string id, string title, float left, float total) => new SlotModel { state = SlotState.Cooldown, key = key, abilityId = id, title = title, left = left, total = total, maxCharges = 1 };
+        static SlotModel Runs(string key, string id, string title, float left, float total) => new SlotModel { state = SlotState.Active, key = key, abilityId = id, title = title, left = left, total = total, maxCharges = 1 };
+
+        static ZoneModel Zone(string letter, TeamId owner, float progress = 0f, TeamId by = TeamId.None, bool contested = false) => new ZoneModel
+        {
+            letter = letter, owner = UITheme.ForTeam(owner), owned = owner != TeamId.None, progress = progress, progressColor = UITheme.ForTeam(by), contested = contested,
+        };
+
+        static HudModel Hero(string id, string name, float health, float max, string weapon, int ammo, int magazine, SlotModel e, SlotModel f, SlotModel x)
+        {
+            var m = new HudModel
+            {
+                fighting = true, heroId = id, heroName = name, level = 5, xp = 160f, xpNeeded = 240f, health = health, maxHealth = max,
+                weapon = weapon, ammo = ammo, magazine = magazine, header = true, clock = "09:42", scoreA = 312, scoreB = 268, scoreToWin = 1000,
+                goal = "KING OF THE HILL // 1000",
+            };
+            m.slots[0] = e;
+            m.slots[1] = f;
+            m.slots[2] = x;
+            m.zones.Add(Zone("A", TeamId.None, 0.58f, TeamId.B));
+            m.feed.Add(new FeedModel { attacker = "SKULK", attackerColor = UITheme.TeamA, victim = "RIGGER", victimColor = UITheme.TeamB });
+            return m;
+        }
+
+        /// <summary>The design's own screenshot, number for number.</summary>
+        static HudModel Lancer()
+        {
+            var m = Hero("lancer", "LANCER", 150f, 200f, "RIFLE", 20, 28, Ready("E", "lancer_slip", "SLIP"), Wait("F", "lancer_mark", "TRACER MARK", 4.9f, 14f), Ready("X", "lancer_firebomb", "INCENDIARY GRENADE"));
+            m.goal = "CAPTURE AND HOLD // 1000";
+            m.zones.Clear();
+            m.zones.Add(Zone("A", TeamId.A));
+            m.zones.Add(Zone("B", TeamId.None, 0.58f, TeamId.B));
+            m.zones.Add(Zone("C", TeamId.B));
+            m.reticle = ReticleStates.OnEnemy;
+            return m;
+        }
+
+        static HudModel Low()
+        {
+            var m = Lancer();
+            m.health = 29f;
+            m.ammo = 4;
+            m.reticle = ReticleStates.Marked;
+            m.status.Add(new StatusModel { text = "MARKED", left = 2.1f, kind = StatusKind.Target });
+            m.hit = ReticleStates.HeadHit;
+            m.sinceHit = 0.02f;
+            return m;
+        }
+
+        static HudModel Hurt()
+        {
+            var m = Lancer();
+            m.health = 100f;
+            m.healthBefore = 150f;
+            m.sinceHurt = 0.05f;
+            m.hurtFrom = 90f;
+            m.ammo = 0;
+            m.reloading = true;
+            m.reloadShare = 0.58f;
+            m.reticle = ReticleStates.Normal;
+            m.hit = ReticleStates.Kill;
+            m.sinceHit = 0.05f;
+            return m;
+        }
+
+        static HudModel Silenced()
+        {
+            var m = Lancer();
+            m.health = 135f;
+            m.sinceHealed = 0.12f;
+            for (int i = 0; i < 3; i++) m.slots[i].state = SlotState.Blocked;
+            m.status.Add(new StatusModel { text = "SILENCED", left = 1.8f, kind = StatusKind.Blocked });
+            m.status.Add(new StatusModel { text = "YOU ARE MARKED", left = 3.4f, kind = StatusKind.Danger });
+            m.hit = ReticleStates.Hit;
+            m.sinceHit = 0.02f;
+            return m;
+        }
+
+        static HudModel Choice()
+        {
+            var m = Lancer();
+            m.choice = true;
+            m.choiceLevel = 8;
+            m.choiceKind = "TALENT";
+            m.choiceNames[0] = "Thermite";
+            m.choiceNames[1] = "Clinging Fire";
+            m.choiceTexts[0] = "Your weapons deal 5% more damage.";
+            m.choiceTexts[1] = "Incendiary Grenade's fire reaches 1 m further, and enemies keep burning for 3 seconds after they leave it.";
+            m.choiceHeld = 0;
+            m.choiceProgress = 25f / 37f;
+            for (int i = 0; i < 3; i++) m.feed.Insert(0, new FeedModel { victim = i == 0 ? "TEAM B DESTROYED TEAM A'S FORWARD" : "ZACH WENT DOWN", victimColor = i == 0 ? UITheme.TeamB : UITheme.TeamA });
+            return m;
+        }
+
+        static HudModel Bulwark()
+        {
+            var held = new SlotModel { state = SlotState.Held, key = "E", abilityId = "bulwark_rampart", title = "RAMPART", strength = 0.62f, charges = 1, maxCharges = 1 };
+            var m = Hero("bulwark", "BULWARK", 260f, 300f, "SHOTGUN", 4, 6, held, Runs("F", "bulwark_drone", "PATCH DRONE", 6.8f, 10f), Ready("X", "bulwark_bulkhead", "BULKHEAD"));
+            m.zones.Clear();
+            m.scoreA = 1;
+            m.scoreB = 0;
+            m.scoreToWin = 2;
+            m.goal = "BRING YOUR MINIONS TO THE ENEMY FORWARD";
+            Color a = UITheme.TeamA, b = UITheme.TeamB;
+            m.bastions.Add(new BastionModel { name = "CORE", note = "SEALED", noteColor = UITheme.TextDim, team = a, alive = true, health = 1f, shield = 1f });
+            m.bastions.Add(new BastionModel { name = "FORWARD", note = "OPEN", noteColor = UITheme.Warning, team = a, alive = true, health = 0.74f, shield = 0.5f });
+            m.bastions.Add(new BastionModel { name = "FORWARD", note = "DOWN", noteColor = UITheme.TextDim, team = b });
+            m.bastions.Add(new BastionModel { name = "CORE", note = "", team = b, alive = true, health = 0.53f, shield = 0.2f });
+            m.healthBefore = 290f;
+            m.sinceHurt = 0.05f;
+            m.hurtFrom = -60f;
+            return m;
+        }
+
+        static HudModel Skulk()
+        {
+            var knife = Ready("X", "skulk_knife", "SERRATED KNIFE");
+            knife.extra = "+9";
+            var m = Hero("skulk", "SKULK", 200f, 200f, "SCRAP RIFLE", 20, 20, Ready("E", "skulk_shrapnel", "SHRAPNEL CHARGE"),
+                         new SlotModel { state = SlotState.Passive, abilityId = "skulk_jungle_stalker", title = "JUNGLE STALKER" }, knife);
+            m.zones.Clear();
+            m.scoreA = 3;
+            m.scoreB = 2;
+            m.scoreToWin = 5;
+            m.goal = "YOU HAVE THE FLAG: NO SPRINTING, TAKE IT TO THEIR BASE";
+            m.goalColor = UITheme.TeamA;
+            m.level = 20;
+            m.xpNeeded = 0f;
+            return m;
+        }
+
+        static HudModel Mender()
+        {
+            var m = Hero("mender", "MENDER", 180f, 200f, "MENDING SIDEARM", 13, 18, Wait("E", "mender_canister", "MENDING CANISTER", 12.6f, 14f), Ready("F", "mender_purge", "PURGE"), Wait("X", "mender_rounds", "MENDING ROUNDS", 3.2f, 6f));
+            m.healRounds = true;
+            return m;
+        }
+
+        static HudModel Rigger()
+        {
+            var two = Ready("X", "demo_two_charges", "TWO CHARGES (TEST)");
+            two.maxCharges = 2;
+            var m = Hero("rigger", "RIGGER", 200f, 200f, "SMG", 31, 40, Runs("E", "rigger_cloak", "CLOAK", 3.2f, 5f), Ready("F", "rigger_stim", "COMBAT STIM"), two);
+            m.status.Add(new StatusModel { text = "AMBUSH", left = 2.1f, kind = StatusKind.Warning });
+            return m;
+        }
+
+        static HudModel Gashrak()
+        {
+            var m = Hero("warchief", "GASHRAK", 200f, 275f, "GREATAXE", 0, 0, Ready("E", "warchief_leap", "WAR LEAP"), Ready("F", "warchief_axe_throw", "AXE THROW"), Ready("X", "warchief_rage", "RAGE"));
+            m.noAmmo = true;
+            return m;
+        }
+
+        static HudModel Bolete() => Hero("bolete", "BOLETE", 200f, 200f, "SPORE BOMBS", 1, 1, Ready("E", "bolete_bloom", "BLOOM CAP"), Ready("F", "bolete_rot", "ROT SPORE"), Ready("X", "bolete_frenzy", "FRENZY CAP"));
+
+        /// <summary>The longest health bar in the game: 250 and three stolen helpings of 30.</summary>
+        static HudModel Nocturne() => Hero("vampire", "NOCTURNE", 340f, 340f, "BLOOD DARTS", 16, 16, Ready("E", "vampire_grasp", "GRASPING CLAW"), Ready("F", "vampire_bats", "BAT SWARM"), Ready("X", "vampire_sweep", "CRIMSON SWEEP"));
+    }
+}

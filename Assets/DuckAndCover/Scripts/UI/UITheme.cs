@@ -26,6 +26,11 @@ namespace DuckAndCover.UI
         /// <summary>The darkening at the visor's edges.</summary>
         public static readonly Color Vignette = new Color(0.00f, 0.02f, 0.04f, 0.42f);
 
+        /// <summary>The dark tint behind readouts, and the ink edge that keeps reticles readable on bright stone.</summary>
+        public static readonly Color Tint = Hex("#071421"), Ink = Hex("#04101C");
+        /// <summary>The dark edge around letters.</summary>
+        public static readonly Color TypeEdge = new Color(0.008f, 0.067f, 0.133f, 0.8f);
+
         public static readonly Color Health = new Color(0.40f, 0.95f, 0.55f);
         public static readonly Color Shield = new Color(0.45f, 0.85f, 1.00f);
 
@@ -55,6 +60,14 @@ namespace DuckAndCover.UI
                 case "vampire": return new Color(0.86f, 0.10f, 0.22f);
                 default: return Visor;
             }
+        }
+
+        /// <summary>A colour written as in the design specs, "#RRGGBB".</summary>
+        public static Color Hex(string rgb)
+        {
+            if (rgb == null || rgb.Length != 7 || rgb[0] != '#' ||
+                !int.TryParse(rgb.Substring(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int v)) return Color.white;
+            return new Color((v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f, 1f);
         }
 
         public static Color WithAlpha(Color c, float alpha) => new Color(c.r, c.g, c.b, alpha);
