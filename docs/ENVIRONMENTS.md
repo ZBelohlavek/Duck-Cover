@@ -75,6 +75,7 @@ Never use assets ripped from other games.
 |---|---|---|
 | All environment textures, meshes and skies | Made in code (`Game/Env`) | Ours |
 | Breakwater's modelled pieces (`Data/Resources/EnvArt`) | Made in Blender from our own scripts | Ours |
+| Ability models (`Data/Resources/EnvArt/Ability*`) and effect shapes | Made in Blender from our own hero props, and in code (`Game/Abilities/FxShapes`) | Ours |
 
 Concept renders (Blender, made in code too) are in the project files under `art/env-jungle-moon/`.
 

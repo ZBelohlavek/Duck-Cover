@@ -138,6 +138,8 @@ namespace DuckAndCover.Game
                 if (show && unit != null && unit.stealthed && Hidden(snapshot, p.team, feet, runner.ClientRules)) show = false;
                 if (b.view.gameObject.activeSelf != show) b.view.gameObject.SetActive(show);
                 if (!show) continue;
+                // Up close a cloaked enemy is only a shimmer, and Bat Swarm is only bats (HeroStates draws both).
+                b.view.Hide(unit != null && (unit.stealthed && myTeam != p.team || unit.HasStatus("vampire_bat_form")));
                 b.view.Pose(feet, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), b.crouched);
                 float max = unit == null ? 1f : Mathf.Max(1f, unit.stats.Get(StatIds.MaxHealth));
                 var progress = snapshot.progression == null ? null : snapshot.progression.Player(pair.Key);

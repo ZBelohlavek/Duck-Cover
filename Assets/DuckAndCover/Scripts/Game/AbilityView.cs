@@ -5,36 +5,81 @@ using UnityEngine;
 namespace DuckAndCover.Game
 {
     /// <summary>
-    /// Draws what abilities do, from what the server sends (WP11): the objects heroes place
-    /// (barriers and gates as walls in the owner's team colour, fields as discs on the ground, mines,
-    /// sentries, drones as balls; shields and drones that ride on a hero follow the body drawn here), a flash where an ability lands (a disc for areas, a beam for rays), wind-ups, and
-    /// mines going off, and hooks (Nocturne's Grasping Claw) flying out on a tether and dragging in who they caught, and the slash of his Crimson Sweep. Placeholder art; it decides nothing.
+    /// Draws what abilities do, from what the server sends (WP11); it decides nothing. The drawing is in Game/Abilities:
+    /// <see cref="AbilityCasts"/> (the moment of use), <see cref="AbilityObjects"/> (what stays in the world) and
+    /// <see cref="HeroStates"/> (what shows on a hero), all into one mesh through <see cref="FxCanvas"/>, with colours
+    /// from Resources/AbilityFx/looks.json. This class feeds them events and state, places the small models they ask
+    /// for, and draws Nocturne's flying claw (Grasping Claw's hook on its tether) and the slash of his Crimson Sweep.
     ///
     /// Walls get a collider on the players' layer, so this machine's player bumps into them while the
     /// map's rays (<see cref="PhysicsWorld"/>) skip them: the rules keep their own copy for shots.
     /// </summary>
     public class AbilityView : MonoBehaviour
     {
-        const float FlashSeconds = 0.35f;
-
         sealed class Placed
         {
             public GameObject go;
             public TeamId team;
-            /// <summary>A wall's panel and top edge, rescaled as it opens out.</summary>
-            public Transform wall, frame;
+            /// <summary>A wall's collider, rescaled as it opens out. It is never drawn: AbilityObjects draws the wall.</summary>
+            public Transform wall;
             public float drawnWidth;
+            /// <summary>For an object with a look of its own; null for one drawn with plain blocks.</summary>
+            public AbilityObjects.Shown shown;
         }
+
+        /// <summary>A small model an effect asks for each frame it is needed; the ones nobody asked for go away.</summary>
+        sealed class Prop
+        {
+            public GameObject go;
+            public string piece;
+            public bool wanted;
+        }
+
+        const float StruckSeconds = 0.18f;
+
+        readonly FxCanvas fx = new FxCanvas(), over = new FxCanvas();
+        readonly Dictionary<object, Prop> props = new Dictionary<object, Prop>();
+        readonly List<object> goneProps = new List<object>();
+        AbilityCasts casts;
+        AbilityObjects things;
+        HeroStates states;
+        Mesh fxMesh, overMesh;
 
         readonly Dictionary<int, Placed> placed = new Dictionary<int, Placed>();
         readonly List<int> scratch = new List<int>();
         SessionClient client;
-        Transform flashes;
 
         void Awake()
         {
-            flashes = new GameObject("AbilityFlashes").transform;
-            flashes.SetParent(transform, false);
+            casts = new AbilityCasts(this, fx);
+            things = new AbilityObjects(this, fx);
+            states = new HeroStates(this, fx, over);
+            var sheet = FxShapes.Build();
+            fxMesh = Layer("AbilityFx", sheet);
+            overMesh = Layer("AbilityFxThroughWalls", sheet);
+        }
+
+        /// <summary>A mesh drawn with one of the two ability shaders, under this object.</summary>
+        Mesh Layer(string shaderName, Texture2D sheet)
+        {
+            var shader = Resources.Load<Shader>(AbilityLooks.Folder + shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("Duck and Cover: the shader " + shaderName + " is missing from Resources/" + AbilityLooks.Folder);
+                return null;
+            }
+            var go = new GameObject(shaderName);
+            go.transform.SetParent(transform, false);
+            var mesh = new Mesh { name = shaderName };
+            mesh.MarkDynamic();
+            var material = new Material(shader) { name = shaderName };
+            material.SetTexture("_MainTex", sheet);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var rend = go.AddComponent<MeshRenderer>();
+            rend.sharedMaterial = material;
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+            return mesh;
         }
 
         void OnDestroy() => Bind(null);
@@ -50,6 +95,9 @@ namespace DuckAndCover.Game
             hooks.Clear();
             foreach (var s in slashes) if (s.go != null) Destroy(s.go);
             slashes.Clear();
+            foreach (var prop in props.Values) if (prop.go != null) Destroy(prop.go);
+            props.Clear();
+            casts.Clear();
             if (client != null) client.Events.Subscribe(OnEvent);
         }
 
@@ -83,6 +131,99 @@ namespace DuckAndCover.Game
             }
         }
 
+        // ---- Effects ----
+
+        /// <summary>After every body and the camera have moved: fill the meshes again from what is going on now.</summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            var snapshot = client == null ? null : client.Snapshot;
+            if (cam == null || fxMesh == null || overMesh == null) return;
+            float dt = Time.deltaTime;
+            fx.Begin(cam.transform.position, cam.transform.rotation);
+            over.Begin(cam.transform.position, cam.transform.rotation);
+            foreach (var prop in props.Values) prop.wanted = false;
+            if (snapshot != null && snapshot.abilities != null)
+            {
+                foreach (var p in placed.Values) if (p.shown != null) DrawPlaced(p, dt);
+                states.Tick(dt);
+                foreach (var unit in snapshot.abilities.units)
+                {
+                    if (unit.playerId == client.PlayerId) continue;
+                    var weapons = snapshot.Weapons(unit.playerId);
+                    states.Draw(unit, IsFriend(TeamOf(unit.playerId)), weapons != null && weapons.healRounds > 0);
+                }
+                casts.Draw(dt);
+            }
+            DropUnwantedProps();
+            fx.Write(fxMesh);
+            over.Write(overMesh);
+        }
+
+        void DrawPlaced(Placed p, float dt)
+        {
+            var s = p.shown;
+            s.age += dt;
+            s.left -= dt;
+            s.struck = Mathf.Max(0f, s.struck - dt / StruckSeconds);
+            s.position = p.go.transform.position;
+            s.facing = p.go.transform.rotation;
+            if (s.state.followId >= 0) s.patch = GroundPatch.Flat(s.position, s.state.radius);
+            things.Draw(s);
+        }
+
+        /// <summary>
+        /// Show a model from Resources/EnvArt this frame. <paramref name="key"/> is whoever asks: the same one next
+        /// frame moves the model instead of making another.
+        /// </summary>
+        public void ShowProp(object key, string piece, Vector3 position, Quaternion rotation, float scale)
+        {
+            if (!props.TryGetValue(key, out var prop))
+            {
+                prop = new Prop { piece = piece, go = EnvArt.Place(transform, piece, position, rotation, Vector3.one) };
+                props[key] = prop;
+            }
+            prop.wanted = true;
+            if (prop.go == null) return;
+            prop.go.transform.SetPositionAndRotation(position, rotation);
+            prop.go.transform.localScale = Vector3.one * scale;
+        }
+
+        void DropUnwantedProps()
+        {
+            goneProps.Clear();
+            foreach (var pair in props) if (!pair.Value.wanted) goneProps.Add(pair.Key);
+            foreach (var key in goneProps)
+            {
+                if (props[key].go != null) Destroy(props[key].go);
+                props.Remove(key);
+            }
+        }
+
+        public bool IsLocal(int id) => client != null && id == client.PlayerId;
+
+        /// <summary>A cloaked enemy: nothing but the shimmer may show where they are.</summary>
+        public bool Unseen(int id)
+        {
+            var snapshot = client == null ? null : client.Snapshot;
+            var unit = snapshot == null || snapshot.abilities == null ? null : snapshot.abilities.Unit(id);
+            return unit != null && unit.stealthed && !IsFriend(TeamOf(id));
+        }
+
+        /// <summary>On this player's team. With no team yet it is team A's view, as the overhead bars have it.</summary>
+        bool IsFriend(TeamId team) => team == (client.Team == TeamId.None ? TeamId.A : client.Team);
+
+        TeamId TeamOf(int id)
+        {
+            if (UnitIds.IsUnit(id))
+            {
+                var unit = client.Snapshot == null ? null : client.Snapshot.Unit(id);
+                return unit == null ? TeamId.None : unit.team;
+            }
+            var p = client.State == null ? null : client.State.Player(id);
+            return p == null ? TeamId.None : p.team;
+        }
+
         // ---- Placed objects ----
 
         static Color TeamColor(TeamId team) => PlaceholderBody.ColorFor(team);
@@ -95,6 +236,13 @@ namespace DuckAndCover.Game
         void Refresh(ObjectState o, Placed p)
         {
             if (p.go == null || o.def == null) return;
+            if (p.shown != null)
+            {
+                // Its own clock runs between state copies; follow the server's when they drift apart.
+                p.shown.state = o;
+                if (Mathf.Abs(p.shown.age - o.age) > 0.15f) p.shown.age = o.age;
+                if (Mathf.Abs(p.shown.left - o.timeLeft) > 0.15f) p.shown.left = o.timeLeft;
+            }
             var view = CombatView.Instance;
             if (o.followId >= 0 && view != null && view.DrawnFeet(o.followId, out Vector3 feet))
             {
@@ -112,11 +260,6 @@ namespace DuckAndCover.Game
                 p.drawnWidth = width;
                 var ws = p.wall.localScale;
                 p.wall.localScale = new Vector3(width, ws.y, ws.z);
-                if (p.frame != null)
-                {
-                    var fs = p.frame.localScale;
-                    p.frame.localScale = new Vector3(width + 0.1f, fs.y, fs.z);
-                }
             }
         }
 
@@ -127,6 +270,12 @@ namespace DuckAndCover.Game
             Color team = TeamColor(o.team);
             Vector3 at = o.position.ToVector3();
             var def = o.def ?? new ObjectDef();
+            var look = AbilityLooks.Current.Object(o.defId);
+            if (look.style != "")
+            {
+                bool mine = client != null && (o.followId >= 0 ? o.followId : -1) == client.PlayerId;
+                p.shown = new AbilityObjects.Shown { state = o, look = look, friend = IsFriend(o.team), mine = mine, age = o.age, left = o.timeLeft };
+            }
 
             if (def.width > 0f && def.height > 0f)
             {
@@ -137,19 +286,19 @@ namespace DuckAndCover.Game
                 root.transform.rotation = Quaternion.LookRotation(facing.normalized);
                 float width = o.Width;
                 var wall = Paint.Block(root.transform, "Wall", new Vector3(0f, def.height * 0.5f, 0f),
-                    new Vector3(width, def.height, ObjectDef.SolidDepth), Color.Lerp(team, Color.white, def.followOwner ? 0.5f : 0.25f), def.blocksMovement);
+                    new Vector3(width, def.height, ObjectDef.SolidDepth), team, def.blocksMovement);
                 wall.layer = PhysicsWorld.PlayerLayer;
-                var frame = Paint.Block(root.transform, "Frame", new Vector3(0f, def.height, 0f), new Vector3(width + 0.1f, 0.12f, ObjectDef.SolidDepth + 0.1f), team, false);
+                var solid = wall.GetComponent<Renderer>();
+                if (solid != null) solid.enabled = p.shown == null;
                 p.wall = wall.transform;
-                p.frame = frame.transform;
-                // Your own raised shield stands a metre in front of your eyes: draw only its top edge
-                // so you can still see what you are blocking (a placeholder for a see-through shield).
-                if (client != null && o.followId == client.PlayerId)
-                {
-                    var r = wall.GetComponent<Renderer>();
-                    if (r != null) r.enabled = false;
-                }
                 p.drawnWidth = width;
+                return root;
+            }
+
+            if (p.shown != null)
+            {
+                root.transform.position = def.hitRadius > 0f ? at : GroundUnder(at);
+                p.shown.patch = GroundPatch.Measure(root.transform.position, o.radius);
                 return root;
             }
 
@@ -164,7 +313,7 @@ namespace DuckAndCover.Game
                 return root;
             }
 
-            root.transform.position = Ground(at);
+            root.transform.position = GroundUnder(at);
             if (def.trigger == Triggers.Proximity)
             {
                 Paint.Shape(PrimitiveType.Cylinder, root.transform, "Mine", new Vector3(0f, 0.05f, 0f), new Vector3(0.45f, 0.05f, 0.45f), team, false);
@@ -187,12 +336,14 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>The map under a point (up to a few metres down), so things sit on the floor here even if the rules place them in the air.</summary>
-        static Vector3 Ground(Vector3 at)
+        public static Vector3 GroundUnder(Vector3 at)
         {
             if (Physics.Raycast(at + Vector3.up * 0.2f, Vector3.down, out RaycastHit hit, 6f, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore))
                 return hit.point;
             return at;
         }
+
+        public Vector3 Ground(Vector3 at) => GroundUnder(at);
 
         // ---- Hooks ----
 
@@ -339,7 +490,7 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>The chest of a player or unit as drawn here (units: as last sent). False when they are gone.</summary>
-        bool ChestOf(int id, out Vector3 chest)
+        public bool ChestOf(int id, out Vector3 chest)
         {
             chest = Vector3.zero;
             if (!UnitIds.IsUnit(id))
@@ -435,7 +586,7 @@ namespace DuckAndCover.Game
             }
         }
 
-        // ---- Flashes ----
+        // ---- Events ----
 
         void OnEvent(GameEvent e)
         {
@@ -448,41 +599,41 @@ namespace DuckAndCover.Game
                     ThrowHook(thrown);
                     break;
                 case HookEndedEvent ended:
+                    if (ended.targetId >= 0 && hooks.TryGetValue(ended.hookId, out var hook)) casts.Grabbed(ended.targetId, hook.ownerId, ClawColor);
                     EndHook(ended);
                     break;
                 case AbilityCastStartedEvent cast:
-                {
-                    Vector3 at = cast.aimOrigin.ToVector3() + cast.aimDirection.ToVector3() * 0.8f;
-                    var glow = Paint.Shape(PrimitiveType.Sphere, flashes, "WindUp", at, Vector3.one * 0.35f, Color.Lerp(TeamColorOf(cast.playerId), Color.white, 0.5f), false);
-                    Destroy(glow, Mathf.Max(0.1f, cast.castTime));
+                    if (!IsLocal(cast.playerId)) casts.WindUp(cast.playerId, cast.aimDirection.ToVector3(), cast.castTime, AbilityLooks.Current.Ability(cast.abilityId).main);
                     break;
-                }
                 case HealRoundBouncedEvent bounce:
-                {
-                    // A healing round jumping between teammates: a short green streak.
-                    Vector3 from = bounce.from.ToVector3(), to = bounce.to.ToVector3();
-                    Vector3 along = to - from;
-                    if (along.magnitude < 0.05f) break;
-                    var streak = Paint.Block(flashes, "Ricochet", (from + to) * 0.5f, new Vector3(0.05f, 0.05f, along.magnitude), new Color(0.40f, 0.95f, 0.55f), false);
-                    streak.transform.rotation = Quaternion.LookRotation(along);
-                    Destroy(streak, FlashSeconds * 0.6f);
+                    casts.Ricochet(bounce.from.ToVector3(), bounce.to.ToVector3());
                     break;
-                }
+                case StealthChangedEvent stealth:
+                    // Going in, the cast itself draws the smoke; the player's own is in the HUD.
+                    if (!stealth.stealthed && !IsLocal(stealth.playerId)) casts.Vanish(stealth.playerId, AbilityLooks.Current.Status("rigger_cloaked").main);
+                    break;
+                case ObjectDamagedEvent hit:
+                    if (placed.TryGetValue(hit.objectId, out var struck) && struck.shown != null) struck.shown.struck = 1f;
+                    break;
+                case StatusBlockedEvent blocked:
+                    if (ChestOf(blocked.targetId, out Vector3 warded)) casts.Pop(warded, FxShape.Shield, AbilityLooks.Friend);
+                    break;
+                case KillRewardEvent reward:
+                    casts.Reward(reward.playerId, reward.notches, AbilityLooks.Current.Ability(reward.abilityId).main);
+                    break;
+                case ObjectRemovedEvent removed:
+                    if (removed.reason == "destroyed" && placed.TryGetValue(removed.objectId, out var broken) && broken.go != null)
+                        casts.Pop(broken.go.transform.position + Vector3.up * (broken.shown != null && broken.wall != null ? 1.3f : 0f), FxShape.Broken, Color.white);
+                    break;
                 case ObjectTriggeredEvent triggered:
-                {
-                    var blast = Paint.Shape(PrimitiveType.Sphere, flashes, "Triggered", triggered.position.ToVector3(), Vector3.one * 1.2f, Color.white, false);
-                    Destroy(blast, 0.12f);
+                    // Mines only: fields pulse twice a second, and show it themselves.
+                    var def = HeroData.Abilities.Object(triggered.defId);
+                    if (def != null && def.trigger == Triggers.Proximity) casts.Pop(triggered.position.ToVector3(), FxShape.Glint, Color.white);
                     break;
-                }
             }
         }
 
-        Color TeamColorOf(int playerId)
-        {
-            var p = client == null || client.State == null ? null : client.State.Player(playerId);
-            return TeamColor(p == null ? TeamId.A : p.team);
-        }
-
+        /// <summary>An ability was used: hand its effect the numbers it has now, upgrades included.</summary>
         void Landed(AbilityUsedEvent used)
         {
             var lib = HeroData.Abilities;
@@ -490,36 +641,28 @@ namespace DuckAndCover.Game
             if (baseDef == null || used.points == null) return;
             var snapshot = client.Snapshot;
             var unit = snapshot == null || snapshot.abilities == null ? null : snapshot.abilities.Unit(used.playerId);
-            var def = unit == null ? baseDef : AbilityParams.Resolve(baseDef, unit.changes, lib).def;
-            Color color = Color.Lerp(TeamColorOf(used.playerId), Color.white, 0.35f);
-            var t = def.targeting;
+            var resolved = AbilityParams.Resolve(baseDef, unit == null ? new List<AbilityParamChange>() : unit.changes, lib);
+            var def = resolved.def;
+            if (def.id == CrimsonSweep) ThrowSlash(used, def.targeting);
 
-            if (def.id == CrimsonSweep) ThrowSlash(used, t);
-            else if (t.shape == Shapes.Sphere)
+            var cast = new AbilityCasts.Cast
             {
-                float scale = unit == null ? 1f : Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius));
-                float r = Mathf.Max(0.3f, t.radius * scale);
-                foreach (var p in used.points)
-                {
-                    var disc = Paint.Shape(PrimitiveType.Cylinder, flashes, "Area " + def.id, Ground(p.ToVector3()) + Vector3.up * 0.04f,
-                        new Vector3(r * 2f, 0.01f, r * 2f), color, false);
-                    Destroy(disc, FlashSeconds);
-                }
-            }
-            else if (t.shape == Shapes.Ray)
+                look = AbilityLooks.Current.Ability(def.id), def = def, casterId = used.playerId, friend = IsFriend(TeamOf(used.playerId)),
+                aim = used.aimDirection.ToVector3(), targets = used.targets ?? new int[0], points = new Vector3[used.points.Length],
+                radius = def.targeting.radius * (unit == null ? 1f : Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius))),
+            };
+            for (int i = 0; i < used.points.Length; i++) cast.points[i] = used.points[i].ToVector3();
+            // Thrown from the hand: below the eyes and to the right of them.
+            Vector3 right = Vector3.Cross(Vector3.up, cast.aim).normalized;
+            cast.hand = used.aimOrigin.ToVector3() + Vector3.down * 0.3f + right * 0.28f + cast.aim * 0.4f;
+            foreach (var effect in def.effects)
             {
-                Vector3 from = used.aimOrigin.ToVector3() + Vector3.down * 0.2f;
-                foreach (var p in used.points)
-                {
-                    Vector3 to = p.ToVector3();
-                    Vector3 along = to - from;
-                    float length = along.magnitude;
-                    if (length < 0.05f) continue;
-                    var beam = Paint.Block(flashes, "Beam " + def.id, (from + to) * 0.5f, new Vector3(0.06f, 0.06f, length), color, false);
-                    beam.transform.rotation = Quaternion.LookRotation(along);
-                    Destroy(beam, FlashSeconds * 0.6f);
-                }
+                if (effect.tag != "" && !resolved.enabled.Contains(effect.tag)) continue;
+                cast.fuse = Mathf.Max(cast.fuse, effect.delay);
+                if (effect.kind == EffectKinds.Push && effect.direction == PushDirections.Away && effect.delay <= 0f) cast.pushes = true;
+                if (effect.kind == EffectKinds.Spawn && resolved.objects.TryGetValue(effect.objectId, out var spawned)) cast.wallWidth = spawned.width;
             }
+            casts.Start(cast);
         }
     }
 }

@@ -73,6 +73,14 @@ namespace DuckAndCover.Game
             figure.localScale = new Vector3(1f, crouched ? crouchScale : 1f, 1f);
         }
 
+        /// <summary>Hide the body and its bar while something else is drawn in its place (a cloak's shimmer, a swarm of bats).</summary>
+        public void Hide(bool hidden)
+        {
+            if (figure.gameObject.activeSelf == !hidden) return;
+            figure.gameObject.SetActive(!hidden);
+            bar.gameObject.SetActive(!hidden);
+        }
+
         /// <summary>
         /// Health as a share of the maximum (0..1), green when <paramref name="friendly"/> (on this player's
         /// team) and red when not, the hero's level, and turn the bar to face a camera.

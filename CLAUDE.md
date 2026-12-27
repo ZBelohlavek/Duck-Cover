@@ -34,6 +34,7 @@ Tests/CoreSim/            Rule tests ([Test] methods, one file per module under 
 Tests/UnityCompileCheck/  Compiles all Unity scripts against stubs of the Unity, Editor and Netcode APIs
 Tools/unity.ps1, unity.sh Runs real Unity from the command line: check, capture, scenes, netsmoke
 Tools/netsmoke/           The network smoke test without Unity: host and client processes over TCP
+Tools/abilitypreview/     Films every ability without Unity: the real rules and the game's own effect code
 docs/ROADMAP.md           Work packages and their status
 ```
 
@@ -179,6 +180,13 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
 - The vampire's kit added: `StatusDef.invulnerable` (no damage, no enemy debuffs), `EffectDef.lifeSteal` and
   `minTargets`, the `execute` effect (heroes only, never units), `PushDirections.Caster` (a pull), the `headDamage` stat,
   and projectile direct hits that count head and legs like bullets.
+- How abilities look is `Game/Abilities`, looks only, never rules. `Data/Resources/AbilityFx/looks.json` gives every ability,
+  placed object and status its style, colours, badge and model by id; `AbilityLookTests` fails when a hero's data has
+  one without a look. `AbilityCasts` plays the moment it is used, `AbilityObjects` what lies on the map, `HeroStates`
+  what shows on a hero. All of it is drawn into one mesh a frame by `FxCanvas` (shapes painted by `FxShapes`).
+  Keep these rules: an area's edge is blue-white for your side and red with teeth pointing in for an enemy's harmful one, at the
+  exact radius the rules use; the edge runs down with the time left; the fill is the hero's colour; healing is green
+  crosses; round badges help, diamond badges harm. Look at a change with `Tools/abilitypreview` (README there).
 - Hooks (Nocturne's Grasping Claw) use the `hook` targeting shape (`AbilityRunner.Hooks`): it flies at `targeting.speed` and lands
   its effects on the first enemy it catches, never at the throw. A push's `speed` sets its seconds from the distance. The
   `root` status blocks dashes and leaps, and `MovementRules` lets a held player move only as far as someone else pushed them.

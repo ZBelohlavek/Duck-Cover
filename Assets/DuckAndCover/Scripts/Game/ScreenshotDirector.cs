@@ -58,6 +58,14 @@ namespace DuckAndCover.Game
             new Shot("11e-crimson-sweep", DummyVampireSweeps, 0.25f),
             new Shot("12-hero-hud", LevelUpAndLook, 1.2f),
             new Shot("12b-bars", AllyAndEnemyBars, 0.8f),
+            // What each ability looks like, one at a time, from the side (AbilityFx).
+            new Shot("12s-fx-firebomb", () => ShowAbility("lancer", 2, 6f, -0.05f), 1.6f),
+            new Shot("12t-fx-bulkhead", () => ShowAbility("bulwark", 2, 7f, -0.2f), 0.9f),
+            new Shot("12u-fx-axe", () => ShowAbility("warchief", 1, 7f, 0f), 0.2f),
+            new Shot("12v-fx-rage", () => ShowAbility("warchief", 2, 4f, 0f), 0.8f),
+            new Shot("12w-fx-shrapnel", () => ShowAbility("skulk", 0, 7f, 0f), 0.6f),
+            new Shot("12x-fx-cloak", () => ShowAbility("rigger", 0, 3f, 0f), 0.9f),
+            new Shot("12y-fx-bats", () => ShowAbility("vampire", 1, 7f, 0f), 0.25f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -540,6 +548,29 @@ namespace DuckAndCover.Game
             CombatView.Instance.StartCoroutine(GrabThenThrow(runner, vampire, me));
             CombatView.Instance.StartCoroutine(Expect(() => runner.Combat.Damage.Unit(me) != null && runner.Combat.Damage.Unit(me).HasStatus("vampire_drained"), 0.9f,
                 "the player drained by Grasping Claw"));
+        }
+
+        /// <summary>
+        /// A dummy gets a hero's kit, stands some metres in front of the player and uses one ability at them,
+        /// seen from the side.
+        /// </summary>
+        static void ShowAbility(string heroId, int slot, float metres, float dip)
+        {
+            var runner = SessionRunner.Instance;
+            if (runner == null || runner.Heroes == null || runner.Client == null) return;
+            int me = runner.Client.PlayerId, dummy = -1;
+            for (int i = 0; i < DummyHeroes.Length && dummy < 0; i++)
+                if (runner.Match.State.IsAlive(CombatServer.FirstDummyId + i)) dummy = CombatServer.FirstDummyId + i;
+            var mine = runner.Combat.Movement.Motion(me);
+            if (dummy < 0 || mine == null) { Debug.LogError("Duck and Cover: the capture has no dummy left to show " + heroId + "."); return; }
+            if (!runner.Heroes.GiveKit(dummy, heroId).IsAccepted) { Debug.LogError("Duck and Cover: the capture could not give a dummy the kit of " + heroId + "."); return; }
+            var unit = runner.Combat.Damage.Unit(me);
+            if (unit != null) unit.health = runner.Combat.Damage.MaxHealth(me);
+            Vec3 ahead = MoveMath.Forward(mine.yaw), side = MoveMath.Right(mine.yaw);
+            runner.Combat.Movement.Teleport(dummy, mine.position + ahead * metres, mine.yaw + 180f);
+            Vector3 mid = (mine.position + ahead * (metres * 0.5f)).ToVector3();
+            WatchFrom(mid + side.ToVector3() * 7f + Vector3.up * 3.5f, mid + Vector3.up * 0.8f);
+            if (!DummyCast(runner, dummy, slot, me, dip)) Debug.LogError("Duck and Cover: the capture's " + heroId + " could not use ability " + slot + ".");
         }
 
         /// <summary>The vampire beside the player slashes, seen from the side while the slash is out.</summary>
