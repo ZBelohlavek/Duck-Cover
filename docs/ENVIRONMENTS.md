@@ -61,8 +61,10 @@ Art must never change how a map plays, so the validator's numbers stay true:
   `MapDresser.MaxProud`, 7 cm, proud of it) or hang high overhead (gantries at 12 m).
 - Tall pieces (cliffs, trees, gantry legs) stand outside the outer walls, or grow out of a styled block
   (a tree line's trees), above its top.
-- Modelled pieces (`EnvArt`) are stretched to their block's box (`EnvArt.Fit`), so the drawing never
-  leaves the collider. Only a tree's crown may spread past its block, and only above 9 m.
+- Modelled pieces (`EnvArt`) are stretched to their block's box (`EnvArt.Fit`), so the solid
+  drawing never leaves the collider. Loose leaves and moss may hang up to 25 cm past it on both teams' sides alike, and a
+  tree's crown may spread past its block above 9 m.
+- The far versions (`_far`, `_far2`, from 22 m and 45 m) keep a wall's outline.
 
 ## Sources and licences
 

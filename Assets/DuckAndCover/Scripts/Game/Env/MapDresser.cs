@@ -39,6 +39,8 @@ namespace DuckAndCover.Game
             public MapDef map;
             public Transform root;
             public System.Random rng;
+            /// <summary>Keeps modelled pieces standing near each other from looking alike.</summary>
+            public PieceVariety variety;
             /// <summary>False for a second, preview map in the same scene: keep the sky and light already set.</summary>
             public bool lighting = true;
             public readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -61,6 +63,7 @@ namespace DuckAndCover.Game
         {
             if (theme == null) return null;
             var ctx = new Context { theme = theme, active = theme, map = map, root = root, rng = new System.Random(theme.seed * 7919 + StableHash(map.id)) };
+            ctx.variety = new PieceVariety(theme.seed * 7919 + StableHash(map.id));
             ctx.art = map.IsLaneMap && EnvArt.Has(ArtHedge);
             return ctx;
         }
@@ -234,7 +237,7 @@ namespace DuckAndCover.Game
                             if (!EnvArt.Has("EnvTempleGate")) return false;
                             var gateSize = new Vector3(size.x, b.Max.y, size.z);
                             if (size.x >= size.z) gateSize.x += 4f; else gateSize.z += 4f;
-                            EnvArt.Fit(c.root, "EnvTempleGate", new Vector3(centre.x, b.Max.y * 0.5f, centre.z), gateSize, Math.Max(gateSize.x, gateSize.z));
+                            EnvArt.Fit(c.root, "EnvTempleGate", new Vector3(centre.x, b.Max.y * 0.5f, centre.z), gateSize, Math.Max(gateSize.x, gateSize.z), c.variety);
                             Hide(go);
                             return true;
                         }
@@ -258,13 +261,12 @@ namespace DuckAndCover.Game
                 default:
                     return false;
             }
-            if (EnvArt.FitRun(c.root, new[] { piece }, centre, size, module, c.rng, 0f, 0.04f, 0.06f) == 0) return false;
+            float wobble = b.kind == BlockKind.Crate ? 2.5f : 0f;
+            if (EnvArt.FitRun(c.root, piece, centre, size, module, c.rng, c.variety, 0f, 0.04f, 0.06f, wobble) == 0) return false;
             Hide(go);
             return true;
         }
 
-        static readonly string[] Hedges = { "EnvHedge", "EnvHedgeB", "EnvHedgeC" };
-        static readonly string[] RockWalls = { "EnvRockWall", "EnvRockWallB", "EnvRockWallC" };
         static readonly string[] TreeArt = { "EnvTree", "EnvTreeB" };
 
         /// <summary>
@@ -283,21 +285,22 @@ namespace DuckAndCover.Game
             float thin = Math.Min(size.x, size.z);
             int placed;
             if (rocks && size.y < 2f)
-                placed = EnvArt.FitRun(c.root, new[] { "EnvRockCover" }, centre, size, 2f, c.rng, 0.3f, 0.08f, 0.1f);
+                placed = EnvArt.FitRun(c.root, "EnvRockCover", centre, size, 2f, c.rng, c.variety, 0.3f, 0.04f, 0.1f);
             else if (rocks)
-                placed = EnvArt.FitRun(c.root, RockWalls, centre, size, 4f, c.rng, 0.45f, 0.05f, 0.08f);
+                placed = EnvArt.FitRun(c.root, "EnvRockWall", centre, size, 4f, c.rng, c.variety, 0.45f, 0.05f, 0.08f);
             else
-                placed = EnvArt.FitRun(c.root, Hedges, centre, size, 4f, c.rng, 0.6f, 0.06f, 0.1f, (m, i, at) =>
+                placed = EnvArt.FitRun(c.root, ArtHedge, centre, size, 4f, c.rng, c.variety, 0.6f, 0.06f, 0.1f, 0f, (m, i, at) =>
                 {
                     // Now and then a tree rises out of the tree line: trunk inside the wall, crown above 9 m.
                     if (c.rng.NextDouble() >= 0.2) return;
-                    var tree = TreeArt[c.rng.Next(TreeArt.Length)];
-                    if (!EnvArt.Has(tree)) tree = TreeArt[0];
-                    if (!EnvArt.Has(tree)) return;
-                    var yaw = (size.x >= size.z ? 0f : 90f) + (c.rng.NextDouble() < 0.5 ? 0f : 180f);
-                    float grow = 1f + 0.15f * (float)c.rng.NextDouble();
-                    EnvArt.Place(c.root, tree, new Vector3(at.x, run.min.y, at.z), Quaternion.Euler(0f, yaw, 0f),
-                        new Vector3(c.rng.NextDouble() < 0.5 ? 1f : -1f, size.y / 6.5f * grow, thin / 2f));
+                    var trees = Array.FindAll(TreeArt, EnvArt.Has);
+                    if (trees.Length == 0) return;
+                    var look = c.variety.Next("EnvTree", at.x, at.z, trees.Length, EnvArt.CoatCount(trees[0]), 1, false);
+                    float yaw = (size.x >= size.z ? 0f : 90f) + 90f * look.turn;
+                    // Wider only as far as the wall is deep, and evenly, so a crown keeps its shape.
+                    float grow = 1f + 0.15f * (float)c.rng.NextDouble(), wide = Mathf.Clamp(thin / 2f, 0.6f, 1.3f);
+                    EnvArt.Place(c.root, trees[look.shape], new Vector3(at.x, run.min.y, at.z), Quaternion.Euler(0f, yaw, 0f),
+                        new Vector3(look.mirror ? -wide : wide, size.y / 6.5f * grow, wide), look);
                 });
             if (placed == 0) return false;
             Hide(go);

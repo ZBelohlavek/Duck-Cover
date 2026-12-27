@@ -147,6 +147,10 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
 - Environment art is a theme laid over the layout by `Game/Env/MapDresser` (`MapDef.theme`, themes in
   `Game/Env/EnvTheme`): painted textures, chamfered meshes, sky and light, all made in code. Dressing works
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.
+- Modelled wall and cover pieces (`Game/Env/EnvArt`) never match their neighbours: `Core/Maps/PieceVariety` picks the
+  model (`<name>`, then `B`, `C` up to `H`), paint coat (`_c.jpg`, `_c2.jpg`, `_c3.jpg`), bend, turn and mirroring from where a piece
+  stands and what stands within 14 m. A new variant only needs its files in Data/Resources/EnvArt under those names
+  (hedges, trees and rock walls also `_far.bytes` and `_far2.bytes`, their light models from 22 m and 45 m).
 - The host can add practice dummies in the lobby. Controls: WASD, mouse, Shift sprint, Ctrl or C crouch,
   Space jump or vault, left mouse fire, R reload, 1/2 or Q or the wheel switch weapon, E and F the
   hero's abilities, X the third ability, hold Z or V to take the left or right upgrade, Esc frees the mouse.
