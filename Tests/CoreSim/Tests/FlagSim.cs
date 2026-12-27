@@ -19,7 +19,7 @@ static class FlagSim
         public int perTeam = Ruleset.Default.maxPlayersPerTeam;
         public float dt = 0.25f;
         /// <summary>Seconds to walk one unit of the line (base to middle is two).</summary>
-        public float legSeconds = 7f;
+        public float legSeconds = 8.2f;
         /// <summary>The carrier's speed as a share of a sprinting bot's.</summary>
         public float carrierSpeed = 0.7f;
         /// <summary>Bots this close on the line are in a fight.</summary>

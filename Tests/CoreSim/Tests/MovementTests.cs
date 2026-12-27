@@ -158,7 +158,7 @@ static class MoveMathTests
         Check.True(Vec3.Approximately(Vec3.Right, MoveMath.Forward(90f)), "yaw 90 is +x");
         Check.True(Vec3.Approximately(Vec3.Right, MoveMath.Right(0f)), "right of +z is +x");
         var v = Run(new MoveInput { forward = 1f, yaw = 90f }, 1f);
-        Check.True(v.x > 5f && System.Math.Abs(v.z) < 1e-3f, "forward moves along the facing");
+        Check.True(v.x > R.walkSpeed * 0.95f && System.Math.Abs(v.z) < 1e-3f, "forward moves along the facing");
         Check.True(Vec3.Approximately(-Vec3.Up, MoveMath.AimDirection(0f, 90f)), "pitch 90 looks straight down");
         Check.Near(1f, MoveMath.AimDirection(33f, -20f).Magnitude, "aim is unit length", 1e-4f);
     }

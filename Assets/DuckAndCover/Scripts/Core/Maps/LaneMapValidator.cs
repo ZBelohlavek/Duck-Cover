@@ -20,8 +20,8 @@ namespace DuckAndCover.Core
         public float maxDropSeconds = 2.5f;
         /// <summary>Climbing back up to a ledge must take at least this much longer than dropping from it.</summary>
         public float minClimbDetour = 5f;
-        /// <summary>A route's end must be this short a walk from the lane (seconds).</summary>
-        public float routeJoinSeconds = 3f;
+        /// <summary>A route's end must be this short a walk from the lane (metres walked, so hero speed doesn't change what a map may do).</summary>
+        public float routeJoinMetres = 15.6f;
         /// <summary>A route may take at most this much longer to walk than its centre line (share).</summary>
         public float routeSlack = 0.35f;
         /// <summary>Launch pads must land within this share of the lane's length from its middle.</summary>
@@ -390,17 +390,17 @@ namespace DuckAndCover.Core
                 if (float.IsInfinity(walked)) e.Add("route " + r.name + " is blocked" + (r.kind == RouteKind.SideRoute ? " even after the shift" : ""));
                 else if (walked > lineSeconds * (1f + s.routeSlack) + 1f) e.Add("route " + r.name + " takes " + walked.ToString("0.0") + " s to walk, against " + lineSeconds.ToString("0.0") + " s along it: something is in the way");
 
-                float JoinSeconds(Vec3 p)
+                float JoinMetres(Vec3 p)
                 {
                     var f = nav.TravelFrom(p);
                     float best = float.PositiveInfinity;
                     for (float d = 0f; d <= lane.Length; d += 1f) best = Math.Min(best, CellTime(nav, f, lane.PointAt(d)));
-                    return best;
+                    return best * rules.walkSpeed;
                 }
                 switch (r.kind)
                 {
                     case RouteKind.Jungle:
-                        if (JoinSeconds(first) > s.routeJoinSeconds || JoinSeconds(last) > s.routeJoinSeconds) e.Add("jungle route " + r.name + " must join the lane at both ends");
+                        if (JoinMetres(first) > s.routeJoinMetres || JoinMetres(last) > s.routeJoinMetres) e.Add("jungle route " + r.name + " must join the lane at both ends");
                         else
                         {
                             float a0 = lane.Project(first, 0f, float.MaxValue, out _), a1 = lane.Project(last, 0f, float.MaxValue, out _);
@@ -412,7 +412,7 @@ namespace DuckAndCover.Core
                         if (midPoint.x < lanePoint.x) sawJungleWest = true; else sawJungleEast = true;
                         break;
                     case RouteKind.CutThrough:
-                        if (JoinSeconds(last) > s.routeJoinSeconds) e.Add("cut-through " + r.name + " must end on the lane");
+                        if (JoinMetres(last) > s.routeJoinMetres) e.Add("cut-through " + r.name + " must end on the lane");
                         if (!OnAnotherRoute(map, r, first)) e.Add("cut-through " + r.name + " must start on a jungle route");
                         break;
                     case RouteKind.Branch:

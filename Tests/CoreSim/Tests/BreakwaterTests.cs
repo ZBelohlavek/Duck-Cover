@@ -45,10 +45,10 @@ static class BreakwaterTests
         Check.True(map.routes.Any(r => r.kind == RouteKind.Jungle && r.points.Skip(1).Take(r.points.Count - 2).All(p => p.x > 0f)), "long jungle on the east");
         var walk = report.walks.ToDictionary(w => w.label, w => w.a);
         Check.True(walk["own Core Bastion"] < walk["own Forward Bastion"] && walk["own Forward Bastion"] < walk["mid-lane"], "Core, then Forward, then the middle");
-        // Walking pace 5.2 m/s; a sprint is faster. The plan: about 28 s base to base at a sprint, about 32 s since
-        // the Nov 18 widening stretched the zigzag.
+        // The plan: about 28 s base to base at a sprint, about 32 s since
+        // the Nov 18 widening stretched the zigzag, about 38 s since heroes were slowed by 15% (Dec 27).
         float sprintBaseToBase = report.laneLength / Ruleset.Default.sprintSpeed;
-        Check.True(sprintBaseToBase > 26f && sprintBaseToBase < 35f, "base to base at a sprint: " + sprintBaseToBase.ToString("0") + " s");
+        Check.True(sprintBaseToBase > 31f && sprintBaseToBase < 41f, "base to base at a sprint: " + sprintBaseToBase.ToString("0") + " s");
         // The walls along the lane are tree lines and rocks (the lane look), and solid.
         Check.True(map.blocks.Count(b => b.style == "treeline" && b.Solid) > 50, "tree line walls");
         Check.True(map.blocks.Count(b => b.style == "rocks" && b.Solid) > 20, "rock walls");

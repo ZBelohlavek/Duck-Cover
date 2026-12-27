@@ -20,7 +20,7 @@ static class ProgressionSim
         public int perTeam = Ruleset.Default.maxPlayersPerTeam;
         public float dt = 0.25f;
         /// <summary>Seconds to walk between neighbouring points (and from base to the nearest point).</summary>
-        public float legSeconds = 7f;
+        public float legSeconds = 8.2f;
         /// <summary>Chance per second that one level 1 bot eliminates an enemy on the same point.</summary>
         public float killRate = 0.055f;
         /// <summary>Extra strength at the top level over level 1 (the plan: about 30%).</summary>
