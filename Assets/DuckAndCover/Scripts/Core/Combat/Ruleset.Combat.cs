@@ -8,9 +8,9 @@ namespace DuckAndCover.Core
     public partial class Ruleset
     {
         // ---- Movement (metres, seconds) ----
-        public float walkSpeed = 5.2f;
-        public float sprintSpeed = 7.6f;
-        public float crouchSpeed = 2.6f;
+        public float walkSpeed = 4.4f;
+        public float sprintSpeed = 6.5f;
+        public float crouchSpeed = 2.2f;
         /// <summary>Ground acceleration toward the wished speed, m/s².</summary>
         public float groundAcceleration = 60f;
         /// <summary>Share of ground acceleration available in the air.</summary>
