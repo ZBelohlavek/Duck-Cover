@@ -67,6 +67,9 @@ namespace DuckAndCover.Game
             new Shot("12l-fp-gashrak", () => FireInHand("greataxe"), 0.45f),
             new Shot("12m-fp-bolete", () => FireInHand("spore_bombs"), 0.7f),
             new Shot("12n-held-weapons", DummiesHoldWeapons, 0.8f),
+            // A sprint: a gun across the body, and empty hands.
+            new Shot("12o-sprint-lancer", () => SprintInHand("rifle"), 0.8f),
+            new Shot("12p-sprint-nocturne", () => SprintInHand("blood_darts"), 0.8f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -743,6 +746,26 @@ namespace DuckAndCover.Game
             var given = runner.Combat.Weapons.SetLoadout(runner.Client.PlayerId, new[] { weaponId });
             if (!given.IsAccepted) Debug.LogError("Duck and Cover: the capture could not hand out '" + weaponId + "': " + given.reason);
             view.StartCoroutine(HoldTrigger(view.Local, weaponId));
+        }
+
+        /// <summary>Hand the player a weapon and hold it as in a sprint, until the shot is taken.</summary>
+        static void SprintInHand(string weaponId)
+        {
+            var runner = SessionRunner.Instance;
+            var view = CombatView.Instance;
+            if (runner == null || runner.Combat == null || runner.Client == null || view == null || view.Local == null) { Debug.LogError("Duck and Cover: the capture has no match to sprint in."); return; }
+            HideTraits = true;
+            view.Local.freeCamera = false;
+            var given = runner.Combat.Weapons.SetLoadout(runner.Client.PlayerId, new[] { weaponId });
+            if (!given.IsAccepted) Debug.LogError("Duck and Cover: the capture could not hand out '" + weaponId + "': " + given.reason);
+            view.StartCoroutine(PoseSprint(view.Local));
+        }
+
+        static IEnumerator PoseSprint(LocalPlayer local)
+        {
+            local.poseSprint = true;
+            yield return new WaitForSecondsRealtime(1f);
+            local.poseSprint = false;
         }
 
         static IEnumerator HoldTrigger(LocalPlayer local, string weaponId)

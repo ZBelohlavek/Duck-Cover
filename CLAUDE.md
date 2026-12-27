@@ -169,7 +169,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   (`Core/Heroes/Roles.cs` maps them to the role ids in hero data; duplicates stay allowed).
 - Heroes (WP11): Bulwark (vanguard), Lancer (striker), Mender (support), Rigger (controller), Gashrak the war chief
   (striker, melee only: `WeaponKind.Melee`), Skulk the goblin lookout (striker), Bolete (support, the fungal healer with
-  lobbed spore bombs) and Nocturne the vampire (striker, finger guns that shoot blood darts), as data in
+  lobbed spore bombs) and Nocturne the vampire (striker, a ball of blood in his hand that shoots blood darts), as data in
   Data/Resources. `HeroServer` (Core/Heroes) gives a pick its kit, runs leveling beside the match and
   applies upgrades; `HeroKitTests` checks every ability and every upgrade. Levels run 1 to 20 (picks on even levels); each hero has two upgrade paths, left and right (`docs/HEROES.md`).
 - Skulk (striker, the goblin jungler) has a base passive, Jungle Stalker, in F's place: a hero with a base passive may
@@ -187,8 +187,11 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   clips (`<hero>.bytes`, format DCW1, with `_c`, `_n`, `_g` jpgs) and `fx.json`, which says per weapon id how it looks: flash,
   tracer, impact, what flies, and where a body holds it. `WeaponView` draws first person (it never moves the camera, so shots land on
   the crosshair), `HeldWeapon` other players' weapons, `WeaponFx` every effect as one mesh. The files are made by the scripts in
-  the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Nocturne has no weapon model: his
-  finger guns take turns (`fire`/`fire2`, sockets `Muzzle`/`Muzzle2`), the blood on his hands is a layer with its own bones that `reload` shakes off, and his file carries a posed copy of the arms for `HeldWeapon`. `WeaponArtTests` checks them.
+  the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Clips are
+  `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
+  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. `WeaponArtTests` checks them.
+- Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint
+  ends. In `LocalPlayer` pressing fire ends the sprint and the shot goes off once the weapon is up. Abilities are not affected.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is
   up and no reveal status is. Turrets (objects with maxTargets), minions and Bastions skip a stealthed enemy
   (`DamageRules.IsHidden`); `CombatView` hides them beyond `Ruleset.stealthShimmerRange`. Firing (`WeaponRules.BeforeShot`)

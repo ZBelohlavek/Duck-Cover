@@ -28,6 +28,8 @@ namespace DuckAndCover.Game
         public bool scripted;
         /// <summary>The screenshot run moves the camera itself (to look at the scene from outside).</summary>
         public bool freeCamera;
+        /// <summary>The screenshot run holds the weapon as in a sprint.</summary>
+        public bool poseSprint;
 
         // ---- What the HUD reads ----
         public bool Active { get; private set; }
@@ -91,6 +93,12 @@ namespace DuckAndCover.Game
         int shotsSent;
         int shotBaseline = -1;
         float switchBlockUntil;
+        /// <summary>After a shot the legs stay at a walk this long, so clicking with Shift held doesn't bob the weapon up and down.</summary>
+        const float AfterShotSeconds = 0.35f;
+        /// <summary>When the weapon is up again after a sprint, and whether a click is waiting for it.</summary>
+        float weaponUpAt;
+        bool shotWaiting;
+        float noSprintUntil;
         int wantedSlot = -1;
 
         public static LocalPlayer Create(CombatView view)
@@ -203,6 +211,7 @@ namespace DuckAndCover.Game
                 ReleaseCursor();
                 Crouched = false;
                 Sprinting = false;
+                shotWaiting = false;
                 vaultTime = -1f;
             }
         }
@@ -388,7 +397,7 @@ namespace DuckAndCover.Game
             {
                 input.forward = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
                 input.right = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
-                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag;
+                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag && !TriggerHeld() && !shotWaiting && Time.time >= noSprintUntil;
                 input.crouch = keyboard.leftCtrlKey.isPressed || keyboard.cKey.isPressed;
                 input.jump = keyboard.spaceKey.wasPressedThisFrame;
             }
@@ -441,7 +450,10 @@ namespace DuckAndCover.Game
 
             bool grounded = controller.isGrounded;
             velocity = MoveMath.Step(rules, velocity.ToVec3(), input, grounded, speedScale, dt).ToVector3();
+            bool wasSprinting = Sprinting;
             Sprinting = grounded && MoveMath.IsSprinting(rules, input) && speedScale > 0f;
+            if (Sprinting) weaponUpAt = Time.time + rules.sprintRaiseSeconds;
+            else if (wasSprinting) sendTimer = 0f; // tell the server at once, so the first shot isn't refused
             var flags = controller.Move(velocity * dt);
             if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f;
             TryLaunch();
@@ -542,7 +554,7 @@ namespace DuckAndCover.Game
         {
             if (!Active || freeCamera || weaponView == null || weaponView.Look == null) return;
             float speed = controller.isGrounded ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
-            weaponView.Tick(cam, yaw, pitch, speed, Sprinting);
+            weaponView.Tick(cam, yaw, pitch, speed, Sprinting || poseSprint);
             weaponView.DrawSweep(fx);
         }
 
@@ -616,7 +628,21 @@ namespace DuckAndCover.Game
             }
 
             bool trigger = mouse != null && (def.automatic ? mouse.leftButton.isPressed : mouse.leftButton.wasPressedThisFrame);
-            if (trigger) TryFire(def, state);
+            // A click made while the weapon is still coming up from a sprint fires as soon as it is up.
+            bool raising = Time.time < weaponUpAt;
+            if (trigger && raising) shotWaiting = true;
+            if ((trigger || shotWaiting) && !raising)
+            {
+                shotWaiting = false;
+                TryFire(def, state);
+            }
+        }
+
+        /// <summary>Holding fire ends a sprint, and keeps it ended.</summary>
+        bool TriggerHeld()
+        {
+            var mouse = Mouse.current;
+            return mouse != null && mouse.leftButton.isPressed;
         }
 
         static int SlotAsked(Keyboard keyboard, Mouse mouse, WeaponState state)
@@ -642,10 +668,11 @@ namespace DuckAndCover.Game
         bool TryFire(WeaponDef def, WeaponState state)
         {
             if (Reloading || Ammo <= 0 || wantedSlot >= 0 || state.switchLeft > 0f) return false;
-            if (Time.time < nextFireAt || Time.time < switchBlockUntil) return false;
+            if (Time.time < nextFireAt || Time.time < switchBlockUntil || Sprinting || Time.time < weaponUpAt) return false;
             var cam = Camera.main;
             if (cam == null) return false;
             nextFireAt = Time.time + def.fireInterval / fireRate;
+            noSprintUntil = Time.time + AfterShotSeconds;
             if (!def.NoAmmo()) shotsSent++;
 
             Vec3 origin = (transform.position + Vector3.up * eyeHeight).ToVec3();

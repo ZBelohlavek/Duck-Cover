@@ -232,13 +232,12 @@ object's pulse, which reaches the owner only while they stand in it (Heart of th
 `splashRadius` stat. Bots and tests aim lobbed weapons on their arc with `WeaponDef.AimAt`.
 ## Nocturne, the vampire lord (striker)
 
-Health 250. Weapon: Blood Darts, shot from his fingertips (no gun). A brawler who drains what he hits: he grabs a foe,
+Health 250. Weapon: Blood Darts, shot from a ball of blood he holds in one hand (no gun). A brawler who drains what he hits: he grabs a foe,
 steals their health and sweeps through a crowd to heal. Nocturne is a working name.
 
-- **Left mouse: Blood Darts.** Finger guns: his hands take turns, each shooting a red dart off the fingertip:
-  28 damage, four a second. Darts fly fast
+- **Left mouse: Blood Darts.** The ball of blood in his right hand shoots red darts: 28 damage, four a second. Darts fly fast
   (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. Sixteen
-  darts a load, then 1.6 s to reload: he shakes the blood off, closes his fists, and it covers his hands again. That
+  darts a load, then 1.6 s to reload: he crushes the ball in his fist and a new one swells in his palm. That
   is 112 damage a second while shooting and 80 counting reloads.
 - **E: Grasping Claw.** A huge claw lunges up to 6 m where you aim and seizes the enemy nearest that spot (within 1.5 m):
   45 damage, a 2 m pull toward him, and he steals 30 of their max health for 30 seconds (they lose it; he gains it, and

@@ -20,6 +20,7 @@ namespace DuckAndCover.Game
         private Transform gun;
         private float sinceFire = 10f;
         private float reload;
+        private float sprint;
         private bool alternate;
 
         public static HeldWeapon Create(Transform parent)
@@ -84,7 +85,7 @@ namespace DuckAndCover.Game
             }
         }
 
-        public void Tick(bool reloading)
+        public void Tick(bool reloading, bool sprinting)
         {
             if (gun == null)
             {
@@ -98,13 +99,19 @@ namespace DuckAndCover.Game
             }
             reload = Mathf.MoveTowards(reload, reloading ? 1f : 0f, dt / 0.2f);
 
+            sprint = Mathf.MoveTowards(sprint, sprinting ? 1f : 0f, dt / 0.2f);
+            float run = Mathf.SmoothStep(0f, 1f, sprint);
+
             Vector3 offset = Vector3.zero;
-            Vector3 turn = new Vector3(28f, 0f, -20f) * Mathf.SmoothStep(0f, 1f, reload);
+            // Tipped over to reload, or turned across the chest to sprint.
+            Vector3 turn = new Vector3(28f, 0f, -20f) * Mathf.SmoothStep(0f, 1f, reload) + new Vector3(-10f, -60f, 0f) * run;
             float size = 1f;
             if (Look.model == "gun")
             {
                 // A thrown bomb: gone from the hand, then a new one grows.
                 size = Mathf.Clamp(sinceFire / ThrowSeconds * 1.6f - 0.6f, 0.01f, 1f);
+                // Put away to sprint.
+                size = Mathf.Min(size, Mathf.Max(0.01f, 1f - run));
             }
             else if (Look.sweepAlpha > 0f)
             {

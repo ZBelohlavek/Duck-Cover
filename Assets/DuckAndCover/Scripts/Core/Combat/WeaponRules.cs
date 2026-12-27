@@ -156,6 +156,8 @@ namespace DuckAndCover.Core
                 if (Vec3.Distance(eye, cmd.origin) > Rules.shotOriginTolerance) return CommandResult.Reject("shot from too far away from the player");
             }
 
+            if (m != null && (m.sprinting || Lowered(cmd.playerId) > Rules.sprintRaiseSlack + 1e-3f)) return CommandResult.Reject("sprinting");
+
             s.fireCredit -= 1f;
             s.shotsFired++;
             if (BeforeShot != null) BeforeShot(cmd.playerId);
@@ -551,10 +553,23 @@ namespace DuckAndCover.Core
             }
         }
 
+        /// <summary>Seconds until each player's weapon is up again after a sprint.</summary>
+        readonly Dictionary<int, float> lowered = new Dictionary<int, float>();
+
+        float Lowered(int playerId) => lowered.TryGetValue(playerId, out float left) ? left : 0f;
+
+        void TrackSprint(int playerId, float dt)
+        {
+            var m = movement.Motion(playerId);
+            if (m != null && m.sprinting) lowered[playerId] = Rules.sprintRaiseSeconds;
+            else if (lowered.ContainsKey(playerId)) lowered[playerId] = Math.Max(0f, lowered[playerId] - dt);
+        }
+
         public void Tick(float dt)
         {
             foreach (var s in states)
             {
+                TrackSprint(s.playerId, dt);
                 var w = Current(s);
                 if (w == null) continue;
                 if (s.switchLeft > 0f) s.switchLeft = Math.Max(0f, s.switchLeft - dt);

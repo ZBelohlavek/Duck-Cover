@@ -174,7 +174,8 @@ namespace DuckAndCover.Game
                 b.view.Pose(feet, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), b.crouched);
                 var held = snapshot.Weapons(pair.Key);
                 b.view.Weapon.Show(LookOf(held == null ? "" : held.CurrentId, pair.Key));
-                b.view.Weapon.Tick(held != null && held.Reloading);
+                var motion = snapshot.Motion(pair.Key);
+                b.view.Weapon.Tick(held != null && held.Reloading, motion != null && motion.sprinting);
                 float max = unit == null ? 1f : Mathf.Max(1f, unit.stats.Get(StatIds.MaxHealth));
                 var progress = snapshot.progression == null ? null : snapshot.progression.Player(pair.Key);
                 b.view.ShowBar(unit == null ? 1f : unit.health / max, myTeam == p.team, progress == null ? 1 : progress.level, cam);

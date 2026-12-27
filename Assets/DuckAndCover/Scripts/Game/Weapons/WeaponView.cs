@@ -6,7 +6,7 @@ namespace DuckAndCover.Game
 {
     /// <summary>
     /// The arms and weapon the player sees in first person. Plays the fire, reload and guard clips and adds
-    /// sway, step bob, the sprint lower and the raise when a weapon comes to hand. It only draws: LocalPlayer
+    /// sway, step bob, the sprint hold and the raise when a weapon comes to hand. It only draws: LocalPlayer
     /// says what happens, and the view never moves the camera, so shots land on the crosshair.
     /// </summary>
     public class WeaponView : MonoBehaviour
@@ -17,6 +17,8 @@ namespace DuckAndCover.Game
         const float DepthScale = 0.5f;
         const float BlendSeconds = 0.04f;
         const float RaiseSeconds = 0.3f;
+        // Matches Ruleset.sprintRaiseSeconds, so the weapon is up when it may fire.
+        const float SprintSeconds = 0.2f;
         const float SweepSeconds = 0.10f;
         const int SweepSteps = 4;
 
@@ -39,6 +41,7 @@ namespace DuckAndCover.Game
         private float clipTime;
         private float clipSpeed = 1f;
         private float idleTime;
+        private float runTime;
         private HeroWeaponArt.Pose[] current = new HeroWeaponArt.Pose[0];
         private HeroWeaponArt.Pose[] blendFrom = new HeroWeaponArt.Pose[0];
         private float blendLeft;
@@ -220,17 +223,18 @@ namespace DuckAndCover.Game
             sway = new Vector2(Mathf.Lerp(sway.x, target.x, settle), Mathf.Lerp(sway.y, target.y, settle));
 
             raise = Mathf.MoveTowards(raise, 1f, dt / RaiseSeconds);
-            sprint = Mathf.MoveTowards(sprint, sprinting ? 1f : 0f, dt / 0.18f);
+            sprint = Mathf.MoveTowards(sprint, sprinting ? 1f : 0f, dt / SprintSeconds);
             bobWeight = Mathf.MoveTowards(bobWeight, Mathf.Clamp01(speed / 5f), dt / 0.15f);
             stride += speed * dt * 1.9f;
 
             float down = 1f - Mathf.SmoothStep(0f, 1f, raise);
             float run = Mathf.SmoothStep(0f, 1f, sprint);
-            float bob = bobWeight * (0.006f + 0.010f * run);
+            // The sprint clip carries its own swing, so the walking bob fades out.
+            float bob = bobWeight * 0.006f * (1f - run);
             Vector3 offset = new Vector3(Mathf.Sin(stride) * bob, -Mathf.Abs(Mathf.Cos(stride)) * bob, 0f);
-            offset += new Vector3(0f, -0.35f * down - 0.05f * run, -0.03f * run);
+            offset += new Vector3(0f, -0.35f * down, 0f);
             arms.localPosition = offset;
-            arms.localRotation = Quaternion.Euler(sway.y + 25f * down + 9f * run, sway.x - 8f * run, 0f);
+            arms.localRotation = Quaternion.Euler(sway.y + 25f * down, sway.x, 0f);
         }
 
         void Animate(float dt)
@@ -246,11 +250,17 @@ namespace DuckAndCover.Game
                 }
             }
             idleTime = Mathf.Repeat(idleTime + dt, art.idle.seconds);
+            runTime = Mathf.Repeat(runTime + dt, art.run.seconds);
+            float run = Mathf.SmoothStep(0f, 1f, sprint);
             blendLeft = Mathf.Max(0f, blendLeft - dt);
             float old = Mathf.SmoothStep(0f, 1f, blendLeft / blendTotal);
             for (int i = 0; i < bones.Length; i++)
             {
                 HeroWeaponArt.Pose pose = PoseAt(i, clipTime);
+                if (run > 0f)
+                {
+                    pose = HeroWeaponArt.Blend(pose, art.run.At(runTime, i, bones.Length), run);
+                }
                 // A part that is hidden (a thrown bomb) must not melt from one size to the other.
                 float size = pose.scale;
                 current[i] = old > 0f ? HeroWeaponArt.Blend(pose, blendFrom[i], old) : pose;

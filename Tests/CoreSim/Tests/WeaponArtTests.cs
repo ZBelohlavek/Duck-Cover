@@ -109,6 +109,7 @@ static class WeaponArtTests
             }
             Check.Equal(r.BaseStream.Length, r.BaseStream.Position, id + " ends where it should");
             Check.True(clips.Contains("idle"), id + " has a resting hold");
+            Check.True(clips.Contains("run"), id + " has a sprint hold");
             Check.True(clips.Contains("fire"), id + " fires");
             var weapon = weapons.Weapon(look.GetProperty("weapon").GetString());
             if (!weapon.NoAmmo()) Check.True(clips.Contains("reload"), id + " reloads");

@@ -250,7 +250,7 @@ namespace DuckAndCover.Core
     /// The weapons and the starter heroes' loadouts (WP11), one weapon per hero: a rifle, an SMG, a shotgun, a pistol
     /// and a grenade launcher (no hero carries these two), Skulk's speargun (id scrap_rifle), the war chief's greataxe (a melee
     /// weapon), the Mender's sidearm (it heals only with the healing rounds his Mending Rounds load), Bolete's spore bombs
-    /// and the vampire's Blood Darts (shot from his fingertips; he reloads by covering his hands in blood again). Loadouts are keyed by
+    /// and the vampire's Blood Darts (shot from a ball of blood in his hand; to reload he crushes it and summons a new one). Loadouts are keyed by
     /// hero id; heroId "" is the default. Data/Weapons/starter_weapons.json is the same table as data; a
     /// test keeps them equal.
     /// </summary>

@@ -146,11 +146,15 @@ static class OverrunSim
         }
         float hold = Math.Max(0f, Math.Min(len, front - dir * b.standBack));
         float here = lane.Project(m.position, 0f, len, out _);
-        float step = h.Combat.Movement.TopSpeed(b.id) * Dt;
+        // With an enemy in range a bot walks and shoots; otherwise it sprints, and then the rules keep its weapon down.
+        bool fighting = PickTarget(h, b, m.position) >= 0;
+        float top = h.Combat.Movement.TopSpeed(b.id), stroll = top * h.R.walkSpeed / h.R.sprintSpeed;
+        float step = (fighting ? stroll : top) * Dt;
         float next = Math.Abs(hold - here) <= step ? hold : here + Math.Sign(hold - here) * step;
         Vec3 walk = lane.DirectionAt(next) * dir;
         Vec3 right = new Vec3(walk.z, 0f, -walk.x);
         h.Combat.Movement.Teleport(b.id, lane.PointAt(next) + right * b.side, WaveRules.Yaw(walk));
+        h.M(b.id).sprinting = Math.Abs(next - here) > stroll * Dt * 1.05f;
         h.Combat.History.Record(b.id, h.S.tick, m.Pose(true));
 
         int target = PickTarget(h, b, m.position);

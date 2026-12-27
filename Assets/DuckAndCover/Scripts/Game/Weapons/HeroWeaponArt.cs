@@ -10,7 +10,7 @@ namespace DuckAndCover.Game
     /// One hero's weapon and first-person arms, read from Data/Resources/HeroWeapons (format DCW1, written by
     /// export2.py in the project's art/hero-weapons-v2/scripts). Binary meshes and JPEGs need no Git LFS.
     /// The mesh is modelled with the grip at the origin and the bore along z. Clips put each bone in camera
-    /// space (x right, y up, z ahead); the "idle" clip is the resting hold and loops.
+    /// space (x right, y up, z ahead); the "idle" clip is the resting hold and "run" the sprint; both loop.
     /// </summary>
     public class HeroWeaponArt
     {
@@ -60,6 +60,8 @@ namespace DuckAndCover.Game
         public readonly Dictionary<string, Clip> clips = new Dictionary<string, Clip>();
         /// <summary>The resting hold, with a slow breath.</summary>
         public Clip idle;
+        /// <summary>The sprint: the weapon across the chest or put away, looping.</summary>
+        public Clip run;
         /// <summary>The weapon alone, in the frame of the hand that holds it: "gun", and "shield" or "bolt" for some.</summary>
         public readonly Dictionary<string, Mesh> parts = new Dictionary<string, Mesh>();
 
@@ -193,6 +195,7 @@ namespace DuckAndCover.Game
                     art.clips[clip.name] = clip;
                 }
                 art.idle = art.clips["idle"];
+                art.run = art.clips["run"];
                 art.material = BuildMaterial(id);
                 return art;
             }
