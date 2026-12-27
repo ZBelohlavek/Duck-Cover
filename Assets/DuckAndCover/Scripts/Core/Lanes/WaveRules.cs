@@ -87,11 +87,12 @@ namespace DuckAndCover.Core
 
         /// <summary>
         /// Put one minion at its team's end of a lane, <paramref name="offset"/> metres to the right of
-        /// the line and <paramref name="ahead"/> metres along it.
+        /// the line and <paramref name="ahead"/> metres along it from where its waves form up.
         /// </summary>
         public int SpawnMinion(string typeId, TeamId team, int lane, float offset = 0f, float ahead = 0f)
         {
             var l = lanes[lane];
+            ahead += l.waveInset;
             float start = team == TeamId.A ? Math.Min(ahead, l.Length) : Math.Max(0f, l.Length - ahead);
             Vec3 walk = l.DirectionAt(start) * Dir(team);
             Vec3 pos = l.PointAt(start) + Right(walk) * offset;

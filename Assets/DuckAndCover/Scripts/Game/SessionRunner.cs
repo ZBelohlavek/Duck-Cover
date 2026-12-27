@@ -14,7 +14,7 @@ namespace DuckAndCover.Game
     /// A hosted match also runs the combat rules (movement checks, weapons, health) against the
     /// scene's physics, on the first map (WP9): its zones, spawn spots and the zone cylinders that
     /// say who stands where, and in Flag Rush the flag (WP21) with its spots and base zones.
-    /// In Overrun (WP19) the match plays on Breakwater: the host also runs the lanes, waves and camps
+    /// In Overrun (WP19) the match plays on a lane map (Breakwater or Splitroot Basin): the host also runs the lanes, waves and camps
     /// (<see cref="LaneServer"/>) and the Bastions (<see cref="OverrunServer"/>).
     /// Each mode has its map (<see cref="MapCatalog.MapIdForMode"/>): the host builds it before hosting,
     /// and a machine that joins builds it once the first state copy says which mode is on.
@@ -77,9 +77,10 @@ namespace DuckAndCover.Game
         /// the one there now if it differs. The old map is switched off at once (so no ray meets it again)
         /// and destroyed at the end of the frame. A scene laid out by hand (no map built from data) is left alone.
         /// </summary>
-        public static void EnsureMap(string modeId)
+        /// <param name="mapId">The map the host asked for, if the mode can be played on more than one.</param>
+        public static void EnsureMap(string modeId, string mapId = null)
         {
-            string want = MapCatalog.MapIdForMode(modeId);
+            string want = MapCatalog.MapIdForMode(modeId, mapId);
             var current = MapScene.Current;
             if (MapScene.Root == null || (current != null && current.id == want)) return;
             var next = MapCatalog.ById(want);
@@ -93,18 +94,19 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>Host a match. With <paramref name="useJoinCode"/> it goes through Unity Relay.</summary>
+        /// <param name="mapId">Which of the mode's maps to play (<see cref="MapCatalog.MapsForMode"/>); null for its usual one.</param>
         /// <param name="rules">Other numbers than the defaults (the screenshot run shortens the waits).</param>
-        public NetSession Host(string modeId, string playerName, bool useJoinCode, int port = 0, bool scripted = false, Ruleset rules = null)
+        public NetSession Host(string modeId, string playerName, bool useJoinCode, int port = 0, bool scripted = false, Ruleset rules = null, string mapId = null)
         {
             Leave();
-            if (!scripted && BuildMaps) EnsureMap(modeId);
+            if (!scripted && BuildMaps) EnsureMap(modeId, mapId);
             var events = new GameEventBus();
             flagSeed = Environment.TickCount; // a different run of flag spots every match
             if (rules == null) rules = scripted ? ScriptedPlay.SmokeRuleset() : Ruleset.Default;
             IWorldQuery world;
             if (scripted) world = World = new ScriptedWorld();
             else world = new PhysicsWorld();
-            var objective = scripted ? ScriptedPlay.PlaceholderMap() : Map.ToMatchMap();
+            var objective = scripted ? ScriptedPlay.PlaceholderMap(mapId) : Map.ToMatchMap();
             Match = new MatchRules(rules, ModeById(modeId), objective, world, events);
             Session = useJoinCode
                 ? NetSession.HostWithCode(Match, events, Settings, playerName, Token)
@@ -189,8 +191,8 @@ namespace DuckAndCover.Game
                 }
                 attached = true;
             }
-            // A machine that joined learns the mode from the first state copy, and builds its map then.
-            if (BuildMaps && Match == null && Client != null && Client.State != null && !string.IsNullOrEmpty(Client.State.modeId)) EnsureMap(Client.State.modeId);
+            // A machine that joined learns the mode and map from the first state copy, and builds its map then.
+            if (BuildMaps && Match == null && Client != null && Client.State != null && !string.IsNullOrEmpty(Client.State.modeId)) EnsureMap(Client.State.modeId, Client.State.mapId);
             Session.Update(Time.unscaledDeltaTime, Speed);
         }
 

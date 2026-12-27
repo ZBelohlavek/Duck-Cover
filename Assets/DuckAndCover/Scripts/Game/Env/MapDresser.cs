@@ -511,6 +511,7 @@ namespace DuckAndCover.Game
 
             c.active = t;
             Paths(c);
+            Floors(c);
             Cliffs(c, hx, hz);
             if (t.mushroomTrees) Trees(c, hx, hz);
             Backdrop(c, hx, hz);
@@ -571,7 +572,7 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>
-        /// Paints each art path flat on the ground: a lane of packed dirt with darker verges, or a narrow
+        /// Paints each art path flat on the ground: a lane of packed dirt or pale flagstones with darker verges, or a narrow
         /// mossy trail with a leafy arch overhead where it leaves the lane (a jungle entrance).
         /// Strips sit 1 to 1.2 cm up: over floor patches, under zone paving.
         /// </summary>
@@ -582,8 +583,8 @@ namespace DuckAndCover.Game
                 if (path.points.Count < 2) continue;
                 c.active = ThemeAt(c, path.points[0].x, path.points[0].z);
                 var t = c.active;
-                bool lane = path.style == "lane";
-                var top = lane ? Mat(c, PaintedTextures.Kind.Ground, t.laneA, t.laneB) : Mat(c, PaintedTextures.Kind.Patch, t.trail, t.trail);
+                bool paved = path.style == "causeway", lane = paved || path.style == "lane";
+                var top = paved ? Mat(c, PaintedTextures.Kind.Paving, t.causeway, t.causewayMortar) : lane ? Mat(c, PaintedTextures.Kind.Ground, t.laneA, t.laneB) : Mat(c, PaintedTextures.Kind.Patch, t.trail, t.trail);
                 var edge = Mat(c, PaintedTextures.Kind.Patch, t.verge, t.verge);
                 for (int i = 0; i + 1 < path.points.Count; i++)
                 {
@@ -600,6 +601,57 @@ namespace DuckAndCover.Game
                     Shape(c, PrimitiveType.Cylinder, "Joint", new Vector3(at.x, lane ? 0.006f : 0.0055f, at.z), new Vector3(path.width, lane ? 0.006f : 0.0055f, path.width), top);
                 }
                 if (path.style == "trail") Gateway(c, path);
+            }
+            c.active = c.theme;
+        }
+
+        /// <summary>
+        /// Round painted floors, 1.4 to 2.4 cm up: over the paths, under a camp's pad. A pond's stepping stones
+        /// lie along the way the paths cross it (the map's z axis) and scattered round it; like everything here
+        /// they have no collider, so the water and the stones walk like flat ground.
+        /// </summary>
+        static void Floors(Context c)
+        {
+            void Disc(string name, ArtFloor f, float radius, float top, Material m) =>
+                Shape(c, PrimitiveType.Cylinder, name, new Vector3(f.center.x, top * 0.5f, f.center.z), new Vector3(radius * 2f, top * 0.5f, radius * 2f), m);
+            foreach (var f in c.map.floors)
+            {
+                var t = c.active = ThemeAt(c, f.center.x, f.center.z);
+                var stone = Mat(c, PaintedTextures.Kind.Paving, t.causeway, t.causewayMortar);
+                var brass = Plain(c, t.causewayMortar);
+                switch (f.style)
+                {
+                    case "pit":
+                        Disc("PitRing", f, f.radius, 0.014f, stone);
+                        Disc("PitFloor", f, f.radius - 1.2f, 0.016f, Mat(c, PaintedTextures.Kind.Paving, t.pit, t.pitMortar));
+                        Disc("PitInlay", f, f.radius * 0.62f, 0.018f, brass);
+                        Disc("PitHeart", f, f.radius * 0.62f - 0.25f, 0.020f, Mat(c, PaintedTextures.Kind.Paving, Shade(t.pit, 0.8f), t.pitMortar));
+                        break;
+                    case "pond":
+                    {
+                        Disc("PondBank", f, f.radius, 0.014f, Mat(c, PaintedTextures.Kind.Patch, t.verge, t.verge));
+                        Disc("Pond", f, f.radius - 0.8f, 0.016f, Mat(c, PaintedTextures.Kind.Ground, t.water, t.waterDeep));
+                        void Stone(float x, float z, float size)
+                        {
+                            var s = Shape(c, PrimitiveType.Cylinder, "SteppingStone", new Vector3(f.center.x + x, 0.012f, f.center.z + z), new Vector3(size, 0.012f, size * Range(c, 0.75f, 1f)), stone);
+                            s.transform.rotation = Quaternion.Euler(0f, Range(c, 0f, 360f), 0f);
+                        }
+                        for (float z = -f.radius + 1f; z <= f.radius - 1f; z += 1.7f)
+                            for (int side = -1; side <= 1; side += 2)
+                                Stone(side * 0.95f + Range(c, -0.25f, 0.25f), z + side * 0.4f, Range(c, 1.2f, 1.6f));
+                        for (int i = 0; i < 14; i++)
+                        {
+                            float a = Range(c, 0f, Mathf.PI * 2f), r = f.radius * Range(c, 0.5f, 0.85f);
+                            Stone(Mathf.Cos(a) * r, Mathf.Sin(a) * r, Range(c, 0.6f, 1.1f));
+                        }
+                        break;
+                    }
+                    default:
+                        Disc("Court", f, f.radius, 0.014f, stone);
+                        Disc("CourtRing", f, f.radius * 0.72f, 0.016f, brass);
+                        Disc("CourtHeart", f, f.radius * 0.72f - 0.25f, 0.018f, stone);
+                        break;
+                }
             }
             c.active = c.theme;
         }

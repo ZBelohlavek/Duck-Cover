@@ -8,7 +8,7 @@ namespace DuckAndCover.Core
     {
         /// <summary>Turned 180° about the centre (Gantry Yard): (x, z) becomes (-x, -z).</summary>
         HalfTurn = 0,
-        /// <summary>Mirrored end to end (Breakwater): (x, z) becomes (x, -z), so one side of the map stays one side.</summary>
+        /// <summary>Mirrored end to end (lane maps): (x, z) becomes (x, -z), so one side of the map stays one side.</summary>
         MirrorZ = 1,
     }
 

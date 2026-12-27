@@ -144,6 +144,13 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   Yard is turned 180°; `LaneMapValidator` checks lane maps. Check a change with
   `dotnet run --project Tests/CoreSim -- report breakwater plan.svg`. Its jungle is filled with 2 m tiles of tree line
   and rock wherever no lane, route, plaza or clearing is, so move routes and clearings, not wall blocks.
+- Splitroot Basin (`Core/Maps/Splitroot.cs`) is Overrun's second map, mirrored like Breakwater, built from the blueprint in
+  `docs/maps/splitroot-blueprint.json`; `Splitroot.B(x, z)` turns blueprint coordinates into ours. Its lane is straight, so
+  the rocks reaching in from the edges are what stop base-to-base sight lines: `SplitrootTests` looks from the whole lane
+  width, since `LaneMapValidator` samples the centre line only. Check a change with `report splitroot plan.svg`.
+- A mode can have several maps (`MapCatalog.MapsForMode`, the first is the default). The host's choice travels in
+  `MatchState.mapId`. `Tools/netsmoke -- 8 overrun splitroot`, `Tools/unity.ps1 netsmoke overrun splitroot` and
+  `report overrun 8 1 4 1 splitroot` run Overrun there.
 - Environment art is a theme laid over the layout by `Game/Env/MapDresser` (`MapDef.theme`, themes in
   `Game/Env/EnvTheme`): painted textures, chamfered meshes, sky and light, all made in code. Dressing works
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.

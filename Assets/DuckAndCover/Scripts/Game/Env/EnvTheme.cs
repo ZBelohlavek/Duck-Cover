@@ -35,6 +35,10 @@ namespace DuckAndCover.Game
         public Color verge = new Color(0.30f, 0.35f, 0.16f);   // the darker strip along a lane's edges
         public Color trail = new Color(0.42f, 0.48f, 0.22f);   // mossy trails into the jungle
 
+        public Color causeway = new Color(0.80f, 0.72f, 0.57f), causewayMortar = new Color(0.46f, 0.37f, 0.24f); // a paved lane: limestone, brass joints
+        public Color pit = new Color(0.41f, 0.33f, 0.52f), pitMortar = new Color(0.18f, 0.13f, 0.26f);            // a boss pit's flagstones
+        public Color water = new Color(0.16f, 0.52f, 0.50f), waterDeep = new Color(0.08f, 0.34f, 0.36f);         // shallow pools: teal, off team blue
+
         // ---- Plants ----
         public Color trunk, trunkDark;
         public Color[] canopy;              // big tree caps, picked per tree

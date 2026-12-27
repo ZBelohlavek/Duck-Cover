@@ -16,6 +16,8 @@ namespace DuckAndCover.Core
         public List<Vec3> points = new List<Vec3>();
         /// <summary>How far from the line, in metres, a minion may go to fight.</summary>
         public float leash = 8f;
+        /// <summary>Waves form up this far in from the end of the line (metres), when the line runs on past its own Core's front.</summary>
+        public float waveInset;
 
         public LaneDef Clone()
         {
@@ -101,6 +103,7 @@ namespace DuckAndCover.Core
             if (points == null || points.Count < 2) e.Add("lane '" + id + "' needs at least two points");
             else if (Length < 1f) e.Add("lane '" + id + "' is too short");
             if (leash < 0f) e.Add("lane '" + id + "': leash can't be negative");
+            if (waveInset < 0f || waveInset > Length * 0.25f) e.Add("lane '" + id + "': waveInset must be from 0 to a quarter of the lane");
             return e;
         }
 

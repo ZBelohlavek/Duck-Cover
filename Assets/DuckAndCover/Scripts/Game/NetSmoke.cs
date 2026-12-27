@@ -17,6 +17,7 @@ namespace DuckAndCover.Game
     ///   -duckSmokeOut file        where to write the result
     ///   -duckPlayers n            the host starts the match once n players are connected (default 2)
     ///   -duckMode id              capture_hold, king_of_the_hill, flag_rush or overrun (Breakwater's lane, waves, camps and Bastions)
+    ///   -duckMap id               the map, for a mode with more than one (overrun: breakwater, splitroot)
     ///   -duckAddress a, -duckPort p, -duckSpeed x
     /// </summary>
     public class NetSmoke : MonoBehaviour
@@ -75,7 +76,7 @@ namespace DuckAndCover.Game
             if (role == "host")
             {
                 runner.Speed = FloatArg("-duckSpeed", 20f);
-                runner.Host(Arg("-duckMode") ?? "king_of_the_hill", "Smoke host", false, port, scripted: true);
+                runner.Host(Arg("-duckMode") ?? "king_of_the_hill", "Smoke host", false, port, scripted: true, mapId: Arg("-duckMap"));
             }
             else
             {

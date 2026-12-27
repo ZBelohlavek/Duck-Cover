@@ -81,11 +81,23 @@ namespace DuckAndCover.Game
             // HUD with the Bastion cards, the first wave on its way, the waves meeting at mid-lane (match time
             // runs five times faster while it waits), the player behind their wave, and team B's Forward
             // Bastion knocked down so its side gate opens.
-            new Shot("29-ov-hud", StartOverrunMatch, 6f),
+            new Shot("29-ov-hud", () => StartOverrunMatch(Breakwater.Id), 6f),
             new Shot("30-ov-wave", WatchTheWave, 0.8f),
             new Shot("31-ov-clash", WatchTheClash, 5.5f),
             new Shot("32-ov-lane", PlayerJoinsTheWave, 1.2f),
             new Shot("33-ov-gate", KnockDownForwardB, MapView.ShiftSeconds + 1f),
+            // Splitroot Basin, the second Overrun map, as a preview like Breakwater's.
+            new Shot("34-sr-above", () => SplitrootShot(new Vector3(98f, 92f, -8f), new Vector3(0f, 0f, 0f)), 1.2f),
+            new Shot("35-sr-base", () => SplitrootShot(new Vector3(30f, 34f, -112f), new Vector3(0f, 0f, -62f)), 0.6f),
+            new Shot("36-sr-lane", () => SplitrootShot(new Vector3(5f, 1.7f, -58f), new Vector3(-1f, 1.6f, -20f)), 0.6f),
+            new Shot("37-sr-temple-gate", () => SplitrootShot(new Vector3(-4.5f, 1.7f, -30.5f), new Vector3(-14f, 2.8f, -35f)), 0.6f),
+            new Shot("38-sr-mid", () => SplitrootShot(new Vector3(6.5f, 1.7f, -15f), new Vector3(-4f, 1.5f, 6f)), 0.6f),
+            new Shot("39-sr-boss-pit", () => SplitrootShot(new Vector3(-37f, 2.2f, -22f), new Vector3(-35f, 1.5f, 0f)), 0.6f),
+            new Shot("40-sr-pond", () => SplitrootShot(new Vector3(38f, 1.8f, -16f), new Vector3(42f, 0.8f, 2f)), 0.6f),
+            new Shot("41-sr-side-gate", () => SplitrootShot(new Vector3(24f, 1.8f, -60f), new Vector3(15f, 2f, -74f)), 0.6f),
+            // And a real match hosted on it: the map built for the mode, waves and Bastions running.
+            new Shot("42-sr-match", () => StartOverrunMatch(Splitroot.Id), 6f),
+            new Shot("43-sr-clash", WatchTheClash, 5.5f),
         };
 
         /// <summary>True while a shot wants the world without the HUD over it (the UI reads it).</summary>
@@ -103,6 +115,17 @@ namespace DuckAndCover.Game
             HideHud = true;
             LookAt(position + BreakwaterOffset, target + BreakwaterOffset);
             WatchFrom(position + BreakwaterOffset, target + BreakwaterOffset);
+        }
+
+        static readonly Vector3 SplitrootOffset = new Vector3(-3000f, 0f, 0f);
+        static GameObject splitrootPreview;
+
+        static void SplitrootShot(Vector3 position, Vector3 target)
+        {
+            if (splitrootPreview == null) splitrootPreview = MapScene.BuildPreview(Splitroot.Build(), SplitrootOffset);
+            HideHud = true;
+            LookAt(position + SplitrootOffset, target + SplitrootOffset);
+            WatchFrom(position + SplitrootOffset, target + SplitrootOffset);
         }
 
         /// <summary>
@@ -251,8 +274,8 @@ namespace DuckAndCover.Game
 
         // ---- Overrun (WP19) ----
 
-        /// <summary>Host Overrun alone against two practice dummies on Breakwater; the first wave walks at the start of play.</summary>
-        static void StartOverrunMatch()
+        /// <summary>Host Overrun alone against two practice dummies on a lane map; the first wave walks at the start of play.</summary>
+        static void StartOverrunMatch(string mapId)
         {
             var rules = Ruleset.Default;
             rules.heroPickSeconds = 1.5f;
@@ -261,18 +284,18 @@ namespace DuckAndCover.Game
             runner.Speed = 1f;
             // As for Flag Rush: let the last match's socket go, and host on a port of its own.
             runner.Leave();
-            runner.StartCoroutine(HostOverrunSoon(runner, rules));
+            runner.StartCoroutine(HostOverrunSoon(runner, rules, mapId));
         }
 
-        static IEnumerator HostOverrunSoon(SessionRunner runner, Ruleset rules)
+        static IEnumerator HostOverrunSoon(SessionRunner runner, Ruleset rules, string mapId)
         {
             yield return null;
             yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
-            runner.Host("overrun", "Capture", false, runner.Settings.defaultPort + 2, false, rules);
+            runner.Host("overrun", "Capture", false, runner.Settings.defaultPort + (mapId == Breakwater.Id ? 2 : 3), false, rules, mapId);
             var session = runner.Session;
             if (session == null || session.Client == null) { Debug.LogError("Duck and Cover: the capture could not host Overrun."); yield break; }
-            if (MapScene.Current == null || MapScene.Current.id != Breakwater.Id) Debug.LogError("Duck and Cover: Overrun did not build Breakwater.");
+            if (MapScene.Current == null || MapScene.Current.id != mapId) Debug.LogError("Duck and Cover: Overrun did not build " + mapId + ".");
             var local = CombatView.Instance == null ? null : CombatView.Instance.Local;
             if (local != null) { local.scripted = true; local.freeCamera = false; }
             session.Client.Welcomed += welcome =>
@@ -322,7 +345,9 @@ namespace DuckAndCover.Game
             if (!OverrunRunning(out var runner)) return;
             HideHud = true;
             runner.Speed = 5f;
-            WatchFrom(new Vector3(19.5f, 10f, -24f), new Vector3(15f, 0f, 0f));
+            // Breakwater's lane bends east at mid-lane; Splitroot's runs straight through the middle.
+            float x = MapScene.Current != null && MapScene.Current.id == Splitroot.Id ? 0f : 15f;
+            WatchFrom(new Vector3(x + 4.5f, 10f, -24f), new Vector3(x, 0f, 0f));
             CombatView.Instance.StartCoroutine(Expect(() => runner.Combat.Units.Living().Count >= 12, 5f, "both waves on the lane (12 or more units)"));
         }
 

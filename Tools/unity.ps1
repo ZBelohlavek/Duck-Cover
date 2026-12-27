@@ -7,6 +7,7 @@
   ./Tools/unity.ps1 capture    # play the Boot scene and save screenshots + log.txt to Screenshots/
   ./Tools/unity.ps1 scenes     # rebuild the generated scenes in Assets/DuckAndCover/Scenes
   ./Tools/unity.ps1 netsmoke   # build a player, run it twice (host + client, no graphics), compare the results
+  ./Tools/unity.ps1 netsmoke overrun splitroot   # a mode on another of its maps (overrun: breakwater, splitroot)
   ./Tools/unity.ps1 netsmoke flag_rush   # the same with another mode (king_of_the_hill, capture_hold, flag_rush, overrun)
 
 .NOTES
@@ -15,7 +16,8 @@
 #>
 param(
     [Parameter(Mandatory = $true)][ValidateSet("check", "capture", "scenes", "netsmoke")][string]$Command,
-    [ValidateSet("king_of_the_hill", "capture_hold", "flag_rush", "overrun")][string]$Mode = "king_of_the_hill"
+    [ValidateSet("king_of_the_hill", "capture_hold", "flag_rush", "overrun")][string]$Mode = "king_of_the_hill",
+    [ValidateSet("-", "breakwater", "splitroot")][string]$Map = "-"
 )
 
 $ErrorActionPreference = "Stop"
@@ -98,7 +100,7 @@ if ($Command -eq "netsmoke" -and $code -eq 0) {
     $common = "-batchmode -nographics -duckPort $port"
     Write-Host "`nStarting host and client ($Mode)..."
     $hostProc = Start-Process -FilePath $player -PassThru -NoNewWindow -ArgumentList `
-        "$common -duckSmoke host -duckMode $Mode -duckPlayers 2 -duckSmokeOut `"$hostOut`" -logFile `"$(Join-Path $logs 'netsmoke-host.log')`""
+        "$common -duckSmoke host -duckMode $Mode -duckMap $Map -duckPlayers 2 -duckSmokeOut `"$hostOut`" -logFile `"$(Join-Path $logs 'netsmoke-host.log')`""
     Start-Sleep -Seconds 4
     $joinProc = Start-Process -FilePath $player -PassThru -NoNewWindow -ArgumentList `
         "$common -duckSmoke join -duckAddress 127.0.0.1 -duckSmokeOut `"$joinOut`" -logFile `"$(Join-Path $logs 'netsmoke-client.log')`""

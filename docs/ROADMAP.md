@@ -108,6 +108,11 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
   (per-base side gates, fallen Bastions, crowns that show who may hurt a Bastion), the HUD's Bastion cards, the panel's
   Overrun button, practice dummy spots on Breakwater, Overrun netsmoke (`ScriptedToLaneCommand`) and capture shots
   29 to 33. Tests in `OverrunSessionTests.cs`.
+- Splitroot Basin, a second Overrun map (Dec 27, from Zach's mockup, kept as `docs/maps/splitroot-blueprint.json`):
+  `Core/Maps/Splitroot.cs`, 110 m by 180 m, one straight 18 m lane, a north jungle (experience camps, boss pit) and a
+  south one (damage camps, speed pond, launch pads). Breakwater stays the default; a host picks with the panel's
+  buttons (`SessionRunner.Host(..., mapId)`, `MatchState.mapId`). Tests in `SplitrootTests.cs` hold it to the
+  blueprint, capture shots 34 to 43.
 - WP14 to WP21: units, lanes, waves, camps and Bastions in Core folders of their own (`Core/Units`,
   `Core/Lanes`, `Core/Overrun`, `Core/Flag`), Breakwater beside Gantry Yard in `Core/Maps`, mode data in
   `Data/Modes`; the Unity side in `Game` and `UI`.
