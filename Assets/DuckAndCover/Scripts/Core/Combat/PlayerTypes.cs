@@ -218,7 +218,21 @@ namespace DuckAndCover.Core
         public int ammoLeft;
     }
 
-    /// <summary>A melee swing (WeaponKind.Melee): who it reached. Damage follows as DamagedEvents.</summary>
+    /// <summary>A melee swing starts. The blow lands <see cref="seconds"/> later, unless the swinger is stopped.</summary>
+    public sealed class MeleeStartedEvent : GameEvent
+    {
+        public int playerId;
+        public string weaponId = "";
+        /// <summary>The swinger's eye.</summary>
+        public Vec3 origin;
+        /// <summary>Level direction of the swing.</summary>
+        public Vec3 direction;
+        public float reach;
+        public float arcDegrees;
+        public float seconds;
+    }
+
+    /// <summary>A melee swing lands (WeaponKind.Melee): who it reached. Damage follows as DamagedEvents.</summary>
     public sealed class MeleeSwungEvent : GameEvent
     {
         public int playerId;

@@ -489,7 +489,8 @@ namespace DuckAndCover.Game
                 direction = (Hitboxes.Chest(rules, to.Pose(true)) - eye).Normalized,
             });
             if (!result.IsAccepted) Debug.LogWarning("Duck and Cover: the capture's war chief could not swing: " + result.reason);
-            else Debug.Log("Duck and Cover: the capture's war chief swung from " + Vec3.Distance(from.position, to.position).ToString("0.0") + " m; the player has " + runner.Combat.Damage.Unit(targetId).health.ToString("0") + " health.");
+            yield return new WaitForSecondsRealtime(0.45f); // the axe is on its way
+            if (result.IsAccepted) Debug.Log("Duck and Cover: the capture's war chief swung from " + Vec3.Distance(from.position, to.position).ToString("0.0") + " m; the player has " + runner.Combat.Damage.Unit(targetId).health.ToString("0") + " health.");
         }
 
         /// <summary>

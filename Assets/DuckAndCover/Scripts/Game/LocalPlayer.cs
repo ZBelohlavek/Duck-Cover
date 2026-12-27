@@ -573,12 +573,10 @@ namespace DuckAndCover.Game
             weaponView.DrawSweep(fx);
         }
 
-        /// <summary>The player's swing hits someone. Returns the seconds until the axe on screen gets there.</summary>
-        public float SwingStrikes()
+        /// <summary>The player's swing just hit someone.</summary>
+        public void SwingStrikes()
         {
-            if (weaponView == null || !weaponView.gameObject.activeSelf) return 0f;
-            weaponView.Strike();
-            return weaponView.ContactIn;
+            if (weaponView != null && weaponView.gameObject.activeSelf) weaponView.Strike();
         }
 
         /// <summary>The flash at the end of the player's own weapon. It rides on the camera, so turning doesn't leave it behind.</summary>

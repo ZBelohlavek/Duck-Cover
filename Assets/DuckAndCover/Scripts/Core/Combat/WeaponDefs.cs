@@ -71,6 +71,8 @@ namespace DuckAndCover.Core
         public float arcDegrees = 0f;
         /// <summary>Most enemies one swing hits, nearest first. 0 = everyone in the swing.</summary>
         public int maxTargets = 0;
+        /// <summary>From the click to the blow, at the weapon's own swing rate (a faster swing lands sooner). Turning or walking meanwhile takes the blow along. 0 = at once.</summary>
+        public float contactSeconds = 0f;
 
         // ---- Projectile ----
         public float projectileSpeed = 30f;
@@ -154,6 +156,7 @@ namespace DuckAndCover.Core
             string me = "weapon '" + id + "'";
             if (string.IsNullOrEmpty(id)) e.Add("a weapon has no id");
             if (fireInterval <= 0f) e.Add(me + ": fireInterval must be positive");
+            if (contactSeconds < 0f || contactSeconds >= fireInterval) e.Add(me + ": contactSeconds must be 0 or more and less than fireInterval");
             if (magazine < 1) e.Add(me + ": magazine must be at least 1");
             if (reloadSeconds < 0f) e.Add(me + ": reloadSeconds can't be negative");
             if (kind == WeaponKind.Melee)
@@ -293,8 +296,8 @@ namespace DuckAndCover.Core
                     splashRadius = 3.5f, splashDamage = 70f, splashMinShare = 0.3f },
                 new WeaponDef { id = "scrap_rifle", displayName = "Speargun", automatic = true, fireInterval = 0.15f, magazine = 20, reloadSeconds = 1.9f,
                     damage = 22f, headMultiplier = 1.6f, legsMultiplier = 0.85f, range = 130f, falloffStart = 25f, falloffEnd = 55f, falloffMinShare = 0.55f },
-                new WeaponDef { id = "greataxe", displayName = "Greataxe", kind = WeaponKind.Melee, automatic = true, fireInterval = 0.75f, magazine = 1, reloadSeconds = 0f,
-                    damage = 60f, headMultiplier = 1f, legsMultiplier = 1f, range = 3.2f, arcDegrees = 100f },
+                new WeaponDef { id = "greataxe", displayName = "Greataxe", kind = WeaponKind.Melee, automatic = true, fireInterval = 0.96f, contactSeconds = 0.36f, magazine = 1, reloadSeconds = 0f,
+                    damage = 77f, headMultiplier = 1f, legsMultiplier = 1f, range = 3.2f, arcDegrees = 100f },
                 new WeaponDef { id = "mender_sidearm", displayName = "Mending sidearm", automatic = true, fireInterval = 0.16f, magazine = 18, reloadSeconds = 1.4f,
                     damage = 15f, headMultiplier = 1.5f, legsMultiplier = 0.85f, range = 60f, falloffStart = 15f, falloffEnd = 35f, falloffMinShare = 0.5f },
                 new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 1, reloadSeconds = 0.9f,

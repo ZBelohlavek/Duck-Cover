@@ -8,9 +8,9 @@ namespace DuckAndCover.Game
     /// </summary>
     public class HeldWeapon : MonoBehaviour
     {
-        const float SwingSeconds = 0.7f;
+        const float SwingSeconds = 0.9f;
         // The head hangs back, then crosses the front at WeaponView.ContactSeconds.
-        const float SweepSeconds = 0.24f;
+        const float SweepSeconds = 0.3f;
         // A thrown bomb sprouts again after this long, and takes this long to grow.
         const float SproutAfterSeconds = 0.3f;
         const float GrowSeconds = 0.35f;
@@ -108,6 +108,7 @@ namespace DuckAndCover.Game
             Vector3 offset = Vector3.zero;
             // Tipped over to reload, or turned across the chest to sprint.
             Vector3 turn = new Vector3(28f, 0f, -20f) * Mathf.SmoothStep(0f, 1f, reload) + new Vector3(-10f, -60f, 0f) * run;
+            float roll = 0f;
             float size = 1f;
             if (Look.model == "gun")
             {
@@ -124,6 +125,8 @@ namespace DuckAndCover.Game
                 float side = alternate ? 1f : -1f;
                 turn += new Vector3(62f * level, side * 80f * across * level, 0f);
                 offset = new Vector3(0f, 0f, 0.15f * level);
+                // Rolled about the haft, so the edge leads both ways.
+                roll = -90f * side * level;
             }
             else
             {
@@ -132,7 +135,7 @@ namespace DuckAndCover.Game
                 offset = new Vector3(0f, 0f, -0.06f * kick * kick);
             }
             gun.localPosition = offset;
-            gun.localRotation = Quaternion.Euler(turn.x, turn.y, turn.z);
+            gun.localRotation = Quaternion.Euler(turn.x, turn.y, turn.z) * Quaternion.Euler(0f, roll, 0f);
             gun.localScale = new Vector3(size, size, size);
         }
     }

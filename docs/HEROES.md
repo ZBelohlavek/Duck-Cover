@@ -124,8 +124,9 @@ Health 275. Weapon: Greataxe, melee only (no gun). A bruiser who closes the gap 
 while his axe works. Gashrak is a working name.
 
 - **Left mouse: Greataxe.** A swing hits every enemy (heroes and minions) within 3.2 m in a 100 degree arc in front of
-  him for 60, once every 0.75 s. No ammo and no reload. Walls and enemy shields stop it; a shield or drone straight ahead
-  takes the hit instead.
+  him for 77, once every 0.96 s. The blow lands 0.36 s after the click, when the axe gets there, where he stands and
+  looks by then; a stun first stops it. No ammo and no reload. Walls and enemy shields stop it; a shield or drone
+  straight ahead takes the hit instead.
 - **E: War Leap.** Leap up to 12 m to where you aim (onto the floor below it, so aiming at a wall or the sky still lands).
   Where he lands, 0.8 s later, enemies within 3.5 m take 30 damage and are knocked up: thrown into the air and stunned for
   0.75 seconds. Cooldown 14 s.
