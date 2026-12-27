@@ -10,7 +10,9 @@ namespace DuckAndCover.Game
     {
         const float SwingSeconds = 0.5f;
         const float SweepSeconds = 0.34f;
-        const float ThrowSeconds = 0.5f;
+        // A thrown bomb sprouts again after this long, and takes this long to grow.
+        const float SproutAfterSeconds = 0.3f;
+        const float GrowSeconds = 0.35f;
         const float KickSeconds = 0.14f;
 
         public WeaponLook Look { get; private set; }
@@ -109,7 +111,7 @@ namespace DuckAndCover.Game
             if (Look.model == "gun")
             {
                 // A thrown bomb: gone from the hand, then a new one grows.
-                size = Mathf.Clamp(sinceFire / ThrowSeconds * 1.6f - 0.6f, 0.01f, 1f);
+                size = Mathf.Clamp((sinceFire - SproutAfterSeconds) / GrowSeconds, 0.01f, 1f);
                 // Put away to sprint.
                 size = Mathf.Min(size, Mathf.Max(0.01f, 1f - run));
             }

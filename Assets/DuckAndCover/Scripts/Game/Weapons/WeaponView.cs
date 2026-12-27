@@ -21,6 +21,8 @@ namespace DuckAndCover.Game
         const float SprintSeconds = 0.2f;
         const float SweepSeconds = 0.10f;
         const int SweepSteps = 4;
+        // The empty arm is off the screen by then, and a new bomb may start to grow.
+        const float ThrownSeconds = 0.16f;
 
         struct SweepPoint
         {
@@ -49,7 +51,10 @@ namespace DuckAndCover.Game
         private bool alternate;
         // Bare hands take turns, so a shot leaves from the hand that made it.
         private string muzzle = "Muzzle";
-        private bool guarding;
+        // The clip whose last frame is held: the raised shield, or a throw being aimed.
+        private string holding = "";
+        private bool reloadWaiting;
+        private float reloadEndsAt;
 
         private float raise;
         private float sprint;
@@ -97,7 +102,8 @@ namespace DuckAndCover.Game
             clip = null;
             idleTime = 0f;
             blendLeft = 0f;
-            guarding = false;
+            holding = "";
+            reloadWaiting = false;
             sweep.Clear();
             raise = 0f;
             skin.enabled = art != null;
@@ -137,6 +143,8 @@ namespace DuckAndCover.Game
             muzzle = name == "fire2" ? "Muzzle2" : "Muzzle";
             alternate = !alternate;
             HeroWeaponArt.Clip shot = art.clips[name];
+            holding = "";
+            reloadWaiting = false;
             Play(shot, Mathf.Max(1f, shot.seconds / Mathf.Max(0.02f, interval)));
         }
 
@@ -147,11 +155,19 @@ namespace DuckAndCover.Game
                 return;
             }
             alternate = false;
+            // A throw goes on until the hand is out of sight; the new bomb grows in the time that is left.
+            if (Look.model == "gun" && clip != null && clip.name == "fire" && clipTime < ThrownSeconds)
+            {
+                reloadWaiting = true;
+                reloadEndsAt = Time.time + seconds;
+                return;
+            }
             Play(reload, reload.seconds / Mathf.Max(0.1f, seconds));
         }
 
         public void StopReload()
         {
+            reloadWaiting = false;
             if (clip != null && clip.name == "reload")
             {
                 StartBlend(BlendSeconds);
@@ -162,13 +178,24 @@ namespace DuckAndCover.Game
         /// <summary>Hold the shield up while Rampart is raised.</summary>
         public void Guard(bool up)
         {
-            if (up == guarding || art == null || !art.clips.TryGetValue("guard", out HeroWeaponArt.Clip guard))
+            Hold("guard", up);
+        }
+
+        /// <summary>Point the free hand along a throw while fire is held.</summary>
+        public void Aim(bool up)
+        {
+            Hold("aim", up);
+        }
+
+        void Hold(string name, bool up)
+        {
+            if (up == (holding == name) || art == null || !art.clips.TryGetValue(name, out HeroWeaponArt.Clip held))
             {
                 return;
             }
-            guarding = up;
-            StartBlend(up ? BlendSeconds : guard.seconds);
-            clip = up ? guard : null;
+            holding = up ? name : "";
+            StartBlend(up ? BlendSeconds : held.seconds);
+            clip = up ? held : null;
             clipTime = 0f;
             clipSpeed = 1f;
         }
@@ -239,10 +266,16 @@ namespace DuckAndCover.Game
 
         void Animate(float dt)
         {
+            if (reloadWaiting && (clip == null || clipTime >= ThrownSeconds))
+            {
+                reloadWaiting = false;
+                HeroWeaponArt.Clip grow = art.clips["reload"];
+                Play(grow, grow.seconds / Mathf.Max(0.1f, reloadEndsAt - Time.time));
+            }
             if (clip != null)
             {
                 clipTime += dt * clipSpeed;
-                if (clipTime >= clip.seconds && !guarding)
+                if (clipTime >= clip.seconds && holding == "")
                 {
                     // Every clip ends in the hold the idle starts from.
                     clip = null;

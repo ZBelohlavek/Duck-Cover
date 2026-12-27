@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DuckAndCover.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -16,8 +17,8 @@ namespace DuckAndCover.Game
         const float NearestDepth = 0.05f;
         // A tracer is never thinner or thicker than this on screen (half width, per metre from the eye), so a
         // shooter can follow a shot across the map and the end next to the gun does not fill the view.
-        const float ThinnestStreak = 0.010f;
-        const float ThickestStreak = 0.020f;
+        const float ThinnestStreak = 0.0088f;
+        const float ThickestStreak = 0.0172f;
         const float TraceWidth = 0.55f;
         const float TraceStrength = 0.95f;
         // Seen from behind the gun, the near end is most of the line on screen: keep it bright.
@@ -325,6 +326,56 @@ namespace DuckAndCover.Game
             Line(tail, head, look.width, 1f, look.tint, look.alpha * TailStrength, look.alpha, EdgeCover);
             Line(tail, head, look.width, CoreWidth, Color.Lerp(look.tint, Color.white, 0.75f), look.alpha * TailStrength, look.alpha, 0f);
             Head(head, look);
+        }
+
+        // ============================================================================
+        // The path of a throw
+        // A line along the arc, brighter toward its end, and a ring where it lands.
+        // ============================================================================
+
+        const int PathSteps = 40;
+        const float PathWidth = 0.8f;
+        const float LandingRadius = 0.6f;
+        const int LandingSides = 20;
+
+        /// <summary>Draws the path of a throw. <paramref name="fromHand"/> is how far the hand is from the eye it is aimed from.</summary>
+        public void ThrowPath(FxBeam look, Vector3 origin, Vector3 velocity, float gravity, float seconds, Vector3 fromHand, float joinSeconds, bool lands, Vector3 landing, Vector3 normal)
+        {
+            if (mesh == null || cam == null)
+            {
+                return;
+            }
+            Vec3 start = origin.ToVec3();
+            Vec3 way = velocity.ToVec3();
+            Vector3 from = origin + fromHand;
+            for (int i = 1; i <= PathSteps; i++)
+            {
+                float t = seconds * i / PathSteps;
+                Vector3 to = ThrowArc.At(start, way, gravity, t).ToVector3() + fromHand * Mathf.Clamp01(1f - t / joinSeconds);
+                PathLine(from, to, look, Mathf.Lerp(0.35f, 1f, (float)i / PathSteps));
+                from = to;
+            }
+            if (!lands)
+            {
+                return;
+            }
+            Quaternion lie = Quaternion.FromToRotation(Vector3.up, normal);
+            Vector3 centre = landing + normal * 0.03f;
+            Vector3 before = centre + lie * new Vector3(LandingRadius, 0f, 0f);
+            for (int i = 1; i <= LandingSides; i++)
+            {
+                float around = i * 2f * Mathf.PI / LandingSides;
+                Vector3 next = centre + lie * new Vector3(Mathf.Cos(around) * LandingRadius, 0f, Mathf.Sin(around) * LandingRadius);
+                PathLine(before, next, look, 1f);
+                before = next;
+            }
+            Head(centre, look);
+        }
+
+        void PathLine(Vector3 a, Vector3 b, FxBeam look, float strength)
+        {
+            Line(a, b, look.width, GlowWidth, look.tint, strength * GlowStrength, strength * GlowStrength, 0f);
+            Line(a, b, look.width, PathWidth, look.tint, strength, strength, EdgeCover);
         }
 
         void Head(Vector3 at, FxBeam look)

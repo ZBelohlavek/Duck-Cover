@@ -119,6 +119,9 @@ namespace DuckAndCover.Core
 
         const double SteepestThrow = 89.0 * Math.PI / 180.0;
 
+        /// <summary>Thrown by hand: holding fire aims the throw and shows its arc, and letting go throws.</summary>
+        public bool Thrown => kind == WeaponKind.Projectile && loftDegrees > 0f;
+
         /// <summary>The direction a projectile leaves in when the thrower aims along <paramref name="aim"/>: raised by the loft.</summary>
         public Vec3 ThrowDirection(Vec3 aim)
         {
@@ -294,7 +297,7 @@ namespace DuckAndCover.Core
                     damage = 60f, headMultiplier = 1f, legsMultiplier = 1f, range = 3.2f, arcDegrees = 100f },
                 new WeaponDef { id = "mender_sidearm", displayName = "Mending sidearm", automatic = true, fireInterval = 0.16f, magazine = 18, reloadSeconds = 1.4f,
                     damage = 15f, headMultiplier = 1.5f, legsMultiplier = 0.85f, range = 60f, falloffStart = 15f, falloffEnd = 35f, falloffMinShare = 0.5f },
-                new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 6, reloadSeconds = 2f,
+                new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 1, reloadSeconds = 0.9f,
                     damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 18f, projectileGravity = 10f, loftDegrees = 8f,
                     splashRadius = 2.5f, splashDamage = 25f, splashMinShare = 0.4f },
                 new WeaponDef { id = "blood_darts", displayName = "Blood Darts", kind = WeaponKind.Projectile, automatic = true, fireInterval = 0.25f, magazine = 16, reloadSeconds = 1.6f,

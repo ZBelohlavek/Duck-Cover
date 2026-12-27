@@ -148,7 +148,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   `Game/Env/EnvTheme`): painted textures, chamfered meshes, sky and light, all made in code. Dressing works
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.
 - The host can add practice dummies in the lobby. Controls: WASD, mouse, Shift sprint, Ctrl or C crouch,
-  Space jump or vault, left mouse fire, R reload, 1/2 or Q or the wheel switch weapon, E and F the
+  Space jump or vault, left mouse fire (hold to aim a thrown weapon, let go to throw), R reload, 1/2 or Q or the wheel switch weapon, E and F the
   hero's abilities, X the third ability, hold Z or V to take the left or right upgrade, Esc frees the mouse.
 - Flag Rush (WP21) is `ModeDef.FlagRush()` (objective "flag"): `Core/Flag/FlagServer` runs the one flag on the
   host (seeded spot picks, pick up by touch, carrier can't sprint or dash, drop, reset, capture through
@@ -188,7 +188,8 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   tracer, impact, what flies, and where a body holds it. `WeaponView` draws first person (it never moves the camera, so shots land on
   the crosshair), `HeldWeapon` other players' weapons, `WeaponFx` every effect as one mesh. The files are made by the scripts in
   the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Tracer speeds are looks only
-  (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair. Clips are
+  (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair, and makes it `WeaponDef.Thrown`: holding fire aims (clip `aim`, on this machine only) and shows the arc, letting go throws. The arc
+  and the server's projectiles share `ThrowArc`. With one shot a load, the fire rate stat shortens the reload too. Clips are
   `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
   hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. `WeaponArtTests` checks them.
 - Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint

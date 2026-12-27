@@ -193,6 +193,7 @@ namespace DuckAndCover.Game
             float dt = Time.deltaTime;
             fx.Begin(cam);
             local.DrawWeapon(cam, fx);
+            if (local.Aiming) DrawThrowPath(local.Aimed);
             foreach (var f in projectiles.Values) Fly(f, dt);
             for (int i = bolts.Count - 1; i >= 0; i--)
                 if (!FlyBolt(bolts[i], dt)) bolts.RemoveAt(i);
@@ -434,28 +435,67 @@ namespace DuckAndCover.Game
             var runner = SessionRunner.Instance;
             var rules = runner == null ? null : runner.ClientRules;
             if (rules == null) return;
-            float k = Blend;
             var look = WeaponLooks.Current.ForWeapon(def.id, healing);
             Vector3 muzzle = local.Muzzle;
             local.DrawFlash(fx, look);
             for (int i = 0; i < def.pellets; i++)
             {
                 Vec3 d = SpreadPattern.Direction(direction, i, def.pellets, def.spreadDegrees);
-                float reach = def.range;
-                bool onBody = false;
-                bool landed = PhysicsWorld.Cast(origin, d, reach, out var wall);
-                if (landed) reach = wall.distance;
-                foreach (var pair in bodies)
-                {
-                    var b = pair.Value;
-                    if (b.view == null || !b.view.gameObject.activeSelf) continue;
-                    if (!rules.friendlyFire && !healing && b.team == client.Team) continue;
-                    var pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), b.crouched);
-                    if (Hitboxes.Raycast(rules, pose, origin, d, reach, out float hit, out _)) { reach = hit; onBody = true; }
-                }
-                if (UnitView.Instance != null && UnitView.Instance.Raycast(rules, client.Team, origin, d, reach, out float unitHit)) { reach = unitHit; onBody = true; }
+                bool landed = PhysicsWorld.Cast(origin, d, def.range, out var wall);
+                float reach = landed ? wall.distance : def.range;
+                bool onBody = HitsBody(rules, origin, d, healing, ref reach);
                 DrawShot(look, muzzle, (origin + d * reach).ToVector3(), landed || onBody, onBody);
             }
+        }
+
+        /// <summary>Whether the ray meets a body as it is drawn now, enemies only unless <paramref name="everyone"/>. Shortens <paramref name="reach"/> to it.</summary>
+        bool HitsBody(Ruleset rules, Vec3 origin, Vec3 d, bool everyone, ref float reach)
+        {
+            bool found = false;
+            float k = Blend;
+            foreach (var pair in bodies)
+            {
+                var b = pair.Value;
+                if (b.view == null || !b.view.gameObject.activeSelf) continue;
+                if (!rules.friendlyFire && !everyone && b.team == client.Team) continue;
+                var pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), b.crouched);
+                if (Hitboxes.Raycast(rules, pose, origin, d, reach, out float hit, out _)) { reach = hit; found = true; }
+            }
+            if (UnitView.Instance != null && UnitView.Instance.Raycast(rules, client.Team, origin, d, reach, out float unitHit)) { reach = unitHit; found = true; }
+            return found;
+        }
+
+        /// <summary>The arc of the throw the player is aiming, flown with the server's own steps so it ends where the bomb will land.</summary>
+        void DrawThrowPath(WeaponDef def)
+        {
+            var runner = SessionRunner.Instance;
+            var rules = runner == null ? null : runner.ClientRules;
+            if (rules == null) return;
+            Vec3 origin = local.Eye;
+            Vec3 velocity = def.ThrowDirection(MoveMath.AimDirection(local.Yaw, local.Pitch)) * def.projectileSpeed;
+            bool lands = ThrowArc.Trace(origin, velocity, def.projectileGravity, runner.Settings.TickSeconds, rules.projectileMaxSeconds,
+                (Vec3 from, Vec3 d, float length, out HitInfo hit) => StopsThrow(rules, from, d, length, out hit), out var landing, out float seconds);
+            Vector3 eye = origin.ToVector3();
+            fx.ThrowPath(WeaponLooks.Current.ForWeapon(def.id).beam, eye, velocity.ToVector3(), def.projectileGravity, seconds,
+                local.Muzzle - eye, JoinPathSeconds, lands, landing.point.ToVector3(), landing.normal.ToVector3());
+        }
+
+        bool StopsThrow(Ruleset rules, Vec3 from, Vec3 d, float length, out HitInfo hit)
+        {
+            float reach = length;
+            bool found = PhysicsWorld.Cast(from, d, reach, out hit);
+            if (found) reach = hit.distance;
+            // Barriers and drones the other team has put down stop it too.
+            var placed = client.Snapshot == null || client.Snapshot.abilities == null ? null : client.Snapshot.abilities.objects;
+            if (SolidObjects.Raycast(placed, from, d, reach, o => o.team == client.Team && !rules.friendlyFire, out var solid))
+            {
+                hit = solid;
+                reach = solid.distance;
+                found = true;
+            }
+            if (!HitsBody(rules, from, d, false, ref reach)) return found;
+            hit = new HitInfo { kind = HitKind.Player, point = from + d * reach, normal = Vec3.Up, distance = reach, playerId = -1, deviceId = -1, cell = SurfaceCell.None };
+            return true;
         }
 
         void StartSwing(WeaponLook look, MeleeSwungEvent swung)

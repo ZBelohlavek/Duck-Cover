@@ -1036,11 +1036,11 @@
    "hit": "lancer_hit",
    "beam": {
     "color": "ffb02e",
-    "width": 0.045,
-    "length": 14,
+    "width": 0.038,
+    "length": 11,
     "speed": 95,
     "alpha": 1.0,
-    "trace": 0.26
+    "trace": 0.21
    },
    "model": "",
    "modelLife": 0.0,
@@ -1066,11 +1066,11 @@
    "hit": "rigger_hit",
    "beam": {
     "color": "b45cff",
-    "width": 0.038,
-    "length": 12,
+    "width": 0.032,
+    "length": 9.5,
     "speed": 95,
     "alpha": 1.0,
-    "trace": 0.2
+    "trace": 0.16
    },
    "model": "",
    "modelLife": 0.0,
@@ -1096,11 +1096,11 @@
    "hit": "mender_hit",
    "beam": {
     "color": "22e6d2",
-    "width": 0.055,
-    "length": 8,
+    "width": 0.046,
+    "length": 6.4,
     "speed": 75,
     "alpha": 1.0,
-    "trace": 0.26
+    "trace": 0.21
    },
    "model": "",
    "modelLife": 0.0,
@@ -1126,11 +1126,11 @@
    "hit": "mender_heal_hit",
    "beam": {
     "color": "5cf046",
-    "width": 0.06,
-    "length": 8,
+    "width": 0.05,
+    "length": 6.4,
     "speed": 75,
     "alpha": 1.0,
-    "trace": 0.26
+    "trace": 0.21
    },
    "model": "",
    "modelLife": 0.0,
@@ -1156,11 +1156,11 @@
    "hit": "skulk_hit",
    "beam": {
     "color": "f2d27a",
-    "width": 0.032,
-    "length": 9,
+    "width": 0.027,
+    "length": 7.2,
     "speed": 90,
     "alpha": 1.0,
-    "trace": 0.26
+    "trace": 0.21
    },
    "model": "bolt",
    "modelLife": 1.2,
@@ -1186,11 +1186,11 @@
    "hit": "bulwark_hit",
    "beam": {
     "color": "ff8a30",
-    "width": 0.034,
-    "length": 8,
+    "width": 0.029,
+    "length": 6.4,
     "speed": 95,
     "alpha": 0.8,
-    "trace": 0.2
+    "trace": 0.16
    },
    "model": "",
    "modelLife": 0.0,
@@ -1216,8 +1216,8 @@
    "hit": "vampire_hit",
    "beam": {
     "color": "ff2840",
-    "width": 0.07,
-    "length": 4.5,
+    "width": 0.06,
+    "length": 3.6,
     "speed": 0,
     "alpha": 1.0,
     "trace": 0.0

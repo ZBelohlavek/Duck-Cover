@@ -196,10 +196,11 @@ enemy and grows a frenzy mushroom out of a teammate.
 
 - **Primary: Spore bombs.** Throw a spotted spore bomb like a grenade. It leaves 8 degrees above the crosshair at 18 m/s and
   hangs in the air: it stays close to the crosshair out to 10 m, and thrown level it lands about 15 m away after 0.9 s. Aim higher for far targets; over level ground
-  it reaches about 33 m. It bursts where it lands: 10 damage on a direct hit plus a 25 damage burst that reaches 2.5 m (down to 40% at the edge). Six bombs a
-  load, one every 0.7 s, 2 s to reload. Bombs never hurt or heal teammates. Because a burst can catch several enemies,
-  one bomb does less damage a second than Mender's sidearm does to one target: at most 50 a second on direct hits
-  (34 counting reloads) against the sidearm's 94 (63).
+  it reaches about 33 m. It bursts where it lands: 10 damage on a direct hit plus a 25 damage burst that reaches 2.5 m (down to 40% at the edge). He has one
+  bomb at a time: the next grows out of his palm in 0.9 s, faster with a higher fire rate. Hold fire to aim, with his left hand as a guide and the arc and
+  landing spot shown, and let go to throw; a quick tap throws straight away. Bombs never hurt or heal teammates. Because a burst can catch several enemies,
+  one bomb does less damage a second than Mender's sidearm does to one target: at most 39 a second on direct hits
+  against the sidearm's 94 (63 counting reloads).
 - **E: Bloom Cap.** Plant a healing mushroom where you aim. For 6 seconds, you and teammates within 3.5 m of it heal 18
   health a second, and keep healing for a second after stepping out. Cooldown 14 s.
 - **F: Rot Spore.** Throw a rotten spore pod where you aim. It bursts a second later: enemies within 3.5 m are poisoned

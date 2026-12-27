@@ -430,8 +430,15 @@ namespace DuckAndCover.Core
 
         // ---- Hero stats (traits, talents, statuses) ----
 
-        /// <summary>Seconds a reload takes for this player: the weapon's, divided by their reloadSpeed stat.</summary>
-        public float ReloadSeconds(int playerId, WeaponDef w) => w.reloadSeconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.ReloadSpeed));
+        /// <summary>
+        /// Seconds a reload takes for this player: the weapon's, divided by their reloadSpeed stat. With one shot a
+        /// load the reload is the time between shots, so their fireRate stat shortens it too.
+        /// </summary>
+        public float ReloadSeconds(int playerId, WeaponDef w)
+        {
+            float seconds = w.reloadSeconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.ReloadSpeed));
+            return Magazine(playerId, w) > 1 ? seconds : seconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.FireRate));
+        }
 
         /// <summary>Seconds between shots for this player: the weapon's, divided by their fireRate stat.</summary>
         public float FireInterval(int playerId, WeaponDef w) => w.fireInterval / Math.Max(0.1f, combat.Stat(playerId, StatIds.FireRate));
@@ -593,9 +600,7 @@ namespace DuckAndCover.Core
                 var p = projectiles[i];
                 p.age += dt;
                 Vec3 before = p.position;
-                Vec3 v0 = p.velocity;
-                p.velocity = v0 - Vec3.Up * (p.gravity * dt);
-                Vec3 after = before + (v0 + p.velocity) * (0.5f * dt);
+                Vec3 after = ThrowArc.Step(before, ref p.velocity, p.gravity, dt);
                 Vec3 step = after - before;
                 float len = step.Magnitude;
                 bool done = false;

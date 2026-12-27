@@ -70,6 +70,8 @@ namespace DuckAndCover.Game
             // A sprint: a gun across the body, and empty hands.
             new Shot("12o-sprint-lancer", () => SprintInHand("rifle"), 0.8f),
             new Shot("12p-sprint-nocturne", () => SprintInHand("blood_darts"), 0.8f),
+            // Holding a throw: the left hand points and the arc shows where the bomb will land.
+            new Shot("12q-aim-bolete", () => AimInHand("spore_bombs"), 0.8f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -751,14 +753,34 @@ namespace DuckAndCover.Game
         /// <summary>Hand the player a weapon and hold it as in a sprint, until the shot is taken.</summary>
         static void SprintInHand(string weaponId)
         {
+            var local = HandOver(weaponId);
+            if (local != null) local.StartCoroutine(PoseSprint(local));
+        }
+
+        /// <summary>Hand the player a thrown weapon and hold the throw until the shot is taken.</summary>
+        static void AimInHand(string weaponId)
+        {
+            var local = HandOver(weaponId);
+            if (local != null) local.StartCoroutine(PoseAim(local));
+        }
+
+        static LocalPlayer HandOver(string weaponId)
+        {
             var runner = SessionRunner.Instance;
             var view = CombatView.Instance;
-            if (runner == null || runner.Combat == null || runner.Client == null || view == null || view.Local == null) { Debug.LogError("Duck and Cover: the capture has no match to sprint in."); return; }
+            if (runner == null || runner.Combat == null || runner.Client == null || view == null || view.Local == null) { Debug.LogError("Duck and Cover: the capture has no match to hold a weapon in."); return null; }
             HideTraits = true;
             view.Local.freeCamera = false;
             var given = runner.Combat.Weapons.SetLoadout(runner.Client.PlayerId, new[] { weaponId });
             if (!given.IsAccepted) Debug.LogError("Duck and Cover: the capture could not hand out '" + weaponId + "': " + given.reason);
-            view.StartCoroutine(PoseSprint(view.Local));
+            return view.Local;
+        }
+
+        static IEnumerator PoseAim(LocalPlayer local)
+        {
+            local.poseAim = true;
+            yield return new WaitForSecondsRealtime(1f);
+            local.poseAim = false;
         }
 
         static IEnumerator PoseSprint(LocalPlayer local)
