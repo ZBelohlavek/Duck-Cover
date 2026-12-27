@@ -32,6 +32,8 @@ namespace DuckAndCover.Game
         public bool poseSprint;
         /// <summary>The screenshot run holds a throw.</summary>
         public bool poseAim;
+        /// <summary>The screenshot run looks through the weapon's sight.</summary>
+        public bool poseSight;
 
         // ---- What the HUD reads ----
         public bool Active { get; private set; }
@@ -109,6 +111,10 @@ namespace DuckAndCover.Game
         /// <summary>Fire went down on this weapon and has not been let go, so letting go throws.</summary>
         bool throwHeld;
         float noSprintUntil;
+        /// <summary>How far the sight is up, at an even pace (0..1). <see cref="AimView.Fraction"/> is the eased one that is drawn.</summary>
+        float sight;
+        /// <summary>The camera's field of view from the hip, kept while it is zoomed. 0 = not zoomed.</summary>
+        float hipFieldOfView;
         int wantedSlot = -1;
 
         public static LocalPlayer Create(CombatView view)
@@ -225,6 +231,7 @@ namespace DuckAndCover.Game
                 throwHeld = false;
                 Aiming = false;
                 vaultTime = -1f;
+                LowerSight();
             }
         }
 
@@ -253,6 +260,7 @@ namespace DuckAndCover.Game
             bool held = unit != null && (unit.HasStatus(AbilityLibrary.StunStatus) || unit.HasStatus(AbilityLibrary.RootStatus));
             float speedScale = held ? 0f : unit == null ? 1f : Mathf.Max(rules.minMoveSpeed, unit.stats.Get(StatIds.MoveSpeed));
 
+            Sight(mouse, focused, held);
             Look(mouse, focused);
             Move(keyboard, focused, speedScale);
             PlaceCamera();
@@ -400,8 +408,10 @@ namespace DuckAndCover.Game
         {
             if (!focused || mouse == null || scripted) return;
             Vector2 delta = mouse.delta.ReadValue();
-            yaw = Mathf.Repeat(yaw + delta.x * mouseSensitivity, 360f);
-            pitch = Mathf.Clamp(pitch - delta.y * mouseSensitivity, -89f, 89f);
+            // Slower by as much as the view is closer, so a hand's move crosses the same stretch of screen.
+            float turn = mouseSensitivity / Magnification;
+            yaw = Mathf.Repeat(yaw + delta.x * turn, 360f);
+            pitch = Mathf.Clamp(pitch - delta.y * turn, -89f, 89f);
         }
 
         void Move(Keyboard keyboard, bool focused, float speedScale)
@@ -412,7 +422,7 @@ namespace DuckAndCover.Game
             {
                 input.forward = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
                 input.right = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
-                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag && !TriggerHeld() && !shotWaiting && Time.time >= noSprintUntil;
+                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag && !TriggerHeld() && !shotWaiting && !SightWanted(Mouse.current) && Time.time >= noSprintUntil;
                 input.crouch = keyboard.leftCtrlKey.isPressed || keyboard.cKey.isPressed;
                 input.jump = keyboard.spaceKey.wasPressedThisFrame;
             }
@@ -550,8 +560,62 @@ namespace DuckAndCover.Game
             if (cam == null) return;
             if (weaponView == null) weaponView = WeaponView.Create(cam.transform);
             if (weaponView.gameObject.activeSelf == freeCamera) weaponView.gameObject.SetActive(!freeCamera);
-            if (freeCamera) return;
+            if (freeCamera)
+            {
+                LowerSight();
+                return;
+            }
+            Zoom(cam);
             cam.transform.SetPositionAndRotation(transform.position + Vector3.up * eyeHeight, Quaternion.Euler(pitch, yaw, 0f));
+        }
+
+        // ---- Looking through the sight ----
+
+        /// <summary>The right mouse button is down on a weapon with a sight. Like firing, that ends a sprint.</summary>
+        bool SightWanted(Mouse mouse)
+        {
+            return weaponView != null && weaponView.HasSight && (poseSight || !scripted && mouse != null && mouse.rightButton.isPressed);
+        }
+
+        /// <summary>
+        /// Raise or lower the sight. It only changes what the player sees and how fast the mouse turns: shots,
+        /// spread and walking stay as they are. Reloading and sprinting lower it, and it comes back by itself after.
+        /// </summary>
+        void Sight(Mouse mouse, bool focused, bool stunned)
+        {
+            if (weaponView == null || !weaponView.HasSight)
+            {
+                LowerSight();
+                return;
+            }
+            bool up = (focused || poseSight) && SightWanted(mouse) && !Sprinting && !Reloading && !stunned;
+            WeaponAim aim = weaponView.Look.aim;
+            sight = Mathf.MoveTowards(sight, up ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, up ? aim.enter : aim.exit));
+            AimView.Fraction = Mathf.SmoothStep(0f, 1f, sight);
+        }
+
+        void LowerSight()
+        {
+            sight = 0f;
+            AimView.Fraction = 0f;
+            var cam = Camera.main;
+            if (cam != null) Zoom(cam);
+        }
+
+        /// <summary>How much closer the world looks right now: 1 from the hip.</summary>
+        float Magnification => AimView.Fraction <= 0f || weaponView == null || weaponView.Look == null ? 1f : Mathf.Lerp(1f, weaponView.Look.aim.zoom, AimView.Fraction);
+
+        void Zoom(Camera cam)
+        {
+            float closer = Magnification;
+            if (closer <= 1f)
+            {
+                if (hipFieldOfView > 0f) cam.fieldOfView = hipFieldOfView;
+                hipFieldOfView = 0f;
+                return;
+            }
+            if (hipFieldOfView <= 0f) hipFieldOfView = cam.fieldOfView;
+            cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(hipFieldOfView * 0.5f * Mathf.Deg2Rad) / closer) * Mathf.Rad2Deg;
         }
 
         /// <summary>Where shots leave from on screen: the end of the weapon in the player's hands.</summary>
@@ -569,7 +633,7 @@ namespace DuckAndCover.Game
         {
             if (!Active || freeCamera || weaponView == null || weaponView.Look == null) return;
             float speed = controller.isGrounded ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
-            weaponView.Tick(cam, yaw, pitch, speed, Sprinting || poseSprint);
+            weaponView.Tick(cam, yaw, pitch, speed, Sprinting || poseSprint, AimView.Fraction);
             weaponView.DrawSweep(fx);
         }
 
@@ -584,7 +648,7 @@ namespace DuckAndCover.Game
         {
             var cam = Camera.main;
             if (cam == null || !Active || freeCamera || weaponView == null) return;
-            fx.EmitOnCamera(look.flash, cam.transform.InverseTransformPoint(Muzzle), weaponView.EffectScale);
+            fx.EmitOnCamera(look.flash, cam.transform.InverseTransformPoint(Muzzle), weaponView.EffectScale * Mathf.Lerp(1f, look.aim.flash, AimView.Fraction));
         }
 
         void HoldWeapon(WeaponDef def, WeaponState state)

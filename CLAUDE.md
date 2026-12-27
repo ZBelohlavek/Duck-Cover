@@ -148,7 +148,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   `Game/Env/EnvTheme`): painted textures, chamfered meshes, sky and light, all made in code. Dressing works
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.
 - The host can add practice dummies in the lobby. Controls: WASD, mouse, Shift sprint, Ctrl or C crouch,
-  Space jump or vault, left mouse fire (hold to aim a thrown weapon, let go to throw), R reload, 1/2 or Q or the wheel switch weapon, E and F the
+  Space jump or vault, left mouse fire (hold to aim a thrown weapon, let go to throw), right mouse look through the sight, R reload, 1/2 or Q or the wheel switch weapon, E and F the
   hero's abilities, X the third ability, hold Z or V to take the left or right upgrade, Esc frees the mouse.
 - Flag Rush (WP21) is `ModeDef.FlagRush()` (objective "flag"): `Core/Flag/FlagServer` runs the one flag on the
   host (seeded spot picks, pick up by touch, carrier can't sprint or dash, drop, reset, capture through
@@ -194,6 +194,10 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire` and `fire2` chain: each is made for a 0.96 s swing whose
   head passes the crosshair at `WeaponView.ContactSeconds`, and runs on into a recovery when no swing follows. That must match the greataxe's
   `WeaponDef.contactSeconds`: the server holds a melee blow back that long (`MeleeStartedEvent`, then `MeleeSwungEvent` with who it hit). `WeaponArtTests` checks them.
+- Aim view (right mouse, Lancer so far): only looks, never damage, spread, fire rate or walking speed. A weapon has one when its look in `fx.json` says
+  `aim.zoom` above 1 and its art has a `sight` clip (and `sight_fire`), with the sight's middle on the camera's axis. `LocalPlayer.Sight` raises it, narrows the
+  camera's view and slows the mouse by the same amount; `AimView.Fraction` (0 to 1) tells the HUD. Reloading, sprinting and stuns lower it; asking for it ends a
+  sprint. Parts that would block the view sit on a bone of their own (`Front`, cut out by `split.py`), which the clip shrinks away.
 - Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint
   ends. In `LocalPlayer` pressing fire ends the sprint and the shot goes off once the weapon is up. Abilities are not affected.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is

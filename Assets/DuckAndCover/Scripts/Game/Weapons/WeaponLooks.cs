@@ -52,6 +52,22 @@ namespace DuckAndCover.Game
         [NonSerialized] public Color tint;
     }
 
+    /// <summary>
+    /// A weapon's aim view. To give a hero one, set zoom above 1 here and add a "sight" clip (and "sight_fire") to its art,
+    /// with the sight's middle on the camera's line of sight.
+    /// </summary>
+    [Serializable]
+    public class WeaponAim
+    {
+        /// <summary>How much closer the world looks. 0 = no aim view.</summary>
+        public float zoom;
+        /// <summary>Seconds to bring the sight up, and to lower it.</summary>
+        public float enter = 0.16f;
+        public float exit = 0.13f;
+        /// <summary>Size of the muzzle flash while aiming, so it doesn't cover the target.</summary>
+        public float flash = 1f;
+    }
+
     /// <summary>How one weapon looks when it is held and fired: its model, its effects and where a body holds it.</summary>
     [Serializable]
     public class WeaponLook
@@ -70,6 +86,9 @@ namespace DuckAndCover.Game
         public float sweepAlpha;
         public float[] hold = new float[3];
         public float[] tilt = new float[3];
+
+        /// <summary>The right mouse button's view through the sight. Only looks: it changes nothing about the shots.</summary>
+        public WeaponAim aim = new WeaponAim();
 
         [NonSerialized] public Color sweepTint;
 

@@ -552,6 +552,7 @@ namespace UnityEngine
         public static float LerpAngle(float a, float b, float t) => a;
         public static float MoveTowards(float current, float target, float maxDelta) => target;
         public static float Repeat(float t, float length) => t;
+        public static float Atan(float f) => (float)Math.Atan(f);
         public static float Atan2(float y, float x) => 0f;
         public static float Asin(float f) => 0f;
         public static float Sin(float f) => 0f;

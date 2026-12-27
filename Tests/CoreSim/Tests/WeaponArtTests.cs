@@ -111,6 +111,14 @@ static class WeaponArtTests
             Check.True(clips.Contains("idle"), id + " has a resting hold");
             Check.True(clips.Contains("run"), id + " has a sprint hold");
             Check.True(clips.Contains("fire"), id + " fires");
+            bool aims = look.TryGetProperty("aim", out var aim) && aim.GetProperty("zoom").GetSingle() > 1f;
+            Check.Equal(aims, clips.Contains("sight"), id + " has a sight to look through exactly when its look says it zooms");
+            if (aims)
+            {
+                Check.True(clips.Contains("sight_fire"), id + " fires through its sight");
+                Check.True(aim.GetProperty("zoom").GetSingle() <= 4f, id + " zoom");
+                Check.True(aim.GetProperty("enter").GetSingle() > 0f && aim.GetProperty("exit").GetSingle() > 0f, id + " raises and lowers its sight");
+            }
             var weapon = weapons.Weapon(look.GetProperty("weapon").GetString());
             if (!weapon.NoAmmo()) Check.True(clips.Contains("reload"), id + " reloads");
         }

@@ -72,6 +72,8 @@ namespace DuckAndCover.Game
             new Shot("12p-sprint-nocturne", () => SprintInHand("blood_darts"), 0.8f),
             // Holding a throw: the left hand points and the arc shows where the bomb will land.
             new Shot("12q-aim-bolete", () => AimInHand("spore_bombs"), 0.8f),
+            // Looking through the rifle's sight: the ring sits round the crosshair and the view is 1.6 times closer.
+            new Shot("12r-sight-lancer", () => SightInHand("rifle"), 0.8f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -763,6 +765,39 @@ namespace DuckAndCover.Game
         {
             var local = HandOver(weaponId);
             if (local != null) local.StartCoroutine(PoseAim(local));
+        }
+
+        /// <summary>Hand the player a weapon and look through its sight until the shot is taken.</summary>
+        static void SightInHand(string weaponId)
+        {
+            var local = HandOver(weaponId);
+            if (local != null) local.StartCoroutine(PoseSight(local));
+        }
+
+        static IEnumerator PoseSight(LocalPlayer local)
+        {
+            FaceAnEnemy(local); // so the shot also shows how an enemy and their bar look through the sight
+            local.poseSight = true;
+            yield return new WaitForSecondsRealtime(0.7f);
+            if (AimView.Fraction < 1f) Debug.LogError("Duck and Cover: the sight did not come up, only " + AimView.Fraction.ToString("0.00") + " of the way.");
+            yield return new WaitForSecondsRealtime(0.3f);
+            local.poseSight = false;
+        }
+
+        static void FaceAnEnemy(LocalPlayer local)
+        {
+            var runner = SessionRunner.Instance;
+            var mine = runner.Combat.Movement.Motion(runner.Client.PlayerId);
+            for (int i = 0; i < 3; i++)
+            {
+                int enemy = CombatServer.FirstDummyId + i;
+                var theirs = runner.Combat.Movement.Motion(enemy);
+                if (mine == null || theirs == null || !runner.Match.State.IsAlive(enemy)) continue;
+                Vec3 eye = mine.position + Vec3.Up * runner.ClientRules.eyeHeight;
+                Vec3 d = (Hitboxes.Chest(runner.ClientRules, theirs.Pose(true)) - eye).Normalized;
+                local.LookAt(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Asin(d.y) * Mathf.Rad2Deg);
+                return;
+            }
         }
 
         static LocalPlayer HandOver(string weaponId)

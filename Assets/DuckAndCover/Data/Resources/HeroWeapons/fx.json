@@ -1047,6 +1047,12 @@
    "trail": "",
    "sweep": "ffffff",
    "sweepAlpha": 0.0,
+   "aim": {
+    "zoom": 1.6,
+    "enter": 0.16,
+    "exit": 0.13,
+    "flash": 0.35
+   },
    "hold": [
     0.25,
     1.22,
