@@ -55,6 +55,15 @@ namespace DuckAndCover.Game
             public WeaponLook look;
         }
 
+        /// <summary>A swing's mark on someone, waiting for the axe to get there.</summary>
+        struct Blow
+        {
+            public WeaponLook look;
+            public int id;
+            public Vector3 from;
+            public float left;
+        }
+
         const float JoinPathSeconds = 0.25f;
         const float SwingSeconds = 0.16f;
         const float SwingFadeSeconds = 0.12f;
@@ -67,6 +76,7 @@ namespace DuckAndCover.Game
         LocalPlayer local;
         readonly List<Bolt> bolts = new List<Bolt>();
         readonly List<Swing> swings = new List<Swing>();
+        readonly List<Blow> blows = new List<Blow>();
         Transform effects;
         WeaponFx fx;
 
@@ -132,6 +142,7 @@ namespace DuckAndCover.Game
             foreach (var bolt in bolts) if (bolt.go != null) Destroy(bolt.go);
             bolts.Clear();
             swings.Clear();
+            blows.Clear();
             fx.Clear();
             fromTick = toTick = 0;
             if (client != null)
@@ -199,6 +210,8 @@ namespace DuckAndCover.Game
                 if (!FlyBolt(bolts[i], dt)) bolts.RemoveAt(i);
             for (int i = swings.Count - 1; i >= 0; i--)
                 if (!DrawSwing(swings[i], dt)) swings.RemoveAt(i);
+            for (int i = blows.Count - 1; i >= 0; i--)
+                if (Lands(i, dt)) blows.RemoveAt(i);
             fx.End();
         }
 
@@ -325,8 +338,11 @@ namespace DuckAndCover.Game
                 case MeleeSwungEvent swung:
                 {
                     var look = LookOf(swung.weaponId, swung.playerId);
-                    foreach (int id in swung.hitIds) MeleeHit(look, id, swung.origin.ToVector3());
-                    if (swung.playerId == client.PlayerId) break; // the swing itself is in the player's own hands
+                    bool mine = swung.playerId == client.PlayerId;
+                    float wait = WeaponView.ContactSeconds;
+                    if (mine) wait = swung.hitIds.Length > 0 ? local.SwingStrikes() : 0f;
+                    foreach (int id in swung.hitIds) blows.Add(new Blow { look = look, id = id, from = swung.origin.ToVector3(), left = wait });
+                    if (mine) break; // the swing itself is in the player's own hands
                     Fired(swung.playerId, Vector3.zero);
                     StartSwing(look, swung);
                     break;
@@ -498,6 +514,16 @@ namespace DuckAndCover.Game
             return true;
         }
 
+        bool Lands(int i, float dt)
+        {
+            var blow = blows[i];
+            blow.left -= dt;
+            blows[i] = blow;
+            if (blow.left > 0f) return false;
+            MeleeHit(blow.look, blow.id, blow.from);
+            return true;
+        }
+
         void StartSwing(WeaponLook look, MeleeSwungEvent swung)
         {
             Vector3 forward = swung.direction.ToVector3();
@@ -506,7 +532,7 @@ namespace DuckAndCover.Game
             swings.Add(new Swing
             {
                 look = look, center = swung.origin.ToVector3() + Vector3.down * 0.35f, forward = forward.normalized, reach = Mathf.Max(0.5f, swung.reach),
-                halfArc = Mathf.Min(swung.arcDegrees, 160f) * 0.5f, side = swings.Count % 2 == 0 ? 1f : -1f,
+                halfArc = Mathf.Min(swung.arcDegrees, 160f) * 0.5f, age = SwingSeconds * 0.5f - WeaponView.ContactSeconds, side = swings.Count % 2 == 0 ? 1f : -1f,
             });
         }
 

@@ -23,6 +23,13 @@ namespace DuckAndCover.Game
         const int SweepSteps = 4;
         // The empty arm is off the screen by then, and a new bomb may start to grow.
         const float ThrownSeconds = 0.16f;
+        // The axe clips are made for one swing every 0.75 s, and go on into a slow recovery when no swing follows.
+        const float SwingInterval = 0.75f;
+        /// <summary>When the axe head passes the crosshair, in a swing of that length.</summary>
+        public const float ContactSeconds = 0.28f;
+        // A hit catches the axe for a moment before its weight pulls it through.
+        const float CatchSeconds = 0.07f;
+        const float CatchSpeed = 0.12f;
 
         struct SweepPoint
         {
@@ -53,6 +60,8 @@ namespace DuckAndCover.Game
         private string muzzle = "Muzzle";
         // The clip whose last frame is held: the raised shield, or a throw being aimed.
         private string holding = "";
+        private bool struck;
+        private float catchLeft;
         private bool reloadWaiting;
         private float reloadEndsAt;
 
@@ -139,6 +148,11 @@ namespace DuckAndCover.Game
             {
                 return;
             }
+            if (Look.sweepAlpha > 0f)
+            {
+                Swing(interval);
+                return;
+            }
             string name = alternate && art.clips.ContainsKey("fire2") ? "fire2" : "fire";
             muzzle = name == "fire2" ? "Muzzle2" : "Muzzle";
             alternate = !alternate;
@@ -146,6 +160,31 @@ namespace DuckAndCover.Game
             holding = "";
             reloadWaiting = false;
             Play(shot, Mathf.Max(1f, shot.seconds / Mathf.Max(0.02f, interval)));
+        }
+
+        /// <summary>The swing back starts where the first one ended, so it only follows one that is still going.</summary>
+        void Swing(float interval)
+        {
+            bool back = clip != null && clip.name == "fire" && art.clips.ContainsKey("fire2");
+            struck = false;
+            catchLeft = 0f;
+            Play(art.clips[back ? "fire2" : "fire"], SwingInterval / Mathf.Max(0.02f, interval));
+        }
+
+        /// <summary>Seconds until the axe head passes the crosshair; 0 when no swing is on its way there.</summary>
+        public float ContactIn
+        {
+            get
+            {
+                bool swinging = clip != null && Look.sweepAlpha > 0f && clip.name != "reload";
+                return swinging ? Mathf.Max(0f, (ContactSeconds - clipTime) / clipSpeed) : 0f;
+            }
+        }
+
+        /// <summary>The swing under way hits someone: the axe catches when it gets there.</summary>
+        public void Strike()
+        {
+            struck = ContactIn > 0f;
         }
 
         public void Reload(float seconds)
@@ -274,7 +313,18 @@ namespace DuckAndCover.Game
             }
             if (clip != null)
             {
-                clipTime += dt * clipSpeed;
+                float step = dt * clipSpeed;
+                if (struck && clipTime + step >= ContactSeconds)
+                {
+                    struck = false;
+                    catchLeft = CatchSeconds;
+                }
+                if (catchLeft > 0f)
+                {
+                    catchLeft -= dt;
+                    step *= CatchSpeed;
+                }
+                clipTime += step;
                 if (clipTime >= clip.seconds && holding == "")
                 {
                     // Every clip ends in the hold the idle starts from.

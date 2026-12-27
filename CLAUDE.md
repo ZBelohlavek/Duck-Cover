@@ -191,7 +191,8 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair, and makes it `WeaponDef.Thrown`: holding fire aims (clip `aim`, on this machine only) and shows the arc, letting go throws. The arc
   and the server's projectiles share `ThrowArc`. With one shot a load, the fire rate stat shortens the reload too. Clips are
   `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
-  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. `WeaponArtTests` checks them.
+  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire` and `fire2` chain: each is made for a 0.75 s swing whose
+  head passes the crosshair at `WeaponView.ContactSeconds`, and runs on into a recovery when no swing follows; hit marks wait for it. `WeaponArtTests` checks them.
 - Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint
   ends. In `LocalPlayer` pressing fire ends the sprint and the shot goes off once the weapon is up. Abilities are not affected.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is

@@ -8,8 +8,9 @@ namespace DuckAndCover.Game
     /// </summary>
     public class HeldWeapon : MonoBehaviour
     {
-        const float SwingSeconds = 0.5f;
-        const float SweepSeconds = 0.34f;
+        const float SwingSeconds = 0.7f;
+        // The head hangs back, then crosses the front at WeaponView.ContactSeconds.
+        const float SweepSeconds = 0.24f;
         // A thrown bomb sprouts again after this long, and takes this long to grow.
         const float SproutAfterSeconds = 0.3f;
         const float GrowSeconds = 0.35f;
@@ -119,7 +120,7 @@ namespace DuckAndCover.Game
             {
                 // Laid level, then swept right to left and back again on the next swing.
                 float level = Mathf.Sqrt(Mathf.Sin(Mathf.Clamp01(sinceFire / SwingSeconds) * Mathf.PI));
-                float across = Mathf.Cos(Mathf.Clamp01(sinceFire / SweepSeconds) * Mathf.PI);
+                float across = Mathf.Cos(Mathf.Clamp01((sinceFire - WeaponView.ContactSeconds) / SweepSeconds + 0.5f) * Mathf.PI);
                 float side = alternate ? 1f : -1f;
                 turn += new Vector3(62f * level, side * 80f * across * level, 0f);
                 offset = new Vector3(0f, 0f, 0.15f * level);
