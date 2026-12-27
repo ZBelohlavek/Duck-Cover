@@ -231,6 +231,47 @@ static class HeroKitTests
     }
 
     [Test]
+    static void SlipIsSlowEnoughToReactTo()
+    {
+        // Zach, Dec 27 2026: "slow down slip a bit so it can still be reacted to". It was 0.2 seconds.
+        var h = With(A1, "lancer");
+        h.Place(A1, 0f, 0f);
+        Check.True(h.Use(A1, 0, Ahead).IsAccepted, "slip");
+        var dash = h.Of<PushedEvent>().First(p => p.targetId == A1);
+        Check.Near(0.35f, dash.seconds, "the dash takes 0.35 seconds");
+        // The server lets the player play it out at that pace, all six metres of it.
+        int ticks = (int)Math.Round(dash.seconds / HeroHarness.Dt);
+        for (int i = 1; i <= ticks; i++)
+        {
+            var to = new Vec3(0f, 0f, dash.distance * i / ticks);
+            Check.True(h.Combat.Apply(new MoveCommand { playerId = A1, position = to, placement = h.M(A1).placement }).IsAccepted, "step " + i);
+            h.Tick();
+        }
+        Check.Near(6f, h.M(A1).position.z, "6 m from the start");
+    }
+
+    [Test]
+    static void TheGrenadeLandsWhereTheAimSpotSays()
+    {
+        // Lancer sees this spot while he holds the key (AbilityView.DrawHeldThrow).
+        var def = DataLibrary().Ability("lancer_firebomb");
+        Check.True(def.holdToAim, "the grenade is held to aim");
+        var aims = new[] { new Vec3(0f, -0.3f, 1f), new Vec3(0.4f, -0.1f, 1f), new Vec3(-1f, 0.1f, 0f), new Vec3(0f, 0f, 1f) };
+        for (int i = 0; i < aims.Length; i++)
+        {
+            var h = With(A1, "lancer", B1, "bulwark");
+            h.Map.Wall(new Vec3(0f, -0.5f, 0f), new Vec3(400f, 1f, 400f));
+            h.Map.Wall(new Vec3(6f, 1.5f, 12f), new Vec3(6f, 3f, 1f));
+            h.Place(A1, 0f, 0f);
+            h.Place(B1, 0f, i == 3 ? 8f : -30f);
+            Vec3 way = aims[i].Normalized;
+            Vec3 spot = AimSpot.Find(def.targeting, h.Combat.Rules, h.Eye(A1), way, (Vec3 from, Vec3 dir, float max, out HitInfo hit) => h.Combat.World.RaycastFor(A1, from, dir, max, h.S.tick, out hit));
+            Check.True(h.Use(A1, 2, way).IsAccepted, "throw " + i);
+            Check.Near(0f, Vec3.Distance(spot, h.Of<AbilityUsedEvent>().Last().points[0]), "throw " + i + " lands on the spot shown");
+        }
+    }
+
+    [Test]
     static void TracerMarkHurtsRevealsAndExposes()
     {
         var h = With(A1, "lancer", B1, "bulwark");

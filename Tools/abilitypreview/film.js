@@ -19,8 +19,8 @@ const server = http.createServer((q, r) => {
   await page.waitForFunction('window.ready');
   const ids = which === 'all' ? fs.readdirSync(clips).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)) : which.split(',');
   for (const id of ids) {
-    const start = Date.now(), count = await page.evaluate(u => load(u), '/' + id);
-    const frames = step.startsWith('t=') ? step.slice(2).split(',').map(t => Math.min(count - 1, Math.round((+t + .4) * 30))) : [...Array(count).keys()].filter(i => i % +step === 0);
+    const start = Date.now(), count = await page.evaluate(u => load(u), '/' + id), lead = await page.evaluate('lead');
+    const frames = step.startsWith('t=') ? step.slice(2).split(',').map(t => Math.min(count - 1, Math.round((+t + lead) * 30))) : [...Array(count).keys()].filter(i => i % +step === 0);
     fs.mkdirSync(path.join(out, id), { recursive: true });
     for (const i of frames) {
       const url = await page.evaluate(n => frame(n), i);

@@ -67,6 +67,9 @@ namespace DuckAndCover.Game
             new Shot("12x-fx-cloak", () => ShowAbility("rigger", 0, 3f, 0f), 0.9f),
             new Shot("12y-fx-bats", () => ShowAbility("vampire", 1, 7f, 0f), 0.25f),
             new Shot("12z-fx-reveal", MarkedBehindAWall, 0.6f),
+            // Through the player's own eyes: Lancer holds the grenade and sees where it will land.
+            new Shot("12z2-aim-grenade", () => HoldGrenade(true), 0.4f),
+            new Shot("12z3-grenade-lands", () => HoldGrenade(false), 0.5f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -593,6 +596,29 @@ namespace DuckAndCover.Game
             wall.transform.rotation = Quaternion.Euler(0f, mine.yaw, 0f);
             UnityEngine.Object.Destroy(wall, 1.5f);
             WatchFrom((mine.position + ahead * 1f).ToVector3() + Vector3.up * 1.7f, at.ToVector3() + Vector3.up * 1f);
+        }
+
+        /// <summary>
+        /// The player as Lancer with the grenade key held: the circle where it will land, out of their own eyes. Then
+        /// let go: the fire is where the circle was, and the circle is gone.
+        /// </summary>
+        static void HoldGrenade(bool hold)
+        {
+            const int Grenade = 2;
+            var runner = SessionRunner.Instance;
+            var local = CombatView.Instance == null ? null : CombatView.Instance.Local;
+            if (runner == null || runner.Heroes == null || runner.Client == null || local == null) return;
+            int me = runner.Client.PlayerId;
+            if (!hold)
+            {
+                local.poseThrowSlot = -1;
+                local.UseAbility(Grenade, "lancer_firebomb");
+                return;
+            }
+            if (!runner.Heroes.GiveKit(me, "lancer").IsAccepted) Debug.LogError("Duck and Cover: the capture could not give the player Lancer's kit.");
+            local.freeCamera = false;
+            local.LookAt(local.Yaw - 25f, 11f); // past the last shot's wall
+            local.poseThrowSlot = Grenade;
         }
 
         /// <summary>The vampire beside the player slashes, seen from the side while the slash is out.</summary>

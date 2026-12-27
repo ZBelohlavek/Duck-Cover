@@ -357,8 +357,8 @@ static class BalanceReport
         }
     }
 
-    /// <summary>Carries out a push the way the Game layer does: straight away, flat.</summary>
-    static void ApplyPush(CombatServer combat, PushedEvent p)
+    /// <summary>Carries out a push, or a share of it, flat.</summary>
+    static void ApplyPush(CombatServer combat, PushedEvent p, float share = 1f)
     {
         if (UnitIds.IsUnit(p.targetId)) return;
         var m = combat.Movement.Motion(p.targetId);
@@ -367,7 +367,7 @@ static class BalanceReport
         if (p.mode != PushDirections.Aim && p.mode != PushDirections.Leap && dir.Magnitude < 1e-3f) dir = m.position - p.origin;
         dir = new Vec3(dir.x, 0f, dir.z);
         if (dir.Magnitude < 1e-3f) return;
-        float dist = p.distance;
+        float dist = p.distance * share;
         if (p.mode == PushDirections.Leap) dist = Math.Min(dist, Vec3.Distance(new Vec3(m.position.x, 0f, m.position.z), new Vec3(p.origin.x, 0f, p.origin.z)));
         m.position = m.position + dir.Normalized * dist;
     }
@@ -404,7 +404,13 @@ static class BalanceReport
         var h = Make(new Dictionary<int, string> { [A1] = ha, [B1] = hb });
         ApplyBuild(h.Heroes, h.S, A1, pa);
         ApplyBuild(h.Heroes, h.S, B1, pb);
-        h.Events.Subscribe(e => { if (e is PushedEvent p) ApplyPush(h.Combat, p); });
+        var pushes = new List<(PushedEvent push, int left, int of)>();
+        h.Events.Subscribe(e =>
+        {
+            if (!(e is PushedEvent p)) return;
+            int ticks = Math.Max(1, (int)Math.Round(p.seconds / Dt));
+            pushes.Add((p, ticks, ticks));
+        });
         if (DebugDuel) h.Events.Subscribe(e =>
         {
             if (e is DamagedEvent dd) Console.WriteLine($"  t={F(h.S.tick * Dt, "0.00")} {dd.attackerId}->{dd.targetId} {dd.abilityId} {F(dd.amount)} left {F(dd.healthLeft)}");
@@ -426,6 +432,14 @@ static class BalanceReport
         for (int i = 0; i < n; i++)
         {
             if (!h.S.IsAlive(A1) || !h.S.IsAlive(B1)) break;
+            // Dashes and knockbacks take their time, as in the game, so a slow one can be shot at on the way.
+            for (int k = pushes.Count - 1; k >= 0; k--)
+            {
+                var (push, left, of) = pushes[k];
+                ApplyPush(h.Combat, push, 1f / of);
+                if (left <= 1) pushes.RemoveAt(k);
+                else pushes[k] = (push, left - 1, of);
+            }
             // Range: whoever wants to be closer closes in at their speed less a backpedal.
             Vec3 pa3 = h.M(A1).position, pb3 = h.M(B1).position;
             float dist = Vec3.Distance(new Vec3(pa3.x, 0, pa3.z), new Vec3(pb3.x, 0, pb3.z));

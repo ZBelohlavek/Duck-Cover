@@ -18,6 +18,8 @@ namespace AbilityPreview
         public bool foe;
         /// <summary>Film it through the eyes of the hero using it.</summary>
         public bool own;
+        /// <summary>Seconds the key is held before it is let go (a throw that is aimed first), and how far left of the aim it starts.</summary>
+        public float hold, sweep;
         public string[] upgrades = new string[0];
         public string friendHero = "", enemyHero = "lancer", enemy2Hero = "", enemy3Hero = "";
         public float[] friend = { 2.2f, .5f }, enemy = { 0f, 7f }, enemy2 = { 1.8f, 8f }, enemy3 = { -2.2f, 2.2f };
@@ -25,6 +27,8 @@ namespace AbilityPreview
         public float[] aim = { 0f, 1.1f, 7f };
         public float[] camera = { 5.5f, 3.2f, -3.5f }, look = { 0f, .8f, 4f };
         public float fov = 34f;
+        /// <summary>His own view of it (what only he is shown), but filmed from the side with him in it.</summary>
+        public bool sides;
         /// <summary>Boxes: centre and size.</summary>
         public float[][] walls = new float[0][];
         public Action<Stage> setup;
@@ -87,6 +91,11 @@ namespace AbilityPreview
             list.Add(With(All1("lancer_mark", list), c => { c.id = "lancer_mark_sheet"; c.own = true; c.fov = 50f; c.enemyHero = "bulwark"; c.enemy = new[] { -1.2f, 6f }; c.aim = new[] { -1.2f, 1.1f, 6f }; c.seconds = 6f;
                 c.walls = new[] { new[] { 1.8f, 1.7f, 5f, 2.6f, 3.4f, .8f } }; c.each = (s, t) => { if (t > .7f && t < 1.45f || t > 2.9f && t < 3.7f) { s.Walk(HeroHarness.B1, 1.7f, 0f); } s.FaceCaster(HeroHarness.B1); }; }));
             list.Add(With(All1("lancer_firebomb", list), c => { c.id = "lancer_firebomb_sheet"; c.enemyHero = ""; c.camera = new[] { 8.5f, 6f, 1.5f }; c.look = new[] { 0f, .2f, 5.4f }; c.fov = 44f; c.each = null; c.seconds = 6f; }));
+            // Holding the grenade: the thrower sees where it will land, the other team sees nothing until it flies.
+            list.Add(With(All1("lancer_firebomb", list), c => { c.id = "lancer_firebomb_aim"; c.own = true; c.fov = 60f; c.hold = 2.4f; c.sweep = 5f; c.aim = new[] { 0f, 0f, 9f }; c.enemy = new[] { 1.4f, 10f }; c.each = null;
+                c.walls = new[] { new[] { -6.5f, 1.25f, 10f, 3f, 2.5f, 1f } }; }));
+            list.Add(With(All1("lancer_firebomb_aim", list), c => { c.id = "lancer_firebomb_aim_side"; c.hold = 2.4f; c.sweep = 5f; c.fov = 40f; c.camera = new[] { 8.5f, 5f, -1f }; c.look = new[] { -.6f, .3f, 6f }; c.sides = true; }));
+            list.Add(With(All1("lancer_firebomb_aim_side", list), c => { c.id = "lancer_firebomb_aim_foe"; c.hold = 2.4f; c.sweep = 5f; c.foe = true; }));
             return list;
         }
 

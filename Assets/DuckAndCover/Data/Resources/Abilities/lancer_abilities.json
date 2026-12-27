@@ -15,7 +15,7 @@
         {
           "kind": "push",
           "amount": 6,
-          "duration": 0.2,
+          "duration": 0.35,
           "direction": "aim",
           "affects": "self"
         },
@@ -82,7 +82,8 @@
     {
       "id": "lancer_firebomb",
       "displayName": "Incendiary Grenade",
-      "description": "Throw a grenade where you aim: 25 damage to enemies within 3 m, and it leaves a 4 m fire for 5 seconds that burns enemies standing in it for 12 damage a second. Cooldown 18 s.",
+      "description": "Hold to see where it lands, let go to throw. 25 damage to enemies within 3 m, and it leaves a 4 m fire for 5 seconds that burns enemies standing in it for 12 damage a second. Cooldown 18 s.",
+      "holdToAim": true,
       "cooldown": 18,
       "targeting": {
         "shape": "sphere",

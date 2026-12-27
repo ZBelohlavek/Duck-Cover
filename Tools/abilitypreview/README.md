@@ -17,5 +17,6 @@ ffmpeg -framerate 30 -i <pictures folder>/<clip>/%04d.jpg -pix_fmt yuv420p clip.
 - `<heroes folder>` holds `<hero>.glb` files with their clips (made from the project's `art/` models);
   `<three folder>` is the `three` npm package. `film.js` needs Playwright.
 - The scenes are in `Clips.cs`: who stands where, who casts, and from whose side it is seen. `_foe` clips are
-  seen by the enemy, `_own` clips through the caster's eyes. Each starts 0.4 s before the key press.
+  seen by the enemy, `_own` clips through the caster's eyes. Each starts 0.4 s before the key press
+  (a `hold` clip: before the key goes down; the throw is still at 0).
 - `-p:Before=<folder>` builds against another `AbilityView.cs` from that folder, to film before and after.

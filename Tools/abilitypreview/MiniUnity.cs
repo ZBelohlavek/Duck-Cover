@@ -391,6 +391,7 @@ namespace UnityEngine
             var o = new DuckAndCover.Core.Vec3(origin.x, origin.y, origin.z);
             var d = direction.normalized;
             if (World == null || !World.Raycast(o, new DuckAndCover.Core.Vec3(d.x, d.y, d.z), max, 0, out var found)) return false;
+            if (found.distance < 1e-4f) return false; // Unity's rays skip a box they start inside
             hit.point = new Vector3(found.point.x, found.point.y, found.point.z);
             hit.distance = found.distance;
             return true;

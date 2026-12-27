@@ -126,6 +126,7 @@ window.load = async (url) => {
     if (t.width > 1) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; }
     x.needsUpdate = true; return x;
   }));
+  window.lead = -clip.frames[0].t; // the first frame comes this long before the key press
   return clip.frames.length;
 };
 

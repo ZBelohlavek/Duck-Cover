@@ -150,7 +150,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   by block kind and never adds colliders; see `docs/ENVIRONMENTS.md` for its fair-play rules and sources.
 - The host can add practice dummies in the lobby. Controls: WASD, mouse, Shift sprint, Ctrl or C crouch,
   Space jump or vault, left mouse fire, R reload, 1/2 or Q or the wheel switch weapon, E and F the
-  hero's abilities, X the third ability, hold Z or V to take the left or right upgrade, Esc frees the mouse.
+  hero's abilities, X the third ability (Lancer's grenade: hold to see where it lands, let go to throw), hold Z or V to take the left or right upgrade, Esc frees the mouse.
 - Flag Rush (WP21) is `ModeDef.FlagRush()` (objective "flag"): `Core/Flag/FlagServer` runs the one flag on the
   host (seeded spot picks, pick up by touch, carrier can't sprint or dash, drop, reset, capture through
   `MatchRules.ScoreFlagCapture`). A map carries it with a "bases" zone set (one capture zone per base, its
@@ -186,7 +186,9 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   what shows on a hero. All of it is drawn into one mesh a frame by `FxCanvas` (shapes painted by `FxShapes`).
   Keep these rules: an area's edge is blue-white for your side and red with teeth pointing in for an enemy's harmful one, at the
   exact radius the rules use; the edge runs down with the time left; the fill is the hero's colour; healing is green
-  crosses; round badges help, diamond badges harm. A marked enemy behind cover is drawn as glass by
+  crosses; round badges help, diamond badges harm. A plain circle
+  with a dashed path is where a throw *will* land (`AbilityDef.holdToAim`, `AbilityCasts.Aim`): only the thrower sees it, while
+  the key is held, and never as part of the effect that follows. `AimSpot` places it with the rules' own sum. A marked enemy behind cover is drawn as glass by
   `PlaceholderBody.Reveal` (shader `AbilityReveal`). Look at a change with `Tools/abilitypreview` (README there).
 - Hooks (Nocturne's Grasping Claw) use the `hook` targeting shape (`AbilityRunner.Hooks`): it flies at `targeting.speed` and lands
   its effects on the first enemy it catches, never at the throw. A push's `speed` sets its seconds from the distance. The

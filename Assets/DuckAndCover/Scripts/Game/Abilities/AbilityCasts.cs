@@ -26,6 +26,8 @@ namespace DuckAndCover.Game
             public float radius;
             /// <summary>Seconds until its effects land.</summary>
             public float fuse;
+            /// <summary>Seconds its own dash takes, or 0.</summary>
+            public float dash;
             /// <summary>The area effects push enemies away from where it started (Lancer's Repulse).</summary>
             public bool pushes;
             /// <summary>How wide a wall it puts up, or 0.</summary>
@@ -426,9 +428,10 @@ namespace DuckAndCover.Game
             Color glow = c.friend ? AbilityLooks.Friend : c.look.main;
             Color core = c.friend ? Color.white : c.look.second;
             Trail trail = new Trail();
-            Play(.24f + keep, age =>
+            float record = c.dash + .04f;
+            Play(record + keep, age =>
             {
-                if (age <= .24f && CombatView.Instance != null && CombatView.Instance.DrawnFeet(c.casterId, out Vector3 feet))
+                if (age <= record && CombatView.Instance != null && CombatView.Instance.DrawnFeet(c.casterId, out Vector3 feet))
                 {
                     trail.points.Add(feet);
                     trail.times.Add(age);
@@ -447,7 +450,7 @@ namespace DuckAndCover.Game
                     return;
                 }
                 Vector3 across = new Vector3(whole.z, 0f, -whole.x).normalized * side;
-                float alpha = Fade(age, .24f + keep, keep);
+                float alpha = Fade(age, record + keep, keep);
                 const int Pieces = 14;
                 for (int i = 0; i <= Pieces; i++)
                 {
@@ -468,10 +471,10 @@ namespace DuckAndCover.Game
         /// <summary>His own dash through his own eyes: two short lines at each edge of the view, and a clear middle.</summary>
         void RushPast(Cast c)
         {
-            const float Life = .30f;
-            Play(Life, age =>
+            float life = c.dash + .10f;
+            Play(life, age =>
             {
-                float left = Fade(age, Life, .10f) * Mathf.Clamp01(age * 25f);
+                float left = Fade(age, life, .10f) * Mathf.Clamp01(age * 25f);
                 Camera cam = Camera.main;
                 float high = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
                 float wide = high * cam.aspect;
@@ -545,17 +548,47 @@ namespace DuckAndCover.Game
                 Play(1.1f, age =>
                 {
                     Sparks(seed, age, c.hand, to, .10f, spark, c.look.main);
-                    // The burst: its true edge lights up once and goes out. The fire that stays is wider.
+                    // No ring for the burst: a circle on the floor means "it will land here" (Aim), and the fire has its own edge.
                     Vector3 low = patch.center + new Vector3(0f, .4f, 0f);
                     GroundFlash(age, .12f, low, c.radius * .32f, c.look.second);
-                    Shockwave(patch, age, .22f, c.look.second, .16f);
-                    float rim = Fade(age, .42f, .22f) * Mathf.Clamp01((age - .06f) * 20f);
-                    fx.Arc(patch, c.radius, .09f, 0f, 1f, FxCanvas.Ink, rim * .4f, 1f);
-                    fx.Arc(patch, c.radius, .05f, 0f, 1f, c.look.second, rim * .92f, 1f);
                     Puffs(seed + 5000, age, .32f, low, c.radius * .55f, 9, .75f, c.look.main, .95f);
                     Burst(FxShape.Soft, seed + 9000, age, low, 18, 9f, 8f, 14f, .7f, .05f, 4f, c.look.second, c.look.main, .4f);
                     Puffs(seed, age, 1.1f, low, c.radius * .4f, 6, .7f, smoke, .45f);
                 });
+            }
+        }
+
+        /// <summary>
+        /// A throw still in the hand, for the thrower alone: its path in dashes, a circle where it will burst, and a
+        /// broken line as far as what it leaves behind will reach.
+        /// </summary>
+        public void Aim(AbilityLook look, Vector3 hand, Vector3 to, float burst, float after)
+        {
+            const int Dashes = 14, Pieces = 36;
+            float height = .10f * (to - hand).magnitude;
+            for (int i = 2; i < Dashes; i++)
+            {
+                Vector3 a = OnArc(hand, to, height, (float)i / Dashes);
+                Vector3 b = OnArc(hand, to, height, (i + .5f) / Dashes);
+                // Thin beside the thrower's own eyes.
+                float wide = .035f * Mathf.Clamp01((a - fx.Eye).magnitude / 7f);
+                fx.Line(a, b, wide * 1.7f, FxCanvas.Ink, .45f, .45f, 1f);
+                fx.Line(a, b, wide, look.second, .9f, .9f, 1f);
+            }
+            GroundPatch patch = GroundPatch.Measure(view.Ground(to), Mathf.Max(burst, after));
+            fx.Fill(patch, 0f, burst, look.main, .10f, .26f, .8f);
+            fx.Arc(patch, burst, .11f, 0f, 1f, FxCanvas.Ink, .6f, 1f);
+            fx.Arc(patch, burst, .06f, 0f, 1f, look.second, 1f, 1f);
+            fx.Arc(patch, .14f, .10f, 0f, 1f, FxCanvas.Ink, .6f, 1f);
+            fx.Arc(patch, .14f, .06f, 0f, 1f, look.second, 1f, 1f);
+            if (after <= burst)
+            {
+                return;
+            }
+            for (int i = 0; i < Pieces; i++)
+            {
+                fx.Arc(patch, after, .10f, (float)i / Pieces, (i + .5f) / Pieces, FxCanvas.Ink, .6f, 1f);
+                fx.Arc(patch, after, .055f, (float)i / Pieces, (i + .5f) / Pieces, look.main, .95f, 1f);
             }
         }
 

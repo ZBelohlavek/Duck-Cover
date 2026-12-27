@@ -51,7 +51,7 @@ namespace AbilityPreview
             Watcher = Net.Connect("Watcher", "watcher", clip.foe ? TeamId.B : TeamId.A);
             Net.Pump();
             if (!Watcher.IsWelcomed) throw new Exception("the watcher could not join: " + Watcher.RefusedReason);
-            if (clip.own) typeof(SessionClient).GetProperty("PlayerId").SetValue(Watcher, 1);
+            if (clip.own || clip.sides) typeof(SessionClient).GetProperty("PlayerId").SetValue(Watcher, 1);
             H.Events.Subscribe(OnEvent);
             foreach (int id in Everyone) H.Place(id, 150f + id, 150f);
             H.Place(1, 0f, 0f);
@@ -110,11 +110,27 @@ namespace AbilityPreview
             }
         }
 
+        /// <summary>Where the caster looks: at the clip's aim, or still on the way there while a throw is held.</summary>
+        public Vec3 AimAt(float t)
+        {
+            float still = Clip.hold <= 0f ? 0f : Math.Min(1f, Math.Max(0f, (-t - .7f) / (Clip.hold - .7f)));
+            return (new Vec3(Clip.aim[0] - Clip.sweep * still, Clip.aim[1], Clip.aim[2]) - H.Eye(1)).Normalized;
+        }
+
+        /// <summary>Hold the throw or not. Only the caster's own machine knows, so the other team's film shows nothing.</summary>
+        public void Hold(float t)
+        {
+            var local = CombatView.Instance.Local;
+            bool holding = Clip.hold > 0f && t >= -Clip.hold && t < -1e-3f && !Clip.foe;
+            local.ThrowSlot = holding ? H.Unit(1).slots.FindIndex(s => s.abilityId == Clip.ability) : -1;
+            local.Eye = H.Eye(1);
+            local.Aim = AimAt(t);
+        }
+
         public void Use()
         {
             int slot = H.Unit(1).slots.FindIndex(s => s.abilityId == Clip.ability);
-            var eye = H.Eye(1);
-            var result = H.Combat.Apply(new UseAbilityCommand { playerId = 1, slot = slot, abilityId = "", aimOrigin = eye, aimDirection = (new Vec3(Clip.aim[0], Clip.aim[1], Clip.aim[2]) - eye).Normalized, tick = H.S.tick });
+            var result = H.Combat.Apply(new UseAbilityCommand { playerId = 1, slot = slot, abilityId = "", aimOrigin = H.Eye(1), aimDirection = AimAt(0f), tick = H.S.tick });
             if (!result.IsAccepted) Console.WriteLine("  REFUSED " + Clip.id + " slot " + slot + ": " + result.reason);
         }
 
@@ -178,6 +194,7 @@ namespace AbilityPreview
             for (int i = 0; i < 4; i++) stage.Tick();
             clip.setup?.Invoke(stage);
             SessionRunner.Instance.Client = stage.Watcher;
+            SessionRunner.Instance.ClientRules = stage.H.Combat.Rules;
             var eye = new Vector3(clip.camera[0], clip.camera[1], clip.camera[2]);
             var cam = Camera.main = new GameObject("Camera").AddComponent<Camera>();
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(clip.look[0], clip.look[1], clip.look[2]) - eye));
@@ -188,12 +205,13 @@ namespace AbilityPreview
             using var bin = new BinaryWriter(File.Create(file + ".bin"));
             var scene = new Writer(bin);
             var frames = new List<object>();
-            int count = (int)((Lead + clip.seconds) * Fps);
+            float lead = Lead + clip.hold;
+            int count = (int)((lead + clip.seconds) * Fps);
             float toTick = 0f;
             bool used = false;
             for (int f = 0; f < count; f++)
             {
-                float t = f / (float)Fps - Lead;
+                float t = f / (float)Fps - lead;
                 stage.Now = t;
                 Time.deltaTime = 1f / Fps;
                 Time.time += Time.deltaTime;
@@ -221,7 +239,7 @@ namespace AbilityPreview
                     var unit = stage.H.Unit(id);
                     bool friend = (id < 100) != clip.foe;
                     string move = "idle";
-                    float time = t + Lead + id * .37f;
+                    float time = t + lead + id * .37f;
                     if (id == 1 && t > -clip.moveAt && !stage.Moves.ContainsKey(1)) { move = clip.move; time = t + clip.moveAt; }
                     if (stage.Moves.TryGetValue(id, out var now)) { move = now.move; time = t - now.since + now.from; }
                     bool seen = true;
@@ -239,8 +257,9 @@ namespace AbilityPreview
                     CombatView.Instance.Local.Yaw = stage.H.M(1).yaw;
                     eye = CombatView.Instance.Feet[1] + Vector3.up * 1.6f;
                     var to = new Vector3(clip.aim[0], 1.2f, clip.aim[2]);
-                    cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(to.x, 0f, to.z).normalized + Vector3.down * .12f));
+                    cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(clip.hold > 0f ? stage.AimAt(t).ToVector3() : new Vector3(to.x, 0f, to.z).normalized + Vector3.down * .12f));
                 }
+                stage.Hold(t);
                 Call(view, "Update");
                 Call(view, "LateUpdate");
                 var ahead = eye + cam.transform.forward;

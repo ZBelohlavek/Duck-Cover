@@ -9,9 +9,23 @@ namespace DuckAndCover.Game
     {
         public static SessionRunner Instance = new SessionRunner();
         public SessionClient Client;
+        public Ruleset ClientRules;
     }
 
-    public class LocalPlayer { public float Yaw; }
+    public class LocalPlayer
+    {
+        public float Yaw;
+        /// <summary>The slot of the throw being held, or -1, and where it is aimed.</summary>
+        public int ThrowSlot = -1;
+        public Vec3 Eye, Aim;
+        public bool HeldThrow(out int slot, out Vec3 origin, out Vec3 direction)
+        {
+            slot = ThrowSlot;
+            origin = Eye;
+            direction = Aim;
+            return slot >= 0;
+        }
+    }
 
     /// <summary>Where every body is drawn this frame.</summary>
     public class CombatView
@@ -30,7 +44,11 @@ namespace DuckAndCover.Game
         public static Color ColorFor(TeamId team) => team == TeamId.B ? new Color(0.95f, 0.55f, 0.20f) : new Color(0.24f, 0.60f, 0.95f);
     }
 
-    public static class PhysicsWorld { public const int PlayerLayer = 2, GeometryMask = ~4; }
+    public static class PhysicsWorld
+    {
+        public const int PlayerLayer = 2, GeometryMask = ~4;
+        public static bool Cast(Vec3 origin, Vec3 dir, float max, out HitInfo hit) => Physics.World.Raycast(origin, dir, max, 0, out hit);
+    }
 
     public static class Paint
     {

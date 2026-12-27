@@ -154,6 +154,7 @@ namespace DuckAndCover.Game
                     states.Draw(unit, IsFriend(TeamOf(unit.playerId)), weapons != null && weapons.healRounds > 0);
                 }
                 casts.Draw(dt);
+                DrawHeldThrow(snapshot);
             }
             DropUnwantedProps();
             fx.Write(fxMesh);
@@ -652,17 +653,82 @@ namespace DuckAndCover.Game
                 radius = def.targeting.radius * (unit == null ? 1f : Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius))),
             };
             for (int i = 0; i < used.points.Length; i++) cast.points[i] = used.points[i].ToVector3();
-            // Thrown from the hand: below the eyes and to the right of them.
-            Vector3 right = Vector3.Cross(Vector3.up, cast.aim).normalized;
-            cast.hand = used.aimOrigin.ToVector3() + Vector3.down * 0.3f + right * 0.28f + cast.aim * 0.4f;
+            cast.hand = ThrowingHand(used.aimOrigin.ToVector3(), cast.aim);
             foreach (var effect in def.effects)
             {
                 if (effect.tag != "" && !resolved.enabled.Contains(effect.tag)) continue;
                 cast.fuse = Mathf.Max(cast.fuse, effect.delay);
+                if (effect.kind == EffectKinds.Push && effect.direction == PushDirections.Aim) cast.dash = effect.duration;
                 if (effect.kind == EffectKinds.Push && effect.direction == PushDirections.Away && effect.delay <= 0f) cast.pushes = true;
                 if (effect.kind == EffectKinds.Spawn && resolved.objects.TryGetValue(effect.objectId, out var spawned)) cast.wallWidth = spawned.width;
             }
             casts.Start(cast);
+        }
+
+        /// <summary>Thrown from the hand: below the eyes and to the right of them.</summary>
+        static Vector3 ThrowingHand(Vector3 eye, Vector3 aim)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, aim).normalized;
+            return eye + Vector3.down * 0.3f + right * 0.28f + aim * 0.4f;
+        }
+
+        // ---- The throw in this player's hand ----
+
+        /// <summary>
+        /// While this player holds a throw: where it will land, worked out as the server will. Nobody else is sent
+        /// anything, so nobody else sees it.
+        /// </summary>
+        void DrawHeldThrow(MatchSnapshot snapshot)
+        {
+            var view = CombatView.Instance;
+            var local = view == null ? null : view.Local;
+            var rules = SessionRunner.Instance.ClientRules;
+            if (local == null || rules == null || !local.HeldThrow(out int slot, out Vec3 origin, out Vec3 aim)) return;
+            var unit = snapshot.abilities.Unit(client.PlayerId);
+            var baseDef = unit == null || slot >= unit.slots.Count ? null : HeroData.Abilities.Ability(unit.slots[slot].abilityId);
+            if (baseDef == null || !baseDef.holdToAim) return;
+
+            var resolved = AbilityParams.Resolve(baseDef, unit.changes, HeroData.Abilities);
+            float wider = Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius)), after = 0f;
+            foreach (var spawned in resolved.objects.Values) after = Mathf.Max(after, spawned.radius * wider);
+            Vector3 spot = AimSpot.Find(resolved.def.targeting, rules, origin, aim, (Vec3 from, Vec3 way, float max, out HitInfo hit) => InTheWay(snapshot, rules, from, way, max, out hit)).ToVector3();
+            casts.Aim(AbilityLooks.Current.Ability(baseDef.id), ThrowingHand(origin.ToVector3(), aim.ToVector3()), spot, resolved.def.targeting.radius * wider, after);
+        }
+
+        /// <summary>
+        /// What stops this player's throw: the map, enemy barriers and drones, and anyone standing in the way. A cloaked
+        /// enemy is left out, or the circle would give them away.
+        /// </summary>
+        bool InTheWay(MatchSnapshot snapshot, Ruleset rules, Vec3 from, Vec3 way, float max, out HitInfo hit)
+        {
+            bool any = PhysicsWorld.Cast(from, way, max, out hit);
+            if (any) max = hit.distance;
+            var mine = TeamOf(client.PlayerId);
+            if (SolidObjects.Raycast(snapshot.abilities.objects, from, way, max, o => o.team == mine && mine != TeamId.None && !rules.friendlyFire, out var solid))
+            {
+                hit = solid;
+                max = solid.distance;
+                any = true;
+            }
+            foreach (var body in snapshot.motion)
+            {
+                if (IsLocal(body.playerId) || Unseen(body.playerId) || !CombatView.Instance.DrawnFeet(body.playerId, out Vector3 feet)) continue;
+                any |= Closer(rules, new BodyPose(feet.ToVec3(), body.crouched), from, way, ref max, ref hit);
+            }
+            foreach (var body in snapshot.units)
+            {
+                var kind = rules.UnitKind(body.typeId);
+                any |= Closer(rules, new BodyPose(body.position, false, true, kind == null ? 1f : kind.size), from, way, ref max, ref hit);
+            }
+            return any;
+        }
+
+        static bool Closer(Ruleset rules, BodyPose pose, Vec3 from, Vec3 way, ref float max, ref HitInfo hit)
+        {
+            if (!Hitboxes.Raycast(rules, pose, from, way, max, out float distance, out _)) return false;
+            max = distance;
+            hit = new HitInfo { kind = HitKind.Player, point = from + way * distance, distance = distance, playerId = -1, deviceId = -1, cell = SurfaceCell.None };
+            return true;
         }
     }
 }
