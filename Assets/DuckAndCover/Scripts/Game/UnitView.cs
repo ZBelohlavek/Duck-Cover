@@ -167,6 +167,14 @@ namespace DuckAndCover.Game
             return any;
         }
 
+        /// <summary>Add every unit as it is drawn now, for the reticle (<see cref="AimProbe"/>).</summary>
+        public void AddDrawn(List<DrawnBody> into)
+        {
+            float k = Blend;
+            foreach (var b in bodies.Values)
+                if (b.root != null) into.Add(new DrawnBody { playerId = -1, team = b.team, pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), false, true, b.size) });
+        }
+
         Body Create(UnitSnapshot u, Ruleset rules, bool bastion)
         {
             var kind = rules.UnitKind(u.typeId);

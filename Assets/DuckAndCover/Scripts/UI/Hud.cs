@@ -102,7 +102,7 @@ namespace DuckAndCover.UI
                 ReadWeapon(snapshot, me, local, runner);
                 ReadSlots(snapshot, me, unit, runner);
                 ReadStatus(snapshot, me, unit);
-                ReadReticle(snapshot, me, local, runner);
+                ReadReticle(snapshot, me, unit, local, runner);
                 ReadChoice(snapshot, me, local, runner);
             }
             view.Show(model);
@@ -196,6 +196,9 @@ namespace DuckAndCover.UI
 
         // ---- The ability slots ----
 
+        /// <summary>The ability in each slot with the player's upgrades in it, or null.</summary>
+        readonly AbilityDef[] slotDefs = new AbilityDef[3];
+
         void ReadSlots(MatchSnapshot snapshot, PlayerState me, HeroUnit unit, SessionRunner runner)
         {
             var lib = HeroData.Abilities;
@@ -205,6 +208,7 @@ namespace DuckAndCover.UI
             for (int i = 0; i < Keys.Length; i++)
             {
                 model.slots[i] = default; // SlotState.Empty
+                slotDefs[i] = null;
                 if (unit == null) continue;
                 // A hero with a base passive shows it in F's place.
                 int at = Core.AbilityKeys.SlotFor(Keys[i], unit.slots.Count, basePassive);
@@ -217,6 +221,7 @@ namespace DuckAndCover.UI
                     continue;
                 }
                 var def = AbilityParams.Resolve(baseDef, unit.changes, lib, rules.minCooldownSeconds).def;
+                slotDefs[i] = def;
                 model.slots[i] = ReadSlot(snapshot, me, unit, slot, def, Keys[i], blocked && !def.breaksControl, rules);
             }
         }
@@ -333,17 +338,14 @@ namespace DuckAndCover.UI
 
         // ---- The reticle ----
 
-        void ReadReticle(MatchSnapshot snapshot, PlayerState me, LocalPlayer local, SessionRunner runner)
+        /// <summary>How far away a melee hero's reticle still notices an enemy (metres): past the swing, so it can say "not yet".</summary>
+        const float MeleeNotice = 25f;
+
+        readonly AimProbe aim = new AimProbe();
+
+        void ReadReticle(MatchSnapshot snapshot, PlayerState me, HeroUnit unit, LocalPlayer local, SessionRunner runner)
         {
-            model.reticle = ReticleStates.Normal;
-            var state = snapshot.Weapons(me.id);
-            var weapon = state == null || runner.Weapons == null ? null : runner.Weapons.Weapon(state.CurrentId);
-            // The weapon is down in a sprint: no word on targets until it can fire.
-            if (weapon != null && !local.Sprinting && AimProbe.EnemyAhead(snapshot, runner.ClientRules, me.id, me.team, weapon.range, out int target))
-            {
-                var unit = target < 0 || snapshot.abilities == null ? null : snapshot.abilities.Unit(target);
-                model.reticle = unit != null && Reveal(HeroData.Abilities, unit, -1) != null ? ReticleStates.Marked : ReticleStates.OnEnemy;
-            }
+            model.reticle = PickReticle(snapshot, me, unit, local, runner);
 
             // A kill stays up over the hits that follow it.
             if (local.LastHitAt > hitAt)
@@ -359,6 +361,53 @@ namespace DuckAndCover.UI
             model.hit = hit;
             model.sinceHit = Time.time - hitAt;
         }
+
+        /// <summary>
+        /// The one reticle to draw, most pressing first: what the player's own state says about firing, then what would
+        /// land from here, then the enemy under the aim. A state the hero has no drawing for is passed over.
+        /// </summary>
+        string PickReticle(MatchSnapshot snapshot, PlayerState me, HeroUnit unit, LocalPlayer local, SessionRunner runner)
+        {
+            var state = snapshot.Weapons(me.id);
+            var weapon = state == null || runner.Weapons == null ? null : runner.Weapons.Weapon(state.CurrentId);
+            if (unit == null || weapon == null) return ReticleStates.Normal;
+
+            for (int i = 0; i < model.slots.Length; i++)
+                if (model.slots[i].state == SlotState.Held && slotDefs[i].blocksWeapon && Drawn(ReticleStates.ShieldUp)) return ReticleStates.ShieldUp;
+
+            // The weapon is down in a sprint: no word on targets until it can fire.
+            bool looking = !local.Sprinting && aim.Look(snapshot, runner.ClientRules, me.id, me.team);
+            float reach = weapon.Reach * Mathf.Max(0.1f, unit.stats.Get(StatIds.WeaponRange));
+            bool melee = weapon.kind == WeaponKind.Melee;
+            DrawnBody body = default;
+            bool any = looking && aim.Ahead(melee ? Mathf.Max(MeleeNotice, reach) : reach, out body);
+            var target = !any || body.playerId < 0 ? null : snapshot.abilities.Unit(body.playerId);
+
+            if (local.HealRounds && Drawn(ReticleStates.HealingRounds))
+            {
+                bool hurt = target != null && !aim.IsEnemy(body) && target.health > 0f && target.health < target.stats.Get(StatIds.MaxHealth) - 0.5f;
+                return hurt && Drawn(ReticleStates.WoundedAlly) ? ReticleStates.WoundedAlly : ReticleStates.HealingRounds;
+            }
+            if (unit.stealthed && Drawn(ReticleStates.Cloaked)) return ReticleStates.Cloaked;
+            if (unit.ambushLeft > 0f && Drawn(ReticleStates.Ambush)) return ReticleStates.Ambush;
+            if (!looking) return ReticleStates.Normal;
+
+            if (melee && Drawn(ReticleStates.InReach) && aim.SwingReaches(reach, weapon.arcDegrees)) return ReticleStates.InReach;
+            for (int i = 0; i < slotDefs.Length; i++)
+            {
+                var def = slotDefs[i];
+                string cue = def == null ? null : ReticleStates.ForAbility(def.id);
+                if (cue == null || !Drawn(cue)) continue;
+                // A teammate to help only matters when the help is ready; an enemy's distance always does.
+                if (def.targeting.affects != Affects.Enemies && model.slots[i].state != SlotState.Ready) continue;
+                if (aim.AbilityReaches(def.targeting, def.targeting.radius * Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius)))) return cue;
+            }
+
+            if (!any || !aim.IsEnemy(body)) return ReticleStates.Normal;
+            return target != null && Drawn(ReticleStates.Marked) && Reveal(HeroData.Abilities, target, -1) != null ? ReticleStates.Marked : ReticleStates.OnEnemy;
+        }
+
+        bool Drawn(string state) => HudArt.HasReticle(model.heroId, state);
 
         static int Rank(string state) => state == ReticleStates.Kill ? 2 : state == ReticleStates.HeadHit ? 1 : 0;
 

@@ -353,6 +353,7 @@ namespace UnityEngine
         public CameraClearFlags clearFlags { get; set; }
         public Color backgroundColor { get; set; }
         public Vector3 WorldToScreenPoint(Vector3 position) => position;
+        public Vector3 WorldToViewportPoint(Vector3 position) => position;
         public void Render() { }
     }
 

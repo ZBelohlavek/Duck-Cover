@@ -40,16 +40,57 @@ namespace HudPreviewTool
                     OverheadBar.Create(at.transform, default, 198f, 0).Show(bar.health, bar.friendly, bar.level, null);
                 }
                 new HudView(root.transform).Show(model);
-                using var picture = Painter.Paint(root.transform, background, scale, new Color(0.30f, 0.38f, 0.36f));
-                string file = Path.Combine(folder, name + ".png");
-                using (var image = SKImage.FromBitmap(picture))
-                using (var data = image.Encode(SKEncodedImageFormat.Png, 90))
-                using (var stream = File.Create(file)) data.SaveTo(stream);
-                Console.WriteLine(file);
+                Save(root, background, scale, Path.Combine(folder, name + ".png"));
             }
+            if (only == null || "reticles".Contains(only)) Save(ReticleSheet(), background, Math.Max(2, scale), Path.Combine(folder, "reticles.png"));
             Console.WriteLine(Debug.Problems == 0 ? "HUD PREVIEW DONE" : "HUD PREVIEW FAILED: " + Debug.Problems + " problems");
             return Debug.Problems == 0 ? 0 : 1;
         }
+
+        static void Save(GameObject root, SKBitmap background, int scale, string file)
+        {
+            using var picture = Painter.Paint(root.transform, background, scale, new Color(0.30f, 0.38f, 0.36f));
+            using (var image = SKImage.FromBitmap(picture))
+            using (var data = image.Encode(SKEncodedImageFormat.Png, 90))
+            using (var stream = File.Create(file)) data.SaveTo(stream);
+            Console.WriteLine(file);
+        }
+
+        /// <summary>Every hero's reticle in every state: a column a hero, at twice its size in play.</summary>
+        static GameObject ReticleSheet()
+        {
+            var root = new GameObject("Screen", typeof(RectTransform));
+            root.GetComponent<RectTransform>().sizeDelta = new Vector2(1920f, 1080f);
+            var heroes = new (string id, string name, string[] own)[]
+            {
+                ("lancer", "LANCER", new[] { ReticleStates.Marked }), ("bulwark", "BULWARK", new[] { ReticleStates.ShieldUp }),
+                ("mender", "MENDER", new[] { ReticleStates.HealingRounds, ReticleStates.WoundedAlly }), ("rigger", "RIGGER", new[] { ReticleStates.Cloaked, ReticleStates.Ambush }),
+                ("warchief", "GASHRAK", new[] { ReticleStates.InReach }), ("skulk", "SKULK", new[] { ReticleStates.KnifeRange }),
+                ("bolete", "BOLETE", new[] { ReticleStates.FrenzyTarget }), ("vampire", "NOCTURNE", new[] { ReticleStates.ClawRange }),
+            };
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                var (id, name, own) = heroes[i];
+                float x = 120f + i * 240f;
+                Label(root, x, 1040f, name, 34, UITheme.ForHero(id));
+                float y = 950f;
+                foreach (string state in new[] { ReticleStates.Normal, ReticleStates.OnEnemy, ReticleStates.Hit, ReticleStates.HeadHit, ReticleStates.Kill }.Concat(own))
+                {
+                    var g = UIKit.Lines(root.transform, state);
+                    bool confirms = state == ReticleStates.Hit || state == ReticleStates.HeadHit || state == ReticleStates.Kill;
+                    HudArt.Draw(g, HudArt.Reticle(id, confirms ? ReticleStates.OnEnemy : state), x, y);
+                    if (confirms) HudArt.Draw(g, HudArt.Reticle(id, state), x, y);
+                    g.Commit();
+                    if (!HudArt.HasReticle(id, state)) Debug.LogError(id + " has no reticle for " + state);
+                    Label(root, x, y - 78f, state.Replace('_', ' ').ToUpperInvariant(), 17, UITheme.Text);
+                    y -= 145f;
+                }
+            }
+            return root;
+        }
+
+        static void Label(GameObject root, float x, float y, string text, int size, Color color) =>
+            UIKit.Type(root.transform, "Label", x, y, 0, Face.Display, size, color).text = text;
     }
 
     struct Bar { public float x, y, health; public bool friendly; public int level; }
@@ -189,6 +230,7 @@ namespace HudPreviewTool
             m.healthBefore = 290f;
             m.sinceHurt = 0.05f;
             m.hurtFrom = -60f;
+            m.reticle = ReticleStates.ShieldUp;
             return m;
         }
 
@@ -206,6 +248,7 @@ namespace HudPreviewTool
             m.goalColor = UITheme.TeamA;
             m.level = 20;
             m.xpNeeded = 0f;
+            m.reticle = ReticleStates.KnifeRange;
             return m;
         }
 
@@ -213,6 +256,7 @@ namespace HudPreviewTool
         {
             var m = Hero("mender", "MENDER", 180f, 200f, "MENDING SIDEARM", 13, 18, Wait("E", "mender_canister", "MENDING CANISTER", 12.6f, 14f), Ready("F", "mender_purge", "PURGE"), Wait("X", "mender_rounds", "MENDING ROUNDS", 3.2f, 6f));
             m.healRounds = true;
+            m.reticle = ReticleStates.WoundedAlly;
             return m;
         }
 
@@ -222,6 +266,7 @@ namespace HudPreviewTool
             two.maxCharges = 2;
             var m = Hero("rigger", "RIGGER", 200f, 200f, "SMG", 31, 40, Runs("E", "rigger_cloak", "CLOAK", 3.2f, 5f), Ready("F", "rigger_stim", "COMBAT STIM"), two);
             m.status.Add(new StatusModel { text = "AMBUSH", left = 2.1f, kind = StatusKind.Warning });
+            m.reticle = ReticleStates.Ambush;
             return m;
         }
 
@@ -229,6 +274,7 @@ namespace HudPreviewTool
         {
             var m = Hero("warchief", "GASHRAK", 200f, 275f, "GREATAXE", 0, 0, Ready("E", "warchief_leap", "WAR LEAP"), Ready("F", "warchief_axe_throw", "AXE THROW"), Ready("X", "warchief_rage", "RAGE"));
             m.noAmmo = true;
+            m.reticle = ReticleStates.InReach;
             return m;
         }
 

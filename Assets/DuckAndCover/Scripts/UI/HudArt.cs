@@ -11,6 +11,15 @@ namespace DuckAndCover.UI
     public static class ReticleStates
     {
         public const string Normal = "normal", OnEnemy = "on_enemy", Marked = "marked";
+        /// <summary>What the player is doing: a raised shield that blocks firing, healing rounds loaded, hidden, the window after hiding.</summary>
+        public const string ShieldUp = "shield_up", HealingRounds = "healing_rounds", Cloaked = "cloaked", Ambush = "ambush";
+        /// <summary>What would land if it were used now: a heal on a hurt teammate, a melee swing, an ability (see <see cref="ForAbility"/>).</summary>
+        public const string WoundedAlly = "wounded_ally", InReach = "in_reach", KnifeRange = "knife_range", ClawRange = "claw_range", FrenzyTarget = "frenzy_target";
+
+        /// <summary>The cue for an ability that would reach someone, or null for an ability without one.</summary>
+        public static string ForAbility(string abilityId) =>
+            abilityId == "skulk_knife" ? KnifeRange : abilityId == "vampire_grasp" ? ClawRange : abilityId == "bolete_frenzy" ? FrenzyTarget : null;
+
         /// <summary>Drawn over the reticle for a moment when the server confirms a hit.</summary>
         public const string Hit = "hit", HeadHit = "head_hit", Kill = "kill";
     }
@@ -96,6 +105,13 @@ namespace DuckAndCover.UI
             if (!confirms && reticles.TryGetValue(Key(heroId, ReticleStates.Normal), out var normal)) return normal;
             if (reticles.TryGetValue(Key(Shared, state), out var shared)) return shared;
             return !confirms && reticles.TryGetValue(Key(Shared, ReticleStates.Normal), out var last) ? last : null;
+        }
+
+        /// <summary>Whether a hero has their own drawing for a state.</summary>
+        public static bool HasReticle(string heroId, string state)
+        {
+            if (reticles == null) LoadReticles();
+            return reticles.ContainsKey(Key(heroId, state));
         }
 
         static string Key(string heroId, string state) => heroId + "/" + state;
