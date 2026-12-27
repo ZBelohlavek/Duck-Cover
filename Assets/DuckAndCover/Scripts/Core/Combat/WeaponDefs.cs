@@ -278,7 +278,7 @@ namespace DuckAndCover.Core
                 new WeaponDef { id = "mender_sidearm", displayName = "Mending sidearm", automatic = true, fireInterval = 0.16f, magazine = 18, reloadSeconds = 1.4f,
                     damage = 15f, headMultiplier = 1.5f, legsMultiplier = 0.85f, range = 60f, falloffStart = 15f, falloffEnd = 35f, falloffMinShare = 0.5f },
                 new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 6, reloadSeconds = 2f,
-                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 24f, projectileGravity = 12f,
+                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 24f, projectileGravity = 18f,
                     splashRadius = 2.5f, splashDamage = 25f, splashMinShare = 0.4f },
                 new WeaponDef { id = "blood_darts", displayName = "Blood Darts", kind = WeaponKind.Projectile, automatic = true, fireInterval = 0.25f, magazine = 1, reloadSeconds = 0f, endless = true,
                     damage = 28f, headMultiplier = 1.75f, legsMultiplier = 0.85f, projectileSpeed = 75f, projectileGravity = 0f },

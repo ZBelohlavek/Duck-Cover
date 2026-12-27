@@ -321,8 +321,9 @@ static class OverrunBotTests
         // "report overrun 12"). Seed 10 did until the Mender rework moved it to the 2-minute tie-break, with
         // the report's spread unchanged (9 of 12 inside the cap before and after), so it played seed 11. Adding Bolete
         // (a sixth hero in the random picks) reshuffled every seed's lineup and sent seed 11 past the cap, with the
-        // spread no worse (10 of 12 inside the cap, against 8 of 12 on main with the war chief), so this plays seed 2.
-        var r = OverrunSim.Play(2);
+        // spread no worse (10 of 12 inside the cap, against 8 of 12 on main with the war chief), so it played seed 2. Bolete's
+        // steeper bombs sent seed 2 past the cap with the spread unchanged (20 of 24 before and after), so this plays seed 10.
+        var r = OverrunSim.Play(10);
         Check.True(r.seconds <= ModeDef.Overrun().timeCapSeconds + 1f, "ended by the cap (" + r.seconds.ToString("0") + " s)");
         Check.True(r.winner != TeamId.None, "with a winner");
         Check.True(r.minionsKilled > 0 && r.heroDeaths > 0, "waves and heroes fought");

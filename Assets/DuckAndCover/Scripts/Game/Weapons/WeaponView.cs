@@ -44,6 +44,8 @@ namespace DuckAndCover.Game
         private float blendLeft;
         private float blendTotal = BlendSeconds;
         private bool alternate;
+        // Bare hands take turns, so a shot leaves from the hand that made it.
+        private string muzzle = "Muzzle";
         private bool guarding;
 
         private float raise;
@@ -129,6 +131,7 @@ namespace DuckAndCover.Game
                 return;
             }
             string name = alternate && art.clips.ContainsKey("fire2") ? "fire2" : "fire";
+            muzzle = name == "fire2" ? "Muzzle2" : "Muzzle";
             alternate = !alternate;
             HeroWeaponArt.Clip shot = art.clips[name];
             Play(shot, Mathf.Max(1f, shot.seconds / Mathf.Max(0.02f, interval)));
@@ -279,7 +282,7 @@ namespace DuckAndCover.Game
                 {
                     return transform.position;
                 }
-                HeroWeaponArt.Socket socket = art.Find("Muzzle");
+                HeroWeaponArt.Socket socket = art.Find(muzzle);
                 return arms.TransformPoint(OnBone(current[socket.bone], socket));
             }
         }

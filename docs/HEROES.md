@@ -194,7 +194,8 @@ enemies take more damage, and notches worth more.
 Health 200. Weapon: Spore bombs. A fungal healer: he lobs spore bombs, grows mushrooms that heal his team, rots the
 enemy and grows a frenzy mushroom out of a teammate.
 
-- **Primary: Spore bombs.** Lob a spotted spore bomb in an arc (it falls, so aim above far targets). It bursts where it
+- **Primary: Spore bombs.** Throw a spotted spore bomb overhand. It drops as it flies (about 1.5 m
+  after 10 m and 6 m after 20 m), so aim above far targets; over level ground it reaches about 33 m. It bursts where it
   lands: 10 damage on a direct hit plus a 25 damage burst that reaches 2.5 m (down to 40% at the edge). Six bombs a
   load, one every 0.7 s, 2 s to reload. Bombs never hurt or heal teammates. Because a burst can catch several enemies,
   one bomb does less damage a second than Mender's sidearm does to one target: at most 50 a second on direct hits

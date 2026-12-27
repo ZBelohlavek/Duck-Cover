@@ -52,6 +52,9 @@ static class BoleteKitTests
         var w = h.Combat.Weapons.Library.Weapon("spore_bombs");
         Check.Equal(WeaponKind.Projectile, w.kind, "a thrown projectile");
         Check.True(w.projectileGravity > 0f, "that falls");
+        // The arc has to show: thrown flat, a bomb is more than a body's height lower after 15 m.
+        float seconds = 15f / w.projectileSpeed;
+        Check.True(0.5f * w.projectileGravity * seconds * seconds > 1.8f, "in an arc anyone can see");
         // Area damage stays below single-target damage: a bomb's best (direct hit plus burst) is less a second than Mender's sidearm.
         var sidearm = h.Combat.Weapons.Library.Weapon("mender_sidearm");
         float Sustained(WeaponDef x, float perShot) => perShot * x.magazine / (x.magazine * x.fireInterval + x.reloadSeconds);

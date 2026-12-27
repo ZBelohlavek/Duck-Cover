@@ -8,7 +8,8 @@ namespace DuckAndCover.Game
     /// </summary>
     public class HeldWeapon : MonoBehaviour
     {
-        const float SwingSeconds = 0.45f;
+        const float SwingSeconds = 0.5f;
+        const float SweepSeconds = 0.34f;
         const float ThrowSeconds = 0.5f;
         const float KickSeconds = 0.14f;
 
@@ -79,7 +80,7 @@ namespace DuckAndCover.Game
         {
             get
             {
-                return art == null ? transform.position : transform.TransformPoint(art.Find("Muzzle").held);
+                return art == null ? transform.position : transform.TransformPoint(art.Find(alternate ? "Muzzle" : "Muzzle2").held);
             }
         }
 
@@ -103,11 +104,12 @@ namespace DuckAndCover.Game
             }
             else if (Look.sweepAlpha > 0f)
             {
-                float t = Mathf.Clamp01(sinceFire / SwingSeconds);
-                float cut = Mathf.Sin(t * Mathf.PI);
+                // Laid level, then swept right to left and back again on the next swing.
+                float level = Mathf.Sqrt(Mathf.Sin(Mathf.Clamp01(sinceFire / SwingSeconds) * Mathf.PI));
+                float across = Mathf.Cos(Mathf.Clamp01(sinceFire / SweepSeconds) * Mathf.PI);
                 float side = alternate ? 1f : -1f;
-                turn += new Vector3(70f * cut, side * 50f * Mathf.Sin(t * 2f * Mathf.PI), 0f);
-                offset = new Vector3(0f, 0f, 0.15f * cut);
+                turn += new Vector3(62f * level, side * 80f * across * level, 0f);
+                offset = new Vector3(0f, 0f, 0.15f * level);
             }
             else
             {

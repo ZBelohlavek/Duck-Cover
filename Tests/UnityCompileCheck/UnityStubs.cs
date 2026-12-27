@@ -263,6 +263,7 @@ namespace UnityEngine
         public Vector3 normalized => this;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
         public static float Dot(Vector3 lhs, Vector3 rhs) => 0f;
+        public static float Distance(Vector3 a, Vector3 b) => 0f;
         public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Min(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Max(Vector3 lhs, Vector3 rhs) => lhs;

@@ -238,7 +238,7 @@
       "arcDegrees": 0,
       "maxTargets": 0,
       "projectileSpeed": 24,
-      "projectileGravity": 12,
+      "projectileGravity": 18,
       "splashRadius": 2.5,
       "splashDamage": 25,
       "splashMinShare": 0.4
