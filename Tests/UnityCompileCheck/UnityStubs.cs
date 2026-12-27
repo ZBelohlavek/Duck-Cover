@@ -257,6 +257,7 @@ namespace UnityEngine
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
         public Vector3 normalized => this;
+        public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
         public static Vector3 Min(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Max(Vector3 lhs, Vector3 rhs) => lhs;
@@ -288,6 +289,7 @@ namespace UnityEngine
         public Bounds(Vector3 center, Vector3 size) { this.center = center; this.size = size; }
         public Vector3 center { get; set; }
         public Vector3 size { get; set; }
+        public Vector3 extents => new Vector3(size.x * 0.5f, size.y * 0.5f, size.z * 0.5f);
         public void Encapsulate(Bounds bounds) { }
     }
 
@@ -298,6 +300,7 @@ namespace UnityEngine
         public static Quaternion Euler(float x, float y, float z) => identity;
         public static Quaternion LookRotation(Vector3 forward) => identity;
         public static Quaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection) => identity;
+        public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => lhs;
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => point;
     }
 
@@ -374,6 +377,10 @@ namespace UnityEngine
         public void SetTriangles(int[] triangles, int submesh) { }
         public UnityEngine.Rendering.IndexFormat indexFormat { get; set; }
         public Bounds bounds { get; set; }
+        public Vector3[] vertices { get; set; }
+        public Vector3[] normals { get; set; }
+        public Vector2[] uv { get; set; }
+        public int[] triangles { get; set; }
         public void RecalculateBounds() { }
         public void RecalculateTangents() { }
     }
