@@ -9,7 +9,7 @@ namespace DuckAndCover.Game
 {
     /// <summary>
     /// Modelled environment pieces (Breakwater's jungle walls, rocks, low walls, crates, temple pieces,
-    /// Bastions and pads), made in Blender from the scripts in the project's art/env-assets-v1 folder.
+    /// Bastions and pads), made in Blender from the scripts in the project's art/env-assets-v2 folder.
     ///
     /// Each piece is a small binary mesh in Data/Resources/EnvArt (&lt;name&gt;.bytes, format DCM2) with its
     /// painted look baked into &lt;name&gt;_c.jpg and, for pieces that were lightened, a normal map
@@ -17,12 +17,13 @@ namespace DuckAndCover.Game
     /// flat colours that light themselves. Every piece is drawn only: nothing here has a collider.
     ///
     /// Pieces are modelled in metres on their gameplay box, origin at the floor centre, length along x,
-    /// depth along z. <see cref="Fit"/> stretches modules over a block's box so the drawing never leaves
-    /// the collider. When a piece is missing, <see cref="Has"/> is false and callers keep the code-made look.
+    /// depth along z. <see cref="Fit"/> stretches modules over a block's box so the solid drawing never leaves
+    /// the collider; only loose leaves hang past it (see <see cref="Boxes"/>). When a piece is missing, <see cref="Has"/> is false and callers keep the code-made look.
     ///
     /// So that pieces side by side don't look copied, a piece may have more models (&lt;name&gt;B, C and on to H, each with its own stones) and
     /// more paint coats of one model (&lt;name&gt;_c2.jpg, _c3.jpg: other cracks, shades, moss, wear), and every model is also
-    /// bent into a few shapes here. <see cref="PieceVariety"/> decides which one stands where.
+    /// bent into a few shapes here. Pieces a map uses by the hundred also have two light models for further off
+    /// (&lt;name&gt;_far.bytes, _far2.bytes, same paint), swapped by a LODGroup. <see cref="PieceVariety"/> decides which one stands where.
     /// </summary>
     public static class EnvArt
     {
@@ -56,12 +57,30 @@ namespace DuckAndCover.Game
         /// <summary>Is the piece in the build?</summary>
         public static bool Has(string name) => Get(name) != null;
 
-        /// <summary>The piece's size in metres (Unity axes).</summary>
+        /// <summary>
+        /// The gameplay box each kind of piece is modelled on (length, height, depth). Pieces are stretched by this
+        /// and not by their mesh, because leaves hang up to 12 cm past the ends, 25 cm past the faces: measured
+        /// by the mesh, the stone would shrink away from its collider.
+        /// </summary>
+        static readonly Dictionary<string, Vector3> Boxes = new Dictionary<string, Vector3>
+        {
+            { "EnvHedge", new Vector3(4f, 6.5f, 2f) }, { "EnvRockWall", new Vector3(4f, 6.5f, 2f) },
+            { "EnvLowWall", new Vector3(3f, 1.25f, 0.5f) }, { "EnvRockCover", new Vector3(2f, 1.25f, 2f) },
+            { "EnvCrate", new Vector3(1.5f, 1.5f, 1.5f) }, { "EnvCrateStack", new Vector3(1.6f, 2.6f, 1.6f) },
+            { "EnvCrateStackWide", new Vector3(2f, 2.6f, 2f) },
+            { "EnvTempleGate", new Vector3(10f, 6.5f, 1f) }, { "EnvTempleRuin", new Vector3(7f, 3f, 1.5f) },
+        };
+
+        /// <summary>The piece's gameplay box in metres (Unity axes), or its mesh's size for a piece that isn't fitted to blocks.</summary>
         public static Vector3 Size(string name)
         {
+            if (Boxes.TryGetValue(name, out var box) || Boxes.TryGetValue(name.Substring(0, name.Length - 1), out box)) return box;
             var p = Get(name);
             return p == null ? Vector3.one : p.bounds.size;
         }
+
+        /// <summary>From how many metres away the two light models take over.</summary>
+        const float FarFrom = 22f, Far2From = 45f;
 
         /// <summary>How many paint coats the piece has (1 when there is only its own, or no piece).</summary>
         public static int CoatCount(string name)
@@ -104,10 +123,12 @@ namespace DuckAndCover.Game
                     nrm[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                     uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
                 }
-                var albedo = Resources.Load<Texture2D>(Folder + name + "_c");
-                var normal = Resources.Load<Texture2D>(Folder + name + "_n");
+                int cut = name.IndexOf("_far", StringComparison.Ordinal);
+                string paintName = cut < 0 ? name : name.Substring(0, cut); // the light models wear the piece's own paint
+                var albedo = Resources.Load<Texture2D>(Folder + paintName + "_c");
+                var normal = Resources.Load<Texture2D>(Folder + paintName + "_n");
                 if (albedo == null)
-                    Debug.LogError("Duck and Cover: environment piece " + name + " has no colour texture: Resources/" + Folder + name + "_c did not load as a Texture2D.");
+                    Debug.LogError("Duck and Cover: environment piece " + name + " has no colour texture: Resources/" + Folder + paintName + "_c did not load as a Texture2D.");
                 var parts = new List<PartData>();
                 var bounds = new Bounds();
                 bool first = true;
@@ -129,7 +150,7 @@ namespace DuckAndCover.Game
                 var coats = new List<Material> { Body(albedo, normal) };
                 for (int i = 2; albedo != null && i <= MaxCoats; i++)
                 {
-                    var paint = Resources.Load<Texture2D>(Folder + name + "_c" + i);
+                    var paint = Resources.Load<Texture2D>(Folder + paintName + "_c" + i);
                     if (paint == null) break;
                     coats.Add(Body(paint, normal));
                 }
@@ -174,12 +195,12 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>A part's mesh in one of the piece's bends (see <see cref="PieceVariety.Bend"/>), shared by every copy that uses it.</summary>
-        static Mesh Bent(PartData part, Bounds box, int bend, float strength)
+        static Mesh Bent(PartData part, Vector3 box, int bend, float strength)
         {
             if (bend <= 0 || strength <= 0f) return part.mesh;
             if (part.bent == null) part.bent = new Mesh[Bends];
             if (part.bent[bend] != null) return part.bent[bend];
-            var half = new Vec3(box.extents.x, box.size.y, box.extents.z);
+            var half = new Vec3(box.x * 0.5f, box.y, box.z * 0.5f);
             var v = part.mesh.vertices;
             var n = part.mesh.normals;
             const float e = 0.01f;
@@ -281,14 +302,61 @@ namespace DuckAndCover.Game
             root.transform.localPosition = position;
             root.transform.localRotation = rotation;
             root.transform.localScale = scale;
+            var near = Parts(root.transform, name, name, p, look, "");
+            var far = Get(name + "_far");
+            var far2 = Get(name + "_far2");
+            if (far == null || far2 == null) return root;
+            var group = root.AddComponent<LODGroup>();
+            var levels = new[]
+            {
+                new LOD(1f, near), new LOD(0.5f, Parts(root.transform, name, name + "_far", far, look, " far")),
+                new LOD(0f, Parts(root.transform, name, name + "_far2", far2, look, " far2")),
+            };
+            group.SetLODs(levels);
+            group.RecalculateBounds();
+            // A level holds while the piece's longest side fills more than this share of a 60 degree view.
+            float side = group.size * Math.Max(Math.Abs(scale.x), Math.Max(Math.Abs(scale.y), Math.Abs(scale.z)));
+            float fill = side * Math.Max(0.1f, QualitySettings.lodBias) / (2f * Mathf.Tan(30f * Mathf.Deg2Rad));
+            levels[0].screenRelativeTransitionHeight = Math.Min(0.99f, fill / FarFrom);
+            levels[1].screenRelativeTransitionHeight = Math.Min(0.98f, fill / Far2From);
+            group.SetLODs(levels);
+            return root;
+        }
+
+        /// <summary>The objects that draw one model of a placed piece, under its root, named by part and <paramref name="suffix"/>.</summary>
+        static Renderer[] Parts(Transform root, string name, string model, Piece p, PieceLook look, string suffix)
+        {
+            var drawn = new List<Renderer>();
             foreach (var part in p.parts)
             {
-                var go = new GameObject(part.key);
-                go.transform.SetParent(root.transform, false);
-                go.AddComponent<MeshFilter>().sharedMesh = Bent(part, p.bounds, look.bend, BendStrength(name));
-                go.AddComponent<MeshRenderer>().sharedMaterial = part.key == "body" && look.coat < p.coats.Length ? p.coats[look.coat] : part.material;
+                var go = new GameObject(part.key + suffix);
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = Bent(part, Size(name), look.bend, BendStrength(name));
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = part.key == "body" && look.coat < p.coats.Length ? p.coats[look.coat] : part.material;
+                drawn.Add(renderer);
             }
-            return root;
+            return drawn.ToArray();
+        }
+
+        /// <summary>
+        /// Recolours a placed piece's crystal. A cut crystal is up to four parts, from its brightest facet to its
+        /// darkest, so each gets its own shade of <paramref name="color"/>.
+        /// </summary>
+        public static void PaintCrystal(GameObject placed, Color color)
+        {
+            if (placed == null) return;
+            foreach (Transform part in placed.transform)
+            {
+                if (!part.name.StartsWith("crystal_")) continue;
+                var r = part.GetComponent<Renderer>();
+                if (r == null) continue;
+                var shade = part.name.EndsWith("_hi") ? Color.Lerp(color, Color.white, 0.6f)
+                    : part.name.EndsWith("_lo") ? Color.Lerp(color, Color.black, 0.25f)
+                    : part.name.EndsWith("_mid") ? color
+                    : Color.Lerp(color, Color.white, 0.25f);
+                r.sharedMaterial = Glow(shade);
+            }
         }
 
         /// <summary>A part of a placed piece by its key, or null.</summary>
@@ -338,10 +406,10 @@ namespace DuckAndCover.Game
                 float off = wobble * (float)(rng.NextDouble() * 2.0 - 1.0);
                 var at = bottom + axis * ((lo + hi) * 0.5f) + side * shift;
                 // A module about as long as it is deep can face any of four ways.
-                var first = Get(have[0]).bounds.size;
+                var first = Size(name);
                 bool square = Alike(hi - lo, d) && Alike(first.x, first.z);
                 var look = variety.Next(name, at.x, at.z, have.Count, coats, Bends, square);
-                var model = Get(have[look.shape]).bounds.size;
+                var model = Size(have[look.shape]);
                 float shrink = 1f / (Mathf.Cos(off * Mathf.Deg2Rad) + Mathf.Abs(Mathf.Sin(off * Mathf.Deg2Rad)));
                 float wide = (hi - lo) * shrink, deep = d * shrink;
                 if (look.turn % 2 == 1) { float t = wide; wide = deep; deep = t; }
@@ -377,7 +445,7 @@ namespace DuckAndCover.Game
             {
                 var at = bottom + axis * (-length * 0.5f + step * (i + 0.5f));
                 var look = variety.Next(name, at.x, at.z, have.Count, coats, Bends, false);
-                var model = Get(have[look.shape]).bounds.size;
+                var model = Size(have[look.shape]);
                 var scale = new Vector3(step / Math.Max(0.01f, model.x), size.y / Math.Max(0.01f, model.y), depth / Math.Max(0.01f, model.z));
                 if (look.mirror) scale.x = -scale.x;
                 var go = Place(parent, have[look.shape], at, rotation * Quaternion.Euler(0f, 90f * look.turn, 0f), scale, look);

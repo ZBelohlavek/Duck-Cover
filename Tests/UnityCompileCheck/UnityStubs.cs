@@ -416,6 +416,26 @@ namespace UnityEngine
 
     public class MeshRenderer : Renderer { }
 
+    public struct LOD
+    {
+        public float screenRelativeTransitionHeight;
+        public float fadeTransitionWidth;
+        public Renderer[] renderers;
+        public LOD(float screenRelativeTransitionHeight, Renderer[] renderers) { this.screenRelativeTransitionHeight = screenRelativeTransitionHeight; fadeTransitionWidth = 0f; this.renderers = renderers; }
+    }
+
+    public class LODGroup : Component
+    {
+        public float size { get; set; }
+        public void SetLODs(LOD[] lods) { }
+        public void RecalculateBounds() { }
+    }
+
+    public sealed class QualitySettings : Object
+    {
+        public static float lodBias { get; set; }
+    }
+
     public enum TextureWrapMode { Repeat = 0, Clamp = 1, Mirror = 2, MirrorOnce = 3 }
     public enum FilterMode { Point = 0, Bilinear = 1, Trilinear = 2 }
 
@@ -477,6 +497,7 @@ namespace UnityEngine
 
     public static class Time
     {
+        public static float smoothDeltaTime => 0f;
         public static float deltaTime => 0f;
         public static float unscaledDeltaTime => 0f;
         public static float unscaledTime => 0f;

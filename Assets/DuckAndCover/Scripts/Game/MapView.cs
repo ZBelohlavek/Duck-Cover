@@ -127,11 +127,7 @@ namespace DuckAndCover.Game
                 if (b.crown != null && crown != b.crownShown)
                 {
                     b.crownShown = crown;
-                    if (b.fallen != null)
-                    {
-                        var r = b.crown.GetComponent<Renderer>();
-                        if (r != null) r.sharedMaterial = EnvArt.Glow(crown);
-                    }
+                    if (b.fallen != null) EnvArt.PaintCrystal(b.pillar, crown);
                     else Paint.Apply(b.crown, crown);
                 }
             }

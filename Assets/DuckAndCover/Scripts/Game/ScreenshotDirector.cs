@@ -76,7 +76,7 @@ namespace DuckAndCover.Game
             new Shot("26-bw-mid", () => BreakwaterShot(new Vector3(24f, 1.8f, -26f), new Vector3(9f, 2.5f, 4f)), 0.6f),
             new Shot("27-bw-jungle", () => { BreakwaterShot(new Vector3(12f, 1.8f, -87f), new Vector3(39f, 1.2f, -78f)); JungleScaleFigures(); }, 0.6f),
             new Shot("27b-bw-cover", () => { BreakwaterShot(new Vector3(-21f, 1.7f, -64f), new Vector3(-20.5f, 0.9f, -76f)); CoverScaleFigures(); }, 0.6f),
-            new Shot("28-bw-camps", () => BreakwaterShot(new Vector3(30f, 38f, -104f), new Vector3(36f, 0f, -78f)), 0.6f),
+            new Shot("28-bw-camps", () => { LogFrameTime("Breakwater, from the ground"); BreakwaterShot(new Vector3(30f, 38f, -104f), new Vector3(36f, 0f, -78f)); }, 0.6f),
             // Overrun on Breakwater (WP19): a real match, so the map is built in place of Gantry Yard. The
             // HUD with the Bastion cards, the first wave on its way, the waves meeting at mid-lane (match time
             // runs five times faster while it waits), the player behind their wave, and team B's Forward
@@ -96,6 +96,12 @@ namespace DuckAndCover.Game
         /// <summary>Where Breakwater is built for its shots: away from the real map and the lane mock-up.</summary>
         static readonly Vector3 BreakwaterOffset = new Vector3(3000f, 0f, 0f);
         static GameObject breakwaterPreview;
+
+        /// <summary>Measurements for log.txt, listed after the warnings and errors.</summary>
+        static readonly List<string> notes = new List<string>();
+
+        static void LogFrameTime(string where) =>
+            notes.Add("[Note] " + where + ": " + (Time.smoothDeltaTime * 1000f).ToString("0.0") + " ms a frame.");
 
         static void BreakwaterShot(Vector3 position, Vector3 target)
         {
@@ -881,6 +887,7 @@ namespace DuckAndCover.Game
             foreach (var p in saved) report.AppendLine("  " + Path.GetFileName(p));
             report.AppendLine("Errors: " + errors + ", warnings and errors logged: " + messages.Count);
             foreach (var m in messages) report.AppendLine(m);
+            foreach (var n in notes) report.AppendLine(n);
             try { File.WriteAllText(Path.Combine(outputDirectory, "log.txt"), report.ToString()); }
             catch (Exception ex) { Debug.LogWarning("Duck and Cover: could not write capture log. " + ex.Message); }
             Debug.Log("Duck and Cover: saved " + saved.Count + " screenshots to " + outputDirectory + " (" + errors + " errors).");
