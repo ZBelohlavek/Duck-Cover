@@ -46,6 +46,9 @@ static class WeaponArtTests
             }
             foreach (var end in new[] { ".bytes", "_c.jpg", "_n.jpg" })
                 Check.True(File.Exists(Path.Combine(Dir, art + end)) && File.Exists(Path.Combine(Dir, art + end + ".meta")), art + end + " and its meta file");
+            var beam = look.GetProperty("beam");
+            if (beam.GetProperty("speed").GetSingle() > 0f)
+                Check.True(beam.GetProperty("width").GetSingle() > 0f && beam.GetProperty("trace").GetSingle() >= 0.1f, id + " shows where its shots go");
             Check.Equal(3, look.GetProperty("hold").GetArrayLength(), id + " hold");
             Check.Equal(3, look.GetProperty("tilt").GetArrayLength(), id + " tilt");
         }

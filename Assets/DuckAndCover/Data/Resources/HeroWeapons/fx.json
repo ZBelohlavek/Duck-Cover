@@ -1035,11 +1035,12 @@
    "flash": "lancer_flash",
    "hit": "lancer_hit",
    "beam": {
-    "color": "ffd98a",
-    "width": 0.03,
-    "length": 7,
-    "speed": 240,
-    "alpha": 0.8
+    "color": "ffb02e",
+    "width": 0.036,
+    "length": 10,
+    "speed": 130,
+    "alpha": 1.0,
+    "trace": 0.2
    },
    "model": "",
    "modelLife": 0.0,
@@ -1064,11 +1065,12 @@
    "flash": "rigger_flash",
    "hit": "rigger_hit",
    "beam": {
-    "color": "c890ff",
-    "width": 0.022,
-    "length": 5,
-    "speed": 230,
-    "alpha": 0.7
+    "color": "b45cff",
+    "width": 0.03,
+    "length": 8,
+    "speed": 130,
+    "alpha": 1.0,
+    "trace": 0.15
    },
    "model": "",
    "modelLife": 0.0,
@@ -1093,11 +1095,12 @@
    "flash": "mender_flash",
    "hit": "mender_hit",
    "beam": {
-    "color": "66f0e0",
-    "width": 0.045,
-    "length": 2.2,
-    "speed": 130,
-    "alpha": 0.9
+    "color": "22e6d2",
+    "width": 0.05,
+    "length": 5,
+    "speed": 100,
+    "alpha": 1.0,
+    "trace": 0.2
    },
    "model": "",
    "modelLife": 0.0,
@@ -1122,11 +1125,12 @@
    "flash": "mender_heal_flash",
    "hit": "mender_heal_hit",
    "beam": {
-    "color": "8cff70",
-    "width": 0.05,
-    "length": 2.2,
-    "speed": 130,
-    "alpha": 0.9
+    "color": "5cf046",
+    "width": 0.054,
+    "length": 5,
+    "speed": 100,
+    "alpha": 1.0,
+    "trace": 0.2
    },
    "model": "",
    "modelLife": 0.0,
@@ -1151,11 +1155,12 @@
    "flash": "skulk_flash",
    "hit": "skulk_hit",
    "beam": {
-    "color": "d8c8a0",
-    "width": 0.012,
-    "length": 3,
-    "speed": 150,
-    "alpha": 0.35
+    "color": "f2d27a",
+    "width": 0.024,
+    "length": 6,
+    "speed": 120,
+    "alpha": 0.9,
+    "trace": 0.2
    },
    "model": "bolt",
    "modelLife": 1.2,
@@ -1180,11 +1185,12 @@
    "flash": "bulwark_flash",
    "hit": "bulwark_hit",
    "beam": {
-    "color": "ffb060",
+    "color": "ff8a30",
     "width": 0.028,
-    "length": 3.5,
-    "speed": 200,
-    "alpha": 0.75
+    "length": 6,
+    "speed": 130,
+    "alpha": 0.75,
+    "trace": 0.16
    },
    "model": "",
    "modelLife": 0.0,
@@ -1211,9 +1217,10 @@
    "beam": {
     "color": "ff2840",
     "width": 0.045,
-    "length": 1.5,
+    "length": 2.2,
     "speed": 0,
-    "alpha": 0.85
+    "alpha": 1.0,
+    "trace": 0.0
    },
    "model": "dart",
    "modelLife": 0.0,
@@ -1242,7 +1249,8 @@
     "width": 0,
     "length": 0,
     "speed": 0,
-    "alpha": 1.0
+    "alpha": 1.0,
+    "trace": 0.0
    },
    "model": "",
    "modelLife": 0.0,
@@ -1271,7 +1279,8 @@
     "width": 0.05,
     "length": 0.7,
     "speed": 0,
-    "alpha": 0.25
+    "alpha": 0.25,
+    "trace": 0.0
    },
    "model": "gun",
    "modelLife": 0.0,

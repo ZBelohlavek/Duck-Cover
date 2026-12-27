@@ -46,6 +46,8 @@ namespace DuckAndCover.Game
         public float length;
         public float speed;
         public float alpha;
+        /// <summary>Seconds a faint line from muzzle to impact stays after the shot; 0 for none.</summary>
+        public float trace;
 
         [NonSerialized] public Color tint;
     }

@@ -14,6 +14,17 @@ namespace DuckAndCover.Game
         const int MaxParticles = 1500;
         const int BeamCell = 7;
         const float NearestDepth = 0.05f;
+        // A tracer is never thinner or thicker than this on screen (half width, per metre from the eye), so a
+        // shooter can follow a shot across the map and the end next to the gun does not fill the view.
+        const float ThinnestStreak = 0.008f;
+        const float ThickestStreak = 0.016f;
+        const float TraceWidth = 0.55f;
+        const float TraceStrength = 0.95f;
+        // Seen from behind the gun, the near end is most of the line on screen: keep it bright.
+        const float TailStrength = 0.75f;
+        // The coloured edge covers part of what is behind it, so it also shows against a bright wall.
+        const float EdgeCover = 0.7f;
+        const float CoreWidth = 0.5f;
 
         struct Particle
         {
@@ -201,13 +212,23 @@ namespace DuckAndCover.Game
                 float length = along.magnitude;
                 float head = beam.look.speed * beam.age;
                 float tail = head - beam.look.length;
-                if (length < 0.05f || tail >= length)
+                if (length < 0.05f || (tail >= length && beam.age >= beam.look.trace))
                 {
                     beams.RemoveAt(i);
                     continue;
                 }
                 Vector3 way = along * (1f / length);
-                Streak(beam.look, beam.from + way * Mathf.Max(0f, tail), beam.from + way * Mathf.Min(length, head));
+                Vector3 reached = beam.from + way * Mathf.Min(length, head);
+                if (beam.age < beam.look.trace)
+                {
+                    float left = 1f - beam.age / beam.look.trace;
+                    float strength = beam.look.alpha * TraceStrength * left;
+                    Line(beam.from, reached, beam.look.width, TraceWidth, beam.look.tint, strength * TailStrength, strength, EdgeCover);
+                }
+                if (tail < length)
+                {
+                    Streak(beam.look, beam.from + way * Mathf.Max(0f, tail), reached);
+                }
             }
         }
 
@@ -278,21 +299,38 @@ namespace DuckAndCover.Game
             Quad(at - u - w, at + u - w, at + u + w, at - u + w, emit.cell, tint, tint);
         }
 
-        /// <summary>A streak of light from tail to head, bright at the head.</summary>
+        /// <summary>A streak from tail to head: a coloured edge round a white-hot core, brightest at the head.</summary>
         public void Streak(FxBeam look, Vector3 tail, Vector3 head)
+        {
+            Line(tail, head, look.width, 1f, look.tint, look.alpha * TailStrength, look.alpha, EdgeCover);
+            Line(tail, head, look.width, CoreWidth, Color.Lerp(look.tint, Color.white, 0.75f), look.alpha * TailStrength, look.alpha, 0f);
+        }
+
+        void Line(Vector3 tail, Vector3 head, float width, float share, Color color, float tailStrength, float headStrength, float cover)
         {
             if (mesh == null || cam == null)
             {
                 return;
             }
-            Vector3 along = head - tail;
-            Vector3 side = Vector3.Cross(along, head - cam.position);
+            Vector3 side = Vector3.Cross(head - tail, head - cam.position);
             if (side.sqrMagnitude < 0.0000001f)
             {
                 return;
             }
-            side = side.normalized * look.width;
-            Quad(tail - side * 0.3f, head - side, head + side, tail + side * 0.3f, BeamCell, Tint(look.tint, 0f, true), Tint(look.tint, look.alpha, true));
+            side = side.normalized;
+            Vector3 tailSide = side * (WidthAt(tail, width) * share);
+            Vector3 headSide = side * (WidthAt(head, width) * share);
+            Color32 start = Tint(color, tailStrength, true);
+            Color32 end = Tint(color, headStrength, true);
+            start.a = (byte)(255f * Mathf.Clamp01(tailStrength * cover));
+            end.a = (byte)(255f * Mathf.Clamp01(headStrength * cover));
+            Quad(tail - tailSide, head - headSide, head + headSide, tail + tailSide, BeamCell, start, end);
+        }
+
+        float WidthAt(Vector3 point, float width)
+        {
+            float distance = Vector3.Distance(point, cam.position);
+            return Mathf.Clamp(width, distance * ThinnestStreak, distance * ThickestStreak);
         }
 
         /// <summary>One slice of the light a blade leaves behind it, between two moments of its swing.</summary>
