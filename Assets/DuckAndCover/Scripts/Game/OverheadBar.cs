@@ -21,6 +21,10 @@ namespace DuckAndCover.Game
         // The whole bar in canvas pixels, twice the size it is designed at on a 1080p screen so its number stays sharp.
         const float Whole = 396f, ChipWidth = 62f, ChipHeight = 56f, StripX = 66f, StripWidth = 326f, StripHeight = 40f, Lean = 6f;
 
+        /// <summary>The player camera's field of view from the hip, in degrees from top to bottom.</summary>
+        public const float HipFieldOfView = 78f;
+
+        float size;
         VisorGraphic frame, fill;
         Text level;
         int shownLevel = -1, shownSide = -1, shownHealth = -1;
@@ -38,6 +42,7 @@ namespace DuckAndCover.Game
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var bar = go.AddComponent<OverheadBar>();
+            bar.size = width / Whole;
             bar.frame = Lines(root, "Frame", layer);
             bar.fill = Lines(root, "Health", layer);
             bar.level = Label(root, "Level", layer);
@@ -115,7 +120,13 @@ namespace DuckAndCover.Game
                 level.text = heroLevel > 0 ? heroLevel.ToString(CultureInfo.InvariantCulture) : "";
             }
             // Face the camera the way a sign does: the canvas's front looks back at the viewer.
-            if (viewer != null) transform.rotation = Quaternion.LookRotation(transform.position - viewer.transform.position);
+            if (viewer == null) return;
+            transform.rotation = Quaternion.LookRotation(transform.position - viewer.transform.position);
+            transform.localScale = Vector3.one * (size * ZoomScale(viewer));
         }
+
+        /// <summary>What to scale a bar by so it stays the size it has from the hip while a sight narrows the view.</summary>
+        public static float ZoomScale(Camera viewer) =>
+            Mathf.Min(1f, Mathf.Tan(viewer.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(HipFieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 }

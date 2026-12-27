@@ -90,6 +90,8 @@ namespace DuckAndCover.UI
 
         // The reticle.
         public string reticle = ReticleStates.Normal;
+        /// <summary>How far the player's sight is up (0..1, see <see cref="AimView"/>); the reticle gives way to the hero's sight mark.</summary>
+        public float aim;
         /// <summary>The latest confirmed hit's state, or null, and seconds since it.</summary>
         public string hit;
         public float sinceHit = 99f;

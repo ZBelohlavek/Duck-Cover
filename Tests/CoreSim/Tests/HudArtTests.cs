@@ -12,7 +12,7 @@ static class HudArtTests
 
     static readonly string[] Confirms = { "hit", "head_hit", "kill" };
 
-    /// <summary>"sight" is the aim view's mark: kept from the design sheet, drawn by nothing until a hero can aim.</summary>
+    /// <summary>"sight" is the aim view's mark: shown in place of the reticle while a sight is up.</summary>
     static readonly string[] States = { "normal", "on_enemy", "marked", "sight", "hit", "head_hit", "kill",
                                        "shield_up", "healing_rounds", "wounded_ally", "cloaked", "ambush", "in_reach", "knife_range", "claw_range", "frenzy_target" };
 
@@ -77,6 +77,6 @@ static class HudArtTests
         foreach (string hero in seen.Select(s => s.Split('/')[0]).Distinct())
             Check.True(seen.Contains(hero + "/normal"), hero + " has a normal state for the others to fall back to");
         foreach (string hero in heroes.Where(h => h != "test_hero" && h != "shared"))
-            foreach (string state in Confirms.Concat(new[] { "normal", "on_enemy" })) Check.True(seen.Contains(hero + "/" + state), hero + " has their own " + state);
+            foreach (string state in Confirms.Concat(new[] { "normal", "on_enemy", "sight" })) Check.True(seen.Contains(hero + "/" + state), hero + " has their own " + state);
     }
 }

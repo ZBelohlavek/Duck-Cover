@@ -20,9 +20,9 @@ namespace DuckAndCover.UI
         const float MidX = 960f, MidY = 540f;
 
         readonly RectTransform visor, fight;
-        readonly VisorGraphic frame, reticleLines, hitLines, messageLines;
+        readonly VisorGraphic shade, frame, reticleLines, sightLines, hitLines, messageLines;
         readonly Text message;
-        object frameKey, reticleKey, hitKey;
+        object frameKey, reticleKey, sightKey, hitKey;
 
         /// <summary>The visor's edge, for the check that the line work is being drawn.</summary>
         public VisorGraphic Frame => frame;
@@ -31,6 +31,7 @@ namespace DuckAndCover.UI
         {
             visor = UIKit.Layer(canvas, "Visor");
             fight = UIKit.Layer(visor, "Fight");
+            shade = UIKit.Lines(fight, "Shade");
             frame = UIKit.Lines(fight, "Frame");
             BuildVitals(fight);
             BuildWeapon(fight);
@@ -44,6 +45,7 @@ namespace DuckAndCover.UI
             messageLines.Commit();
             message = UIKit.Type(visor, "Message", MidX, 684f, 0, Face.Display, 48, UITheme.Text);
             reticleLines = UIKit.Lines(fight, "Reticle");
+            sightLines = UIKit.Lines(fight, "Sight");
             hitLines = UIKit.Lines(fight, "HitMarker");
         }
 
@@ -54,6 +56,10 @@ namespace DuckAndCover.UI
             SetActive(messageLines, m.message != "");
             ShowHeader(m);
             ShowFeed(m);
+            // Looking through a sight, the visor's edge and the score's line work step back a little.
+            Color calm = new Color(1f, 1f, 1f, m.fighting ? 1f - 0.15f * Mathf.Clamp01(m.aim) : 1f);
+            frame.color = calm;
+            headerLines.color = calm;
             if (!m.fighting) return;
             DrawFrame(m.heroId);
             ShowVitals(m);
@@ -94,7 +100,7 @@ namespace DuckAndCover.UI
         void DrawFrame(string heroId)
         {
             if (!Changed(ref frameKey, heroId)) return;
-            var g = frame;
+            var g = shade;
             g.Clear();
             Color hero = UITheme.ForHero(heroId), k = UITheme.Tint;
             // The helmet darkens toward its rim, most at the foot where the readouts are; the middle stays clear.
@@ -102,7 +108,10 @@ namespace DuckAndCover.UI
             g.Shaded(0f, 837f, 1920f, 243f, 0f, (0f, A(k, 0f)), (0.55f, A(k, 0.33f)), (1f, A(k, 0.59f)));
             g.Strip(0f, 1080f, (0f, A(k, 0.304f)), (162f, A(k, 0f)));
             g.Strip(0f, 1080f, (1758f, A(k, 0f)), (1920f, A(k, 0.304f)));
+            g.Commit();
 
+            g = frame;
+            g.Clear();
             for (int side = 0; side < 2; side++)
             {
                 float s = side == 0 ? 1f : -1f, o = side == 0 ? 0f : 1920f;
@@ -140,6 +149,21 @@ namespace DuckAndCover.UI
                 reticleLines.Clear();
                 HudArt.Draw(reticleLines, reticle, MidX, MidY);
                 reticleLines.Commit();
+            }
+            // The sight's mark takes over from the hip reticle, one gone before the other comes. A state that says
+            // something about firing (a raised shield, healing rounds) or about what would land stays as it is.
+            bool aims = m.reticle == ReticleStates.Normal || m.reticle == ReticleStates.OnEnemy || m.reticle == ReticleStates.Marked;
+            bool sighted = m.aim > 0f && aims && HudArt.HasReticle(m.heroId, ReticleStates.Sight);
+            float hip = sighted ? 1f - Mathf.Clamp01((m.aim - 0.3f) / 0.2f) : 1f, mark = sighted ? Mathf.Clamp01((m.aim - 0.5f) / 0.2f) : 0f;
+            SetActive(reticleLines, hip > 0f);
+            reticleLines.color = new Color(1f, 1f, 1f, hip);
+            SetActive(sightLines, mark > 0f);
+            sightLines.color = new Color(1f, 1f, 1f, mark);
+            if (mark > 0f && Changed(ref sightKey, m.heroId))
+            {
+                sightLines.Clear();
+                HudArt.Draw(sightLines, HudArt.Reticle(m.heroId, ReticleStates.Sight), MidX, MidY);
+                sightLines.Commit();
             }
             // A confirmed hit: full strength for a moment, then it fades; it never grows or moves.
             float hold = m.hit == ReticleStates.Kill ? 0.14f : m.hit == ReticleStates.HeadHit ? 0.09f : 0.06f;

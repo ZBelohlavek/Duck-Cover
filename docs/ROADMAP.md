@@ -113,7 +113,7 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
   `Data/Modes`; the Unity side in `Game` and `UI`.
 - Visor HUD, second version (Dec 27, from Zach's mockups): one HUD for every hero, drawn from data, and a reticle for
   each hero with its own states. Still to come: final ability icons (all but Lancer's, Rampart, Patch Drone and Jungle
-  Stalker are stand-ins) and the reticles' "sight" states, drawn for a right-click aim the game doesn't have yet.
+  Stalker are stand-ins) and the reticles' "sight" states, shown once a hero has an aim view (`AimView.Fraction`).
 
 ## Playable milestones
 

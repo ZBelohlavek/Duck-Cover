@@ -128,6 +128,7 @@ namespace UnityEngine
         public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static float Sqrt(float v) => (float)Math.Sqrt(v);
         public static float Sin(float v) => (float)Math.Sin(v);
+        public static float Tan(float v) => (float)Math.Tan(v);
         public static float Cos(float v) => (float)Math.Cos(v);
         public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
         public static int CeilToInt(float v) => (int)Math.Ceiling(v);
@@ -181,7 +182,7 @@ namespace UnityEngine
     public sealed class Camera : Component
     {
         public static Camera main => null;
-        public float nearClipPlane;
+        public float nearClipPlane, fieldOfView = 78f;
     }
 
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }

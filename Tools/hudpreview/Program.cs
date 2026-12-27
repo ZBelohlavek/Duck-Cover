@@ -73,8 +73,8 @@ namespace HudPreviewTool
                 var (id, name, own) = heroes[i];
                 float x = 120f + i * 240f;
                 Label(root, x, 1040f, name, 34, UITheme.ForHero(id));
-                float y = 950f;
-                foreach (string state in new[] { ReticleStates.Normal, ReticleStates.OnEnemy, ReticleStates.Hit, ReticleStates.HeadHit, ReticleStates.Kill }.Concat(own))
+                float y = 965f;
+                foreach (string state in new[] { ReticleStates.Normal, ReticleStates.OnEnemy, ReticleStates.Hit, ReticleStates.HeadHit, ReticleStates.Kill }.Concat(own).Append(ReticleStates.Sight))
                 {
                     var g = UIKit.Lines(root.transform, state);
                     bool confirms = state == ReticleStates.Hit || state == ReticleStates.HeadHit || state == ReticleStates.Kill;
@@ -82,8 +82,8 @@ namespace HudPreviewTool
                     if (confirms) HudArt.Draw(g, HudArt.Reticle(id, state), x, y);
                     g.Commit();
                     if (!HudArt.HasReticle(id, state)) Debug.LogError(id + " has no reticle for " + state);
-                    Label(root, x, y - 78f, state.Replace('_', ' ').ToUpperInvariant(), 17, UITheme.Text);
-                    y -= 145f;
+                    Label(root, x, y - 71f, state.Replace('_', ' ').ToUpperInvariant(), 17, UITheme.Text);
+                    y -= 125f;
                 }
             }
             return root;
@@ -116,6 +116,7 @@ namespace HudPreviewTool
             yield return ("10-gashrak", Gashrak(), TwoHeads);
             yield return ("11-bolete", Bolete(), TwoHeads);
             yield return ("12-nocturne", Nocturne(), TwoHeads);
+            foreach (float aim in new[] { 0.4f, 0.6f, 1f }) yield return ("13-lancer-aim-" + (int)(aim * 100f), Aiming(aim), TwoHeads);
         }
 
         static SlotModel Ready(string key, string id, string title) => new SlotModel { state = SlotState.Ready, key = key, abilityId = id, title = title, charges = 1, maxCharges = 1 };
@@ -153,6 +154,17 @@ namespace HudPreviewTool
             m.zones.Add(Zone("B", TeamId.None, 0.58f, TeamId.B));
             m.zones.Add(Zone("C", TeamId.B));
             m.reticle = ReticleStates.OnEnemy;
+            return m;
+        }
+
+        /// <summary>The sight on its way up, with a head hit while it is fully there. The picture behind doesn't zoom.</summary>
+        static HudModel Aiming(float aim)
+        {
+            var m = Lancer();
+            m.aim = aim;
+            if (aim < 1f) return m;
+            m.hit = ReticleStates.HeadHit;
+            m.sinceHit = 0.02f;
             return m;
         }
 

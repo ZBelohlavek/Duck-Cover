@@ -346,6 +346,7 @@ namespace DuckAndCover.UI
         void ReadReticle(MatchSnapshot snapshot, PlayerState me, HeroUnit unit, LocalPlayer local, SessionRunner runner)
         {
             model.reticle = PickReticle(snapshot, me, unit, local, runner);
+            model.aim = AimView.Fraction;
 
             // A kill stays up over the hits that follow it.
             if (local.LastHitAt > hitAt)

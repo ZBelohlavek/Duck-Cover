@@ -11,6 +11,8 @@ namespace DuckAndCover.UI
     public static class ReticleStates
     {
         public const string Normal = "normal", OnEnemy = "on_enemy", Marked = "marked";
+        /// <summary>The mark in the middle of a raised sight, in place of the three above.</summary>
+        public const string Sight = "sight";
         /// <summary>What the player is doing: a raised shield that blocks firing, healing rounds loaded, hidden, the window after hiding.</summary>
         public const string ShieldUp = "shield_up", HealingRounds = "healing_rounds", Cloaked = "cloaked", Ambush = "ambush";
         /// <summary>What would land if it were used now: a heal on a hurt teammate, a melee swing, an ability (see <see cref="ForAbility"/>).</summary>
