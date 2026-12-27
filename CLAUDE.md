@@ -188,7 +188,7 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   exact radius the rules use; the edge runs down with the time left; the fill is the hero's colour; healing is green
   crosses; round badges help, diamond badges harm. A plain circle
   with a dashed path is where a throw *will* land (`AbilityDef.holdToAim`, `AbilityCasts.Aim`): only the thrower sees it, while
-  the key is held, and never as part of the effect that follows. `AimSpot` places it with the rules' own sum. A marked enemy behind cover is drawn as glass by
+  the key is held. `AimSpot` places it with the rules' own sum. A marked enemy behind cover is drawn as glass by
   `PlaceholderBody.Reveal` (shader `AbilityReveal`). Look at a change with `Tools/abilitypreview` (README there).
 - Hooks (Nocturne's Grasping Claw) use the `hook` targeting shape (`AbilityRunner.Hooks`): it flies at `targeting.speed` and lands
   its effects on the first enemy it catches, never at the throw. A push's `speed` sets its seconds from the distance. The

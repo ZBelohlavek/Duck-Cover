@@ -548,9 +548,13 @@ namespace DuckAndCover.Game
                 Play(1.1f, age =>
                 {
                     Sparks(seed, age, c.hand, to, .10f, spark, c.look.main);
-                    // No ring for the burst: a circle on the floor means "it will land here" (Aim), and the fire has its own edge.
+                    // The burst's true edge, for the blast alone. The fire that stays is wider and has an edge of its own.
                     Vector3 low = patch.center + new Vector3(0f, .4f, 0f);
                     GroundFlash(age, .12f, low, c.radius * .32f, c.look.second);
+                    Shockwave(patch, age, .22f, c.look.second, .16f);
+                    float rim = Fade(age, .34f, .14f) * Mathf.Clamp01((age - .06f) * 20f);
+                    fx.Arc(patch, c.radius, .09f, 0f, 1f, FxCanvas.Ink, rim * .4f, 1f);
+                    fx.Arc(patch, c.radius, .05f, 0f, 1f, c.look.second, rim * .92f, 1f);
                     Puffs(seed + 5000, age, .32f, low, c.radius * .55f, 9, .75f, c.look.main, .95f);
                     Burst(FxShape.Soft, seed + 9000, age, low, 18, 9f, 8f, 14f, .7f, .05f, 4f, c.look.second, c.look.main, .4f);
                     Puffs(seed, age, 1.1f, low, c.radius * .4f, 6, .7f, smoke, .45f);
