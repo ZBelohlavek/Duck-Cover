@@ -82,6 +82,10 @@ namespace AbilityPreview
             H.Abilities.ApplyStatus(id, "bolete_poison", from);
         }
 
+        /// <summary>Walk sideways or backwards from now on, always looking at the caster.</summary>
+        public void FaceCaster(int id) => facing.Add(id);
+        readonly HashSet<int> facing = new HashSet<int>();
+
         public void Walk(int id, float x, float z) => walks[id] = new Vec3(x, 0f, z);
 
         readonly Dictionary<int, float> nextShot = new Dictionary<int, float>();
@@ -130,7 +134,7 @@ namespace AbilityPreview
             {
                 if (pushes.Any(p => p.id == w.Key)) continue;
                 H.M(w.Key).position += w.Value * Dt;
-                H.M(w.Key).yaw = Yaw(w.Value.x, w.Value.z);
+                if (!facing.Contains(w.Key)) H.M(w.Key).yaw = Yaw(w.Value.x, w.Value.z);
             }
             foreach (int id in Heroes.Keys)
             {
@@ -178,6 +182,7 @@ namespace AbilityPreview
             var cam = Camera.main = new GameObject("Camera").AddComponent<Camera>();
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(clip.look[0], clip.look[1], clip.look[2]) - eye));
             var view = new GameObject("AbilityView").AddComponent<AbilityView>();
+            cam.fieldOfView = clip.fov;
             Call(view, "Awake");
 
             using var bin = new BinaryWriter(File.Create(file + ".bin"));
@@ -227,7 +232,7 @@ namespace AbilityPreview
                     seen = true; // a cloaked enemy was drawn in full from within 5 m
 #endif
                     if (!stage.H.S.IsAlive(id) || clip.own && id == 1) seen = false;
-                    bodies.Add(new { id, hero = h.Value, x = at.x, y = at.y, z = at.z, m.yaw, move, time, seen, friend, health = unit.health / stage.H.Stat(id, StatIds.MaxHealth) });
+                    bodies.Add(new { id, hero = h.Value, x = at.x, y = at.y, z = at.z, m.yaw, move, time, seen, friend, revealed = CombatView.Instance.Revealed.TryGetValue(id, out float nearer) ? nearer : 0f, health = unit.health / stage.H.Stat(id, StatIds.MaxHealth) });
                 }
                 if (clip.own)
                 {
@@ -247,6 +252,7 @@ namespace AbilityPreview
             SessionRunner.Instance.Client = null;
             Call(view, "Update");
             CombatView.Instance.Feet.Clear();
+            CombatView.Instance.Revealed.Clear();
         }
     }
 

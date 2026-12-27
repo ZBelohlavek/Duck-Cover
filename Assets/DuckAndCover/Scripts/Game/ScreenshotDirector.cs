@@ -66,6 +66,7 @@ namespace DuckAndCover.Game
             new Shot("12w-fx-shrapnel", () => ShowAbility("skulk", 0, 7f, 0f), 0.6f),
             new Shot("12x-fx-cloak", () => ShowAbility("rigger", 0, 3f, 0f), 0.9f),
             new Shot("12y-fx-bats", () => ShowAbility("vampire", 1, 7f, 0f), 0.25f),
+            new Shot("12z-fx-reveal", MarkedBehindAWall, 0.6f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
             new Shot("13-lane", () => LaneShot(new Vector3(0f, 1.8f, -50f), new Vector3(0f, 1.2f, -38f)), 1.0f),
             new Shot("14-lane-gap", () => LaneShot(new Vector3(1.5f, 1.8f, -41f), new Vector3(-16f, 1.2f, -50f)), 0.6f),
@@ -571,6 +572,27 @@ namespace DuckAndCover.Game
             Vector3 mid = (mine.position + ahead * (metres * 0.5f)).ToVector3();
             WatchFrom(mid + side.ToVector3() * 7f + Vector3.up * 3.5f, mid + Vector3.up * 0.8f);
             if (!DummyCast(runner, dummy, slot, me, dip)) Debug.LogError("Duck and Cover: the capture's " + heroId + " could not use ability " + slot + ".");
+        }
+
+        /// <summary>A dummy carries the player's Tracer Mark, half behind a wall put up for the picture: that half shows as glass.</summary>
+        static void MarkedBehindAWall()
+        {
+            var runner = SessionRunner.Instance;
+            if (runner == null || runner.Heroes == null || runner.Client == null) return;
+            int me = runner.Client.PlayerId, dummy = -1;
+            for (int i = 0; i < DummyHeroes.Length && dummy < 0; i++)
+                if (runner.Match.State.IsAlive(CombatServer.FirstDummyId + i)) dummy = CombatServer.FirstDummyId + i;
+            var mine = runner.Combat.Movement.Motion(me);
+            if (dummy < 0 || mine == null) { Debug.LogError("Duck and Cover: the capture has no dummy left to mark."); return; }
+            Vec3 ahead = MoveMath.Forward(mine.yaw), side = MoveMath.Right(mine.yaw);
+            Vec3 at = mine.position + ahead * 6f;
+            runner.Combat.Movement.Teleport(dummy, at, mine.yaw + 180f);
+            runner.Heroes.GiveKit(dummy, "bulwark"); // nothing on them from the shots before
+            runner.Combat.Abilities.ApplyStatus(dummy, "lancer_marked", me);
+            var wall = Paint.Block(null, "Capture wall", (at - ahead * 1.6f + side * 1f).ToVector3() + Vector3.up * 1.5f, new Vector3(2f, 3f, 0.3f), new Color(0.6f, 0.5f, 0.36f), false);
+            wall.transform.rotation = Quaternion.Euler(0f, mine.yaw, 0f);
+            UnityEngine.Object.Destroy(wall, 1.5f);
+            WatchFrom((mine.position + ahead * 1f).ToVector3() + Vector3.up * 1.7f, at.ToVector3() + Vector3.up * 1f);
         }
 
         /// <summary>The vampire beside the player slashes, seen from the side while the slash is out.</summary>

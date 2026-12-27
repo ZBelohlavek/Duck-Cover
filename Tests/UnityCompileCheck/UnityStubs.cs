@@ -36,6 +36,7 @@ namespace UnityEngine
         public GameObject gameObject => null;
         public string tag { get; set; }
         public T GetComponent<T>() => default;
+        public T[] GetComponentsInChildren<T>() => new T[0];
     }
 
     public class Collider : Component
@@ -346,6 +347,7 @@ namespace UnityEngine
         public static Camera main => null;
         public bool orthographic { get; set; }
         public float fieldOfView { get; set; }
+        public float aspect { get; set; }
         public float nearClipPlane { get; set; }
         public float farClipPlane { get; set; }
         public RenderTexture targetTexture { get; set; }

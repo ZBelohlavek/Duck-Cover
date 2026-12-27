@@ -19,6 +19,9 @@ namespace DuckAndCover.Game
         public static CombatView Instance = new CombatView();
         public LocalPlayer Local = new LocalPlayer();
         public readonly Dictionary<int, Vector3> Feet = new Dictionary<int, Vector3>();
+        /// <summary>Whose body shows through walls; the page draws it with a copy of AbilityReveal.shader.</summary>
+        public readonly Dictionary<int, float> Revealed = new Dictionary<int, float>();
+        public void Reveal(int playerId, bool on, float nearer) { if (on) Revealed[playerId] = nearer; else Revealed.Remove(playerId); }
         public bool DrawnFeet(int playerId, out Vector3 feet) => Feet.TryGetValue(playerId, out feet);
     }
 

@@ -91,29 +91,93 @@ namespace DuckAndCover.Game
         void Fire(Shown s)
         {
             float radius = s.state.radius * Opening(s);
-            float ending = s.state.def.lifetime <= 0f ? 1f : Mathf.Clamp01(s.left / .4f);
+            float ending = s.state.def.lifetime <= 0f ? 1f : Mathf.Clamp01(s.left / .3f);
             Color deep = new Color(.68f, .22f, .12f);
-            fx.Fill(s.patch, 0f, radius, FxCanvas.Ink, .10f, .45f * ending, 1f);
-            fx.Fill(s.patch, radius * .35f, radius, deep, 0f, .60f * ending, .9f);
-            AbilityCasts.Rim(fx, s.patch, radius, s.friend, true, TimeLeft(s), s.look.main, 1f);
-            // Flames crowd the edge and stay low in the middle, so the shape is clear and legs are not hidden.
-            int count = Mathf.Clamp(Mathf.RoundToInt(radius * radius * 2.6f), 14, 70);
-            for (int i = 0; i < count; i++)
+            // Scorched ground with embers still glowing in it. It lies flat, so legs stay clear in the middle.
+            fx.Fill(s.patch, 0f, radius, FxCanvas.Ink, .58f * ending, .40f * ending, 1f);
+            for (int i = 0; i < 9; i++)
             {
-                float turn = i * .381966f;
-                float share = Mathf.Sqrt((i + .5f) / count);
-                float beat = Mathf.Repeat(s.age * (1.5f + Rand(i, 1)) + Rand(i, 2), 1f);
-                float tall = Mathf.Lerp(.22f, .62f, share * share) * (.55f + .45f * Mathf.Sin(beat * Mathf.PI)) * ending;
-                Vector3 at = s.patch.At(turn, radius * .95f * share, tall * .85f);
-                Vector3 up = new Vector3(.18f * Mathf.Sin(s.age * 5f + i), 1f, 0f);
-                fx.Along(FxShape.Flame, at, up, tall, tall * .52f, s.look.main, .95f, .75f);
-                fx.Along(FxShape.Flame, at - new Vector3(0f, tall * .28f, 0f), up, tall * .58f, tall * .30f, s.look.second, .95f, .5f);
+                fx.Flat(FxShape.Puff, s.patch.At(i * .381966f, radius * Mathf.Sqrt(i / 9f) * .75f, .003f), Rand(i, 70), radius * .28f, radius * .28f, i % 3 == 0 ? deep : FxCanvas.Ink, .55f * ending, 1f);
             }
-            for (int i = 0; i < 12; i++)
+            fx.Fill(s.patch, radius * .45f, radius, deep, .05f, .55f * ending, .9f);
+            float glow = (.80f + .12f * Mathf.Sin(s.age * 7f)) * ending;
+            fx.Flat(FxShape.Soft, s.patch.center, 0f, radius * .55f, radius * .55f, deep, glow, .6f);
+            fx.Flat(FxShape.Soft, s.patch.center, 0f, radius * .28f, radius * .28f, s.look.main, glow * .9f, .3f);
+            Embers(s, radius, ending);
+            AbilityCasts.Rim(fx, s.patch, radius, s.friend, true, TimeLeft(s), s.look.main, 1f);
+            if (s.look.prop != "")
+            {
+                view.ShowProp(s, s.look.prop, s.position, Quaternion.Euler(0f, s.state.id * 77f, 90f), 1.3f);
+                Smoke(s, ending);
+            }
+            // Clumps of fire crowd the edge, tall at the back of the shape and at the front alike; a few low ones burn inside.
+            int around = Mathf.Clamp(Mathf.RoundToInt(radius * 5f), 8, 30);
+            for (int i = 0; i < around; i++)
+            {
+                float turn = (i + .7f * Rand(i, 1)) / around;
+                Blaze(s, i, turn, radius * (.86f + .07f * Rand(i, 2)), (.26f + .30f * Rand(i, 3)) * ending);
+            }
+            int within = around / 3;
+            for (int i = 0; i < within; i++)
+            {
+                Blaze(s, i + 50, (i + Rand(i, 4)) / within, radius * (.40f + .28f * Rand(i, 8)), (.20f + .14f * Rand(i, 9)) * ending);
+            }
+            for (int i = 0; i < 16; i++)
             {
                 float t = Mathf.Repeat(s.age * .7f + Rand(i, 5), 1f);
                 Vector3 at = s.patch.At(Rand(i, 6) + t * .05f, radius * Mathf.Sqrt(Rand(i, 7)), .3f + 2f * t);
-                fx.Sprite(FxShape.Soft, at, .06f, 0f, s.look.second, (1f - t) * ending, .5f);
+                fx.Sprite(FxShape.Soft, at, .05f, 0f, s.look.second, (1f - t) * ending, .5f);
+            }
+        }
+
+        /// <summary>One clump of fire. Two mirrored pictures of it fade into each other, so it never stands still.</summary>
+        void Blaze(Shown s, int i, float turn, float distance, float tall)
+        {
+            Color outer = new Color(1f, .36f, .08f);
+            Color hot = new Color(1f, .82f, .38f);
+            Vector3 up = new Vector3(.12f * Mathf.Sin(s.age * 4f + i), 1f, 0f);
+            for (int k = 0; k < 2; k++)
+            {
+                float beat = Mathf.Repeat(s.age * (1.7f + .6f * Rand(i, 11)) + Rand(i, 12) + k * .5f, 1f);
+                float alpha = Mathf.Sin(beat * Mathf.PI);
+                float high = tall * (.75f + .45f * beat);
+                float wide = tall * 1.25f * (k == 0 ? 1f : -1f);
+                Vector3 at = s.patch.At(turn, distance, high * .90f);
+                fx.Along(FxShape.Blaze, at, up, high, wide, outer, alpha, .85f);
+                fx.Along(FxShape.Blaze, at - new Vector3(0f, high * .20f, 0f), up, high * .74f, wide * .80f, s.look.main, alpha, .75f);
+                fx.Along(FxShape.Blaze, at - new Vector3(0f, high * .42f, 0f), up, high * .44f, wide * .46f, hot, alpha, .5f);
+            }
+        }
+
+        /// <summary>Glowing cracks running out from the middle.</summary>
+        void Embers(Shown s, float radius, float ending)
+        {
+            const int Cracks = 13;
+            for (int i = 0; i < Cracks; i++)
+            {
+                float turn = (i + .6f * Rand(i, 61)) / Cracks;
+                float reach = radius * (.45f + .40f * Rand(i, 62));
+                float alpha = (.55f + .30f * Mathf.Sin(s.age * 5f + i * 2f)) * ending;
+                Vector3 before = s.patch.At(turn, radius * .10f, .045f);
+                for (int k = 1; k <= 5; k++)
+                {
+                    float share = k / 5f;
+                    Vector3 now = s.patch.At(turn + (Rand(i, 62 + k) - .5f) * .06f, reach * share, .045f);
+                    fx.Line(before, now, .05f * (1.3f - share), s.look.main, alpha * (1.15f - share), alpha * (.95f - share), .5f);
+                    before = now;
+                }
+            }
+        }
+
+        /// <summary>A thin plume off the spent canister.</summary>
+        void Smoke(Shown s, float ending)
+        {
+            Color grey = new Color(.46f, .42f, .42f);
+            for (int i = 0; i < 7; i++)
+            {
+                float t = Mathf.Repeat(s.age * .45f + i / 7f, 1f);
+                Vector3 at = s.position + new Vector3(.25f * Mathf.Sin(t * 4f + s.age), .2f + 1.7f * t, .10f * Mathf.Sin(t * 6f));
+                fx.Sprite(FxShape.Puff, at, .10f + .26f * t, t * 2f + i, grey, .42f * Mathf.Sin(t * Mathf.PI) * ending, .8f);
             }
         }
 

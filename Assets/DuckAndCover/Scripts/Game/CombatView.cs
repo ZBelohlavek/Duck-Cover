@@ -52,6 +52,12 @@ namespace DuckAndCover.Game
 
         public LocalPlayer Local => local;
 
+        /// <summary>Show a marked player's body through walls that stand at least <paramref name="nearer"/> metres in front of it, or stop.</summary>
+        public void Reveal(int playerId, bool on, float nearer)
+        {
+            if (bodies.TryGetValue(playerId, out var b) && b.view != null) b.view.Reveal(on, nearer);
+        }
+
         /// <summary>
         /// Where a player's feet are drawn right now: the local player's own body, or another player's
         /// body between state copies. False if they aren't shown.

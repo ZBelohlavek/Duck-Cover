@@ -81,6 +81,12 @@ namespace AbilityPreview
                 list.Add(With(All1(id, list), c => { c.id = id + "_own"; c.own = true; c.fov = 60f; }));
             list.Add(With(All1("vampire_sweep", list), c => { c.id = "vampire_aura"; c.upgrades = new[] { "vampire_blood_aura" }; c.enemy3Hero = "rigger"; c.seconds = 4f; }));
             list.Add(With(All1("lancer_slip", list), c => { c.id = "lancer_repulse"; c.upgrades = new[] { "lancer_repulse", "lancer_firewalk" }; c.enemyHero = "rigger"; c.enemy = new[] { -1.5f, 1.5f }; c.seconds = 3f; }));
+            // Lancer from the same side as the panels of his design sheet.
+            list.Add(With(All1("lancer_slip", list), c => { c.id = "lancer_slip_sheet"; c.aim = new[] { 1f, 1.5f, 0f }; c.camera = new[] { 3.2f, 1.25f, -6.6f }; c.look = new[] { 3.2f, 1f, 0f }; c.fov = 32f; }));
+            list.Add(With(All1("lancer_slip_sheet", list), c => { c.id = "lancer_slip_foe"; c.foe = true; }));
+            list.Add(With(All1("lancer_mark", list), c => { c.id = "lancer_mark_sheet"; c.own = true; c.fov = 50f; c.enemyHero = "bulwark"; c.enemy = new[] { -1.2f, 6f }; c.aim = new[] { -1.2f, 1.1f, 6f }; c.seconds = 6f;
+                c.walls = new[] { new[] { 1.8f, 1.7f, 5f, 2.6f, 3.4f, .8f } }; c.each = (s, t) => { if (t > .7f && t < 1.45f || t > 2.9f && t < 3.7f) { s.Walk(HeroHarness.B1, 1.7f, 0f); } s.FaceCaster(HeroHarness.B1); }; }));
+            list.Add(With(All1("lancer_firebomb", list), c => { c.id = "lancer_firebomb_sheet"; c.enemyHero = ""; c.camera = new[] { 8.5f, 6f, 1.5f }; c.look = new[] { 0f, .2f, 5.4f }; c.fov = 44f; c.each = null; c.seconds = 6f; }));
             return list;
         }
 

@@ -7,7 +7,7 @@ namespace DuckAndCover.Game
     {
         Soft, Solid, Beam, Puff, Plus, Flame, Glint, Bat,
         Leaf, Shard, Drop, Mute, Mark, Shield, Chevron, Hidden,
-        Mushroom, Star, Broken, Skull, Tooth,
+        Mushroom, Star, Broken, Skull, Tooth, Blaze,
     }
 
     /// <summary>Draws the sheet of shapes in code, once. Each cell is a mask: white where the shape is.</summary>
@@ -159,10 +159,33 @@ namespace DuckAndCover.Game
                     float teeth = y < -.45f ? Mathf.Abs(side - .13f) - .035f : 1f;
                     return Edge(Mathf.Min(Mathf.Max(head, jaw), Mathf.Min(eyes, teeth)), .04f);
                 }
+                case FxShape.Blaze:
+                {
+                    // A clump of fire: tongues of different heights on one base, all pulled the same way at the top.
+                    float up = (y + .92f) / 1.84f;
+                    float pulled = x + .16f * Mathf.Sin(up * 5f + 1.2f) * up - .10f * up * up;
+                    float inside = Tongue(pulled, up, -.58f, .20f, .42f);
+                    inside = Mathf.Max(inside, Tongue(pulled, up, -.30f, .24f, .78f));
+                    inside = Mathf.Max(inside, Tongue(pulled, up, .04f, .28f, 1f));
+                    inside = Mathf.Max(inside, Tongue(pulled, up, .36f, .22f, .66f));
+                    inside = Mathf.Max(inside, Tongue(pulled, up, .62f, .17f, .36f));
+                    return Edge(inside, .10f) * Mathf.Clamp01(up * 6f);
+                }
                 case FxShape.Tooth:
                     return Edge(Inside(ToothOutline, side, y), .05f);
             }
             return 0f;
+        }
+
+        /// <summary>One tongue of fire: round at the foot, a thin tip at its own height.</summary>
+        static float Tongue(float x, float up, float middle, float half, float height)
+        {
+            float t = up / height;
+            if (t < 0f || t > 1f)
+            {
+                return -1f;
+            }
+            return half * Mathf.Pow(1f - t, .85f) * Mathf.Clamp01(.20f + t * 4f) * 1.15f - Mathf.Abs(x - middle);
         }
 
         static float Edge(float inside, float soft)

@@ -36,6 +36,28 @@ function noise(size, base, spread, spots) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+// What Resources/AbilityFx/AbilityReveal.shader does: a clear body with a bright rim, only where something is in front.
+const reveal = () => new THREE.ShaderMaterial({ uniforms: { middle: { value: 0 } }, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
+  vertexShader: `varying vec3 n; varying vec3 e; uniform float middle;
+  #include <common>
+  #include <skinning_pars_vertex>
+  void main(){
+    #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    vec4 view = modelViewMatrix * vec4(transformed, 1.);
+    n = normalMatrix * objectNormal; e = -view.xyz;
+    gl_Position = projectionMatrix * view;
+    vec4 near = projectionMatrix * vec4(view.xy, min(middle, -.05), 1.);
+    gl_Position.z = near.z / near.w * gl_Position.w;
+  }`,
+  fragmentShader: `varying vec3 n; varying vec3 e;
+  vec3 lin(vec3 s){ return pow(s, vec3(2.2)); }
+  void main(){ float r = smoothstep(.55, .95, 1. - clamp(dot(normalize(n), normalize(e)), 0., 1.));
+    gl_FragColor = mix(vec4(lin(vec3(.45, .62, 1.)), .16), vec4(lin(vec3(.62, .93, 1.)), .95), r); }` });
+
 const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(.5, 20, 14), tube = new THREE.CylinderGeometry(.5, .5, 2, 28);
 const shapes = { '#Cube': box, '#Sphere': ball, '#Cylinder': tube };
 const fxShader = { vertexShader: `attribute vec4 tint; varying vec4 c; varying vec2 u;
@@ -78,6 +100,14 @@ window.load = async (url) => {
     const root = new THREE.Group(), model = clone(gltf.scene);
     model.scale.multiplyScalar(HERO_SCALE); root.add(model); scene.add(root);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; o.material.metalness = 0; o.material.vertexColors = false; o.material.side = THREE.DoubleSide; } });
+    const glass = [], solid = [], clear = reveal();
+    model.traverse(o => { if (o.isMesh) solid.push(o); });
+    for (const o of solid) {
+      const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, clear) : new THREE.Mesh(o.geometry, clear);
+      g.position.copy(o.position); g.quaternion.copy(o.quaternion); g.scale.copy(o.scale);
+      o.parent.add(g); if (o.isSkinnedMesh) g.bind(o.skeleton, o.bindMatrix);
+      g.frustumCulled = false; g.renderOrder = 15; g.visible = false; glass.push(g);
+    }
     const mixer = new THREE.AnimationMixer(model), actions = {};
     for (const a of gltf.animations) actions[a.name] = mixer.clipAction(a);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(1.06, .15), new THREE.MeshBasicMaterial({ color: 0x0a0d14, fog: false }));
@@ -86,7 +116,7 @@ window.load = async (url) => {
     let hips = null; model.traverse(o => { if (!hips && o.isBone && /hip|pelvis/i.test(o.name)) hips = o; });
     root.updateMatrixWorld(true);
     const rest = hips ? hips.getWorldPosition(new THREE.Vector3()).applyMatrix4(root.matrixWorld.clone().invert()) : null;
-    bodies[b.id] = { hips, rest, root, model, mixer, actions, back, bar };
+    bodies[b.id] = { glass, hips, rest, root, model, mixer, actions, back, bar };
   }
   pool = []; dynamic = {}; meshes = {};
   textures = await Promise.all(clip.textures.map(async t => {
@@ -131,6 +161,8 @@ window.frame = (i, quality = .9) => {
       const p = s.hips.getWorldPosition(new THREE.Vector3());
       s.model.position.set(s.rest.x - p.x, b.y > .05 ? s.rest.y - p.y : 0, s.rest.z - p.z);
     }
+    for (const g of s.glass) g.visible = !!b.revealed;
+    if (s.glass.length) { camera.updateMatrixWorld(); s.glass[0].material.uniforms.middle.value = new THREE.Vector3(b.x, b.y + 1.1, -b.z).applyMatrix4(camera.matrixWorldInverse).z + b.revealed; }
     s.root.visible = b.seen; s.root.position.set(b.x, b.y, -b.z); s.root.rotation.y = Math.PI - b.yaw * Math.PI / 180;
     for (const m of [s.back, s.bar]) { m.visible = b.seen; m.quaternion.copy(camera.quaternion); m.position.set(b.x, b.y + 2.12, -b.z); }
     s.bar.scale.x = Math.max(.001, b.health);

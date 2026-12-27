@@ -25,6 +25,7 @@ namespace DuckAndCover.Game
         private readonly FxCanvas fx;
         /// <summary>Drawn over walls.</summary>
         private readonly FxCanvas over;
+        private bool revealed;
         private readonly List<Badge> badges = new List<Badge>();
         private float clock;
 
@@ -48,8 +49,10 @@ namespace DuckAndCover.Game
             {
                 return;
             }
+            revealed = false;
             if (unit.stealthed && !friend)
             {
+                CombatView.Instance.Reveal(unit.playerId, false, 0f);
                 Shimmer(chest);
                 return;
             }
@@ -73,7 +76,8 @@ namespace DuckAndCover.Game
             {
                 badges.Add(new Badge { shape = FxShape.Plus, color = AbilityLooks.Heal, left = 1f });
             }
-            Badges(chest + new Vector3(0f, BadgeHeight, 0f));
+            CombatView.Instance.Reveal(unit.playerId, revealed, revealed ? InFront(chest) : 0f);
+            Badges(chest + new Vector3(0f, BadgeHeight, 0f), revealed ? over : fx);
         }
 
         static float Rand(int a, int b)
@@ -85,7 +89,7 @@ namespace DuckAndCover.Game
         // Badges
         // ============================================================================
 
-        void Badges(Vector3 at)
+        void Badges(Vector3 at, FxCanvas on)
         {
             if (badges.Count == 0)
             {
@@ -97,14 +101,14 @@ namespace DuckAndCover.Game
             Vector3 place = at + new Vector3(0f, size, 0f) - fx.Right * (gap * (badges.Count - 1) * .5f);
             foreach (Badge badge in badges)
             {
-                Plate(place, size, badge);
-                fx.Sprite(badge.shape, place, size * .66f, 0f, badge.color, 1f, 1f);
+                Plate(on, place, size, badge);
+                on.Sprite(badge.shape, place, size * .66f, 0f, badge.color, 1f, 1f);
                 place += fx.Right * gap;
             }
         }
 
         /// <summary>The dark plate behind a badge, with a rim that runs down.</summary>
-        void Plate(Vector3 at, float size, Badge badge)
+        void Plate(FxCanvas on, Vector3 at, float size, Badge badge)
         {
             int sides = badge.harmful ? 4 : 24;
             Color rim = badge.harmful ? AbilityLooks.Foe : AbilityLooks.Heal;
@@ -112,7 +116,7 @@ namespace DuckAndCover.Game
             Color32 dark = FxCanvas.Tint(FxCanvas.Ink, .88f, 1f);
             for (int i = 0; i < sides; i += 2)
             {
-                fx.Quad(at, Corner(at, reach, i, sides), Corner(at, reach, i + 1, sides), Corner(at, reach, i + 2, sides), FxShape.Solid, dark, dark);
+                on.Quad(at, Corner(at, reach, i, sides), Corner(at, reach, i + 1, sides), Corner(at, reach, i + 2, sides), FxShape.Solid, dark, dark);
             }
             const int Pieces = 24;
             for (int i = 0; i < Pieces; i++)
@@ -120,7 +124,7 @@ namespace DuckAndCover.Game
                 float a = (float)i / Pieces;
                 float b = (float)(i + 1) / Pieces;
                 float alpha = a < badge.left ? 1f : .25f;
-                fx.Line(OnPlate(at, reach, a, sides), OnPlate(at, reach, b, sides), size * .13f, rim, alpha, alpha, 1f);
+                on.Line(OnPlate(at, reach, a, sides), OnPlate(at, reach, b, sides), size * .13f, rim, alpha, alpha, 1f);
             }
         }
 
@@ -146,10 +150,8 @@ namespace DuckAndCover.Game
             switch (look.body)
             {
                 case "mark":
-                    if (!friend)
-                    {
-                        SeenThroughWalls(chest, look.main);
-                    }
+                    // In the open they look as always, with the badge; behind cover their body shows as glass.
+                    revealed = !friend;
                     break;
                 case "stun":
                     Stars(chest, look.main);
@@ -212,18 +214,19 @@ namespace DuckAndCover.Game
             return GroundPatch.Flat(chest - new Vector3(0f, 1.1f, 0f), radius);
         }
 
-        /// <summary>A marked enemy, for the team that marked them: a sight on the body, and the whole figure while a wall is in the way.</summary>
-        void SeenThroughWalls(Vector3 chest, Color color)
+        /// <summary>
+        /// How far in front of a marked body something has to stand to count as cover: the size of a body, so it
+        /// is never hidden by itself, or less when a thin wall is closer than that.
+        /// </summary>
+        float InFront(Vector3 chest)
         {
+            const float BodyDepth = 1f;
             Vector3 way = chest - fx.Eye;
-            bool hidden = Physics.Raycast(fx.Eye, way.normalized, out RaycastHit _, way.magnitude, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore);
-            if (hidden)
+            if (Physics.Raycast(fx.Eye, way.normalized, out RaycastHit hit, way.magnitude, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore))
             {
-                over.Figure(chest - new Vector3(0f, 1.1f, 0f), .028f, color, .95f, .30f);
+                return Mathf.Clamp(way.magnitude - hit.distance - .05f, .05f, BodyDepth);
             }
-            float pulse = .60f + .05f * Mathf.Sin(clock * 6f);
-            over.Sprite(FxShape.Mark, chest, pulse * 1.08f, 0f, FxCanvas.Ink, .5f, 1f);
-            over.Sprite(FxShape.Mark, chest, pulse, 0f, color, .95f, 1f);
+            return BodyDepth;
         }
 
         void Stars(Vector3 chest, Color color)

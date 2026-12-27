@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DuckAndCover.Core;
 using UnityEngine;
 
@@ -18,6 +19,8 @@ namespace DuckAndCover.Game
 
         Transform figure;
         OverheadBar bar;
+        Material glassMaterial;
+        readonly List<GameObject> glass = new List<GameObject>();
         float crouchScale = 1f;
 
         public static Color ColorFor(TeamId team) => team == TeamId.B ? TeamB : TeamA;
@@ -79,6 +82,37 @@ namespace DuckAndCover.Game
             if (figure.gameObject.activeSelf == !hidden) return;
             figure.gameObject.SetActive(!hidden);
             bar.gameObject.SetActive(!hidden);
+        }
+
+        /// <summary>
+        /// A second copy of the body, made the first time it is needed, that shows only where something hides
+        /// the real one: how a marked enemy is seen through walls.
+        /// </summary>
+        public void Reveal(bool on, float nearer)
+        {
+            if (glass.Count == 0)
+            {
+                if (!on) return;
+                var shader = Resources.Load<Shader>(AbilityLooks.Folder + "AbilityReveal");
+                if (shader == null) { Debug.LogError("Duck and Cover: the shader AbilityReveal is missing from Resources/" + AbilityLooks.Folder); return; }
+                glassMaterial = new Material(shader) { name = "AbilityReveal" };
+                foreach (var solid in figure.GetComponentsInChildren<MeshFilter>())
+                {
+                    var copy = new GameObject("Reveal");
+                    copy.layer = solid.gameObject.layer;
+                    copy.transform.SetParent(solid.transform, false);
+                    copy.AddComponent<MeshFilter>().sharedMesh = solid.sharedMesh;
+                    var rend = copy.AddComponent<MeshRenderer>();
+                    rend.sharedMaterial = glassMaterial;
+                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    rend.receiveShadows = false;
+                    glass.Add(copy);
+                }
+            }
+            if (glass.Count == 0) return;
+            if (on) glassMaterial.SetFloat("_Nearer", nearer);
+            if (glass[0].activeSelf == on) return;
+            foreach (var copy in glass) copy.SetActive(on);
         }
 
         /// <summary>

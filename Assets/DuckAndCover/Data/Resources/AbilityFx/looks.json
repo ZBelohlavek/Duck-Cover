@@ -26,7 +26,7 @@
     {"id": "vampire_sweep", "style": "sweep", "color": "DB1A38", "accent": "FF6A7C", "prop": ""}
   ],
   "objects": [
-    {"id": "lancer_fire", "style": "fire", "color": "FF842F", "accent": "FFE6B0", "prop": ""},
+    {"id": "lancer_fire", "style": "fire", "color": "FF842F", "accent": "FFE6B0", "prop": "AbilityFirebomb"},
     {"id": "lancer_firewalk", "style": "fire", "color": "FF842F", "accent": "FFE6B0", "prop": ""},
     {"id": "bulwark_rampart", "style": "shield", "color": "FF5C4D", "accent": "EBF5FA", "prop": ""},
     {"id": "bulwark_bulkhead", "style": "wall", "color": "FF5C4D", "accent": "EBF5FA", "prop": ""},

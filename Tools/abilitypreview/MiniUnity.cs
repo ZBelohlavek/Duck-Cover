@@ -136,6 +136,7 @@ namespace UnityEngine
         public static float Exp(float f) => MathF.Exp(f);
         public static float Pow(float f, float p) => MathF.Pow(f, p);
         public static float Sin(float f) => MathF.Sin(f);
+        public static float Tan(float f) => MathF.Tan(f);
         public static float Cos(float f) => MathF.Cos(f);
         public static float Atan2(float y, float x) => MathF.Atan2(y, x);
         public static float Sqrt(float f) => MathF.Sqrt(f);
@@ -374,7 +375,7 @@ namespace UnityEngine
 
     public static class Time { public static float deltaTime, time; }
 
-    public class Camera : Behaviour { public static Camera main; }
+    public class Camera : Behaviour { public static Camera main; public float fieldOfView = 60f, aspect = 16f / 9f; }
 
     public enum QueryTriggerInteraction { UseGlobal, Ignore, Collide }
     public struct RaycastHit { public Vector3 point, normal; public float distance; }
