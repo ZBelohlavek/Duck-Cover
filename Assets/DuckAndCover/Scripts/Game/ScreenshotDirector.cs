@@ -55,6 +55,7 @@ namespace DuckAndCover.Game
             new Shot("11b-war-leap", DummyWarLeaps, 1.4f),
             new Shot("11c-bolete", DummyPlaysBolete, 1.4f),
             new Shot("11d-vampire", DummyVampireGrabs, 1.0f),
+            new Shot("11e-crimson-sweep", DummyVampireSweeps, 0.25f),
             new Shot("12-hero-hud", LevelUpAndLook, 1.2f),
             new Shot("12b-bars", AllyAndEnemyBars, 0.8f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.
@@ -539,6 +540,23 @@ namespace DuckAndCover.Game
             CombatView.Instance.StartCoroutine(GrabThenThrow(runner, vampire, me));
             CombatView.Instance.StartCoroutine(Expect(() => runner.Combat.Damage.Unit(me) != null && runner.Combat.Damage.Unit(me).HasStatus("vampire_drained"), 0.9f,
                 "the player drained by Grasping Claw"));
+        }
+
+        /// <summary>The vampire beside the player slashes, seen from the side while the slash is out.</summary>
+        static void DummyVampireSweeps()
+        {
+            var runner = SessionRunner.Instance;
+            if (runner == null || runner.Client == null) return;
+            int vampire = CombatServer.FirstDummyId + 2, me = runner.Client.PlayerId;
+            var from = runner.Combat.Movement.Motion(vampire);
+            var mine = runner.Combat.Movement.Motion(me);
+            if (from == null || mine == null) return;
+            var unit = runner.Combat.Damage.Unit(me);
+            if (unit != null) unit.health = runner.Combat.Damage.MaxHealth(me); // the darts have taken their share
+            Vector3 ahead = new Vector3(mine.position.x - from.position.x, 0f, mine.position.z - from.position.z).normalized;
+            Vector3 mid = from.position.ToVector3() + ahead * 2.5f;
+            WatchFrom(mid - ahead * 6f + Vector3.up * 5f, mid + Vector3.up);
+            if (!DummyCast(runner, vampire, 2, me, 0f)) Debug.LogError("Duck and Cover: the capture's vampire could not use Crimson Sweep.");
         }
 
         /// <summary>

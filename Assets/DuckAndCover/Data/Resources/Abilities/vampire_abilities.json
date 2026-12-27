@@ -85,7 +85,7 @@
     {
       "id": "vampire_sweep",
       "displayName": "Crimson Sweep",
-      "description": "Rake your claws through everyone in a 120 degree arc up to 5 m in front of you: 50 damage each, and you heal for 40% of the damage dealt. Cooldown 16 s.",
+      "description": "Send a crimson slash 5 m out across a 120 degree arc. It cuts everyone between you and its edge: 50 damage each, and you heal for 40% of the damage dealt. Cooldown 16 s.",
       "cooldown": 16,
       "targeting": {
         "shape": "arc",

@@ -8,7 +8,7 @@ namespace DuckAndCover.Game
     /// Draws what abilities do, from what the server sends (WP11): the objects heroes place
     /// (barriers and gates as walls in the owner's team colour, fields as discs on the ground, mines,
     /// sentries, drones as balls; shields and drones that ride on a hero follow the body drawn here), a flash where an ability lands (a disc for areas, a beam for rays), wind-ups, and
-    /// mines going off, and hooks (Nocturne's Grasping Claw) flying out on a tether and dragging in who they caught. Placeholder art; it decides nothing.
+    /// mines going off, and hooks (Nocturne's Grasping Claw) flying out on a tether and dragging in who they caught, and the slash of his Crimson Sweep. Placeholder art; it decides nothing.
     ///
     /// Walls get a collider on the players' layer, so this machine's player bumps into them while the
     /// map's rays (<see cref="PhysicsWorld"/>) skip them: the rules keep their own copy for shots.
@@ -48,6 +48,8 @@ namespace DuckAndCover.Game
             placed.Clear();
             foreach (var h in hooks.Values) if (h.go != null) Destroy(h.go);
             hooks.Clear();
+            foreach (var s in slashes) if (s.go != null) Destroy(s.go);
+            slashes.Clear();
             if (client != null) client.Events.Subscribe(OnEvent);
         }
 
@@ -59,6 +61,7 @@ namespace DuckAndCover.Game
             var state = snapshot == null ? null : snapshot.abilities;
             if (state == null) return;
             DrawHooks(Time.deltaTime);
+            DrawSlashes(Time.deltaTime);
 
             scratch.Clear();
             scratch.AddRange(placed.Keys);
@@ -353,6 +356,85 @@ namespace DuckAndCover.Game
             return false;
         }
 
+        // ---- Slashes ----
+
+        const string CrimsonSweep = "vampire_sweep";
+        /// <summary>
+        /// The slash starts at his right and is this much later at his left, takes this long to reach its edge,
+        /// and thins out there over this long. Its damage is dealt when he swings, so it has to be quick.
+        /// </summary>
+        const float SlashAcrossSeconds = 0.1f, SlashOutSeconds = 0.18f, SlashFadeSeconds = 0.2f;
+        const float SlashStartMetres = 0.8f;
+        const int SlashPieces = 16;
+        static readonly float[] ClawHeights = { -0.75f, -0.5f, -0.25f }; // from the eyes: three claws, chest high
+
+        sealed class Slash
+        {
+            public GameObject go;
+            public Transform[] pieces;
+            /// <summary>How far each step across the arc gets before the slash's edge or a wall.</summary>
+            public float[] reach;
+            public float halfArc, age;
+        }
+
+        readonly List<Slash> slashes = new List<Slash>();
+
+        /// <summary>A crimson slash over the arc the sweep damages (its reach and width with talents applied).</summary>
+        void ThrowSlash(AbilityUsedEvent used, TargetingDef t)
+        {
+            Vector3 flat = used.aimDirection.ToVector3();
+            flat.y = 0f;
+            flat = flat.sqrMagnitude < 1e-6f ? Vector3.forward : flat.normalized;
+            var root = new GameObject("Slash " + used.playerId);
+            root.transform.SetParent(transform, false);
+            root.transform.SetPositionAndRotation(used.aimOrigin.ToVector3(), Quaternion.LookRotation(flat));
+            var s = new Slash { go = root, halfArc = t.spreadDegrees * 0.5f, reach = new float[SlashPieces], pieces = new Transform[SlashPieces * ClawHeights.Length] };
+            for (int i = 0; i < SlashPieces; i++)
+            {
+                Vector3 dir = root.transform.rotation * (SlashTurn(s, i) * Vector3.forward);
+                s.reach[i] = Physics.Raycast(root.transform.position, dir, out RaycastHit wall, t.range, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore) ? wall.distance : t.range;
+                for (int c = 0; c < ClawHeights.Length; c++)
+                    s.pieces[i * ClawHeights.Length + c] = Paint.Block(root.transform, "Claw" + c, Vector3.zero, Vector3.one, c == 1 ? ClawColor : TetherColor, false).transform;
+            }
+            slashes.Add(s);
+            PlaceSlash(s);
+        }
+
+        /// <summary>The direction of a step across the arc: from his right (positive turn) to his left, the way his arm swings.</summary>
+        static Quaternion SlashTurn(Slash s, int step) => Quaternion.Euler(0f, Mathf.Lerp(s.halfArc, -s.halfArc, (step + 0.5f) / SlashPieces), 0f);
+
+        void DrawSlashes(float dt)
+        {
+            for (int i = slashes.Count - 1; i >= 0; i--)
+            {
+                var s = slashes[i];
+                s.age += dt;
+                if (s.age < SlashAcrossSeconds + SlashOutSeconds + SlashFadeSeconds) { PlaceSlash(s); continue; }
+                Destroy(s.go);
+                slashes.RemoveAt(i);
+            }
+        }
+
+        void PlaceSlash(Slash s)
+        {
+            for (int i = 0; i < SlashPieces; i++)
+            {
+                float t = s.age - SlashAcrossSeconds * i / (SlashPieces - 1);
+                float at = Mathf.Lerp(Mathf.Min(SlashStartMetres, s.reach[i]), s.reach[i], Mathf.Clamp01(t / SlashOutSeconds));
+                float thin = 1f - Mathf.Clamp01((t - SlashOutSeconds) / SlashFadeSeconds);
+                float width = 2f * at * s.halfArc * Mathf.Deg2Rad / SlashPieces * 1.1f;
+                var turn = SlashTurn(s, i);
+                for (int c = 0; c < ClawHeights.Length; c++)
+                {
+                    var p = s.pieces[i * ClawHeights.Length + c];
+                    p.gameObject.SetActive(t >= 0f && thin > 0f);
+                    p.localPosition = turn * (Vector3.forward * at) + Vector3.up * ClawHeights[c];
+                    p.localRotation = turn;
+                    p.localScale = new Vector3(width, 0.09f * thin, 0.3f * thin);
+                }
+            }
+        }
+
         // ---- Flashes ----
 
         void OnEvent(GameEvent e)
@@ -412,7 +494,8 @@ namespace DuckAndCover.Game
             Color color = Color.Lerp(TeamColorOf(used.playerId), Color.white, 0.35f);
             var t = def.targeting;
 
-            if (t.shape == Shapes.Sphere)
+            if (def.id == CrimsonSweep) ThrowSlash(used, t);
+            else if (t.shape == Shapes.Sphere)
             {
                 float scale = unit == null ? 1f : Mathf.Max(0f, unit.stats.Get(StatIds.AbilityRadius));
                 float r = Mathf.Max(0.3f, t.radius * scale);

@@ -284,6 +284,17 @@ static class VampireKitTests
         Check.Near(100f + 100f * 0.4f, h.Health(A1), "he heals 40% of the 100 dealt", 0.01f);
         Check.Equal(0, h.Abilities.State.objects.Count, "no aura without the talent");
 
+        // Everyone from right in front of him to its edge is hit, one behind another.
+        var line = new HeroHarness(new System.Collections.Generic.Dictionary<int, string> { [A1] = "vampire", [B1] = "bulwark", [B2] = "rigger" });
+        line.Place(A1, 0f, 0f);
+        line.Place(B1, 0f, 1f);
+        line.Place(B2, 0f, 5f);
+        line.Tick();
+        b1 = line.Health(B1); b2 = line.Health(B2);
+        Check.True(line.Use(A1, Sweep, Ahead).IsAccepted, "Crimson Sweep");
+        Check.Near(b1 - 50f, line.Health(B1), "50 to the one at 1 m", 0.01f);
+        Check.Near(b2 - 50f, line.Health(B2), "and to the one behind, at 5 m", 0.01f);
+
         var miss = Duel(3f);
         miss.Place(B1, 3f, -0.5f); // beside and a little behind: outside the arc
         miss.Tick();

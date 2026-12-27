@@ -246,7 +246,8 @@ steals their health and sweeps through a crowd to heal. Nocturne is a working na
   cleanse (Mender's Purge) ends both. Cooldown 14 s.
 - **F: Bat Swarm.** Burst into a cloud of bats and fly 7 m along your aim. For half a second he takes no damage and
   enemies can't put harmful effects on him. Cooldown 13 s.
-- **X: Crimson Sweep.** Rake the claws through everyone within 5 m in a 120 degree arc in front of him: 50 damage each,
+- **X: Crimson Sweep.** A crimson slash flies 5 m out from him across a 120 degree arc, right to left like his arm. It
+  cuts everyone between him and its edge, bodies don't shield each other, and walls stop it: 50 damage each,
   and he heals for 40% of the damage dealt. Cooldown 16 s.
 
 No ability kills a full-health hero on its own. The only kill is Executioner (right path), which finishes off
