@@ -38,7 +38,7 @@ static class AbilityRulesTests
     /// <summary>Every playable hero (the test hero left out).</summary>
     public static List<HeroDef> Roster() => Catalog().heroes.Where(h => h != null && !h.id.StartsWith("test")).ToList();
 
-    static float LowestMaxHealth(out string heroId)
+    internal static float LowestMaxHealth(out string heroId)
     {
         var r = Ruleset.Default;
         var lowest = Roster().OrderBy(h => h.maxHealth > 0f ? h.maxHealth : r.defaultMaxHealth).ThenBy(h => h.id, StringComparer.Ordinal).First();

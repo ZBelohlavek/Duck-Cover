@@ -79,6 +79,7 @@ namespace DuckAndCover.Game
             gameObject.AddComponent<AbilityView>(); // what abilities do (WP11)
             gameObject.AddComponent<FlagView>(); // the Flag Rush flag (WP21)
             gameObject.AddComponent<UnitView>(); // minions, camp guards and Bastion bars (WP19)
+            gameObject.AddComponent<GuardAttackView>(); // camp guards' tells and shots, Rootjaw's slam
         }
 
         void OnDestroy()

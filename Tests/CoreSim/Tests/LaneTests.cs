@@ -358,7 +358,7 @@ static class LaneTests
         var h = new LaneHarness(camps, waves: false);
         string[] Kinds(string id) => h.L.State.Camp(id).guardIds.Select(g => h.H.Combat.Units.Unit(g).typeId).OrderBy(k => k).ToArray();
         Check.True(Kinds("spd").SequenceEqual(new[] { LaneRuleset.CampRunner, LaneRuleset.CampRunner }), "Speed: a pair of Reedrunners");
-        Check.True(Kinds("exp").All(k => k == LaneRuleset.CampHusk) && Kinds("exp").Length == 2, "Experience: corrupted Scrappers");
+        Check.True(Kinds("exp").All(k => k == LaneRuleset.CampHusk) && Kinds("exp").Length == 3, "Experience: three corrupted Scrappers");
         Check.True(Kinds("dmg").SequenceEqual(new[] { LaneRuleset.CampBrute, LaneRuleset.CampGuard, LaneRuleset.CampGuard }), "Damage: a Mossback and two Thornbacks");
         Check.True(Kinds("jugg").SequenceEqual(new[] { LaneRuleset.CampBoss }), "Juggernaut: one Rootjaw");
         Check.Near(3600f, h.H.Health(h.L.State.Camp("jugg").guardIds[0]), "the boss is as tough as the four brutes it replaces");
@@ -370,7 +370,7 @@ static class LaneTests
         var camps = new List<CampDef> { Camp("exp_a", CampKind.Experience, 60f, -40f, TeamId.A) };
         var h = new LaneHarness(camps, waves: false);
         var c = h.L.State.Camp("exp_a");
-        Check.Equal(2, c.guardIds.Length, "two guards placed around the pad");
+        Check.Equal(3, c.guardIds.Length, "three guards placed around the pad");
         Check.True(c.guardIds.All(g => h.H.Combat.Damage.TeamOf(g) == TeamId.None), "neutral");
 
         h.H.NoShield(CombatHarness.A1);
@@ -405,7 +405,7 @@ static class LaneTests
         Check.Equal(CampPhase.Resting, c.phase, "resting");
         h.Run(1.1f);
         Check.Equal(CampPhase.Guarded, c.phase, "guards back after 2 minutes");
-        Check.Equal(2, c.guardIds.Count(g => h.H.Combat.Units.IsAlive(g)), "two fresh guards");
+        Check.Equal(3, c.guardIds.Count(g => h.H.Combat.Units.IsAlive(g)), "three fresh guards");
     }
 
     [Test]
@@ -469,7 +469,7 @@ static class LaneTests
         var h = new LaneHarness(camps, waves: false, progression: true);
         var c = h.L.State.Camp("exp_a");
         h.H.Combat.Damage.Damage(CombatHarness.A2, c.guardIds[0], 5000f, "test"); // A2 helps from range
-        h.H.Combat.Damage.Damage(CombatHarness.A1, c.guardIds[1], 5000f, "test");
+        for (int i = 1; i < c.guardIds.Length; i++) h.H.Combat.Damage.Damage(CombatHarness.A1, c.guardIds[i], 5000f, "test");
         h.Tick();
         h.H.Forget();
         Hold(h, "exp_a", 5.1f, CombatHarness.A1);

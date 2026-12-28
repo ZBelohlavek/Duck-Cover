@@ -34,6 +34,8 @@ namespace DuckAndCover.Game
             public bool hasPose;
             public Vector3 from, to;
             public float yawFrom, yawTo;
+            /// <summary>Pitch in degrees and metres forward, for an attack's tell and follow-through.</summary>
+            public float lean, reach;
         }
 
         readonly Dictionary<int, Body> bodies = new Dictionary<int, Body>();
@@ -77,9 +79,36 @@ namespace DuckAndCover.Game
             {
                 if (b.root == null) continue;
                 b.root.transform.position = Vector3.Lerp(b.from, b.to, k);
-                if (b.figure != null) b.figure.localRotation = Quaternion.Euler(0f, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), 0f);
+                if (b.figure != null) Stand(b, k);
                 if (cam != null && b.bar != null) b.bar.rotation = Quaternion.LookRotation(b.bar.position - cam.transform.position);
             }
+        }
+
+        static void Stand(Body b, float k)
+        {
+            var facing = Quaternion.Euler(0f, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), 0f);
+            b.figure.localRotation = facing * Quaternion.Euler(b.lean, 0f, 0f);
+            b.figure.localPosition = facing * new Vector3(0f, 0f, b.reach);
+        }
+
+        /// <summary>Where a unit is drawn right now: its feet, facing and height. False if it isn't shown.</summary>
+        public bool Drawn(int unitId, out Vector3 feet, out float yaw, out float height)
+        {
+            feet = Vector3.zero;
+            yaw = height = 0f;
+            if (!bodies.TryGetValue(unitId, out var b) || b.root == null) return false;
+            feet = Vector3.Lerp(b.from, b.to, Blend);
+            yaw = Mathf.LerpAngle(b.yawFrom, b.yawTo, Blend);
+            height = b.height;
+            return true;
+        }
+
+        /// <summary>Tip a unit's figure forward (or back, below 0) and shift it along its facing, until told otherwise.</summary>
+        public void Lean(int unitId, float degrees, float forward)
+        {
+            if (!bodies.TryGetValue(unitId, out var b)) return;
+            b.lean = degrees;
+            b.reach = forward;
         }
 
         void OnSnapshot()

@@ -29,6 +29,7 @@ static class Program
         { "abilities", AbilityRulesTests.Report },
         { "lanestudy", LaneStudyTests.Report },
         { "waves", LaneTests.Report },
+        { "guards", GuardTests.Report },
         { "overrun", OverrunSim.Report },
         { "wavepace", WavePaceTests.Report },
         { "breakwater", BreakwaterTests.Report },

@@ -165,6 +165,20 @@ namespace DuckAndCover.Core
             return hit.kind == HitKind.Player && hit.playerId == targetId;
         }
 
+        /// <summary>
+        /// How far something a unit sent off flies from <paramref name="from"/> before map geometry or an enemy
+        /// barrier or gate stops it, up to <paramref name="len"/> metres. Bodies don't stop it.
+        /// </summary>
+        public float ClearFlight(int unitId, Vec3 from, Vec3 dir, float len)
+        {
+            if (len <= 0f) return 0f;
+            HitInfo hit;
+            bool stopped = world != null
+                ? world.RaycastFrom(unitId, from, dir, len, State.tick, out hit, id => true)
+                : geometry.Raycast(from, dir, len, State.tick, out hit) && hit.kind != HitKind.Player;
+            return stopped && hit.kind != HitKind.Nothing ? Math.Min(len, hit.distance) : len;
+        }
+
         void OnEvent(GameEvent e)
         {
             if (!(e is PushedEvent pushed) || !UnitIds.IsUnit(pushed.targetId)) return;

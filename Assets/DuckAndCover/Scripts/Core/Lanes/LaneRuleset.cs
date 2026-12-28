@@ -59,6 +59,26 @@ namespace DuckAndCover.Core
     }
 
     /// <summary>
+    /// How a camp guard delivers its hit. How hard, how often and how far are the unit kind's
+    /// (attackDamage, attackSeconds from one windup to the next, attackRange).
+    /// </summary>
+    [Serializable]
+    public class GuardAttackDef
+    {
+        /// <summary>The unit kind that attacks this way.</summary>
+        public string unit = "";
+        public string name = "";
+        /// <summary>Seconds between the guard's tell and letting go.</summary>
+        public float windupSeconds = 0.5f;
+        /// <summary>Metres a second the shot, or the wave of a close-up blow, travels.</summary>
+        public float shotSpeed = 20f;
+        /// <summary>Half its width in metres: it hits when it passes this close to the target's body.</summary>
+        public float halfWidth = 0.1f;
+
+        public GuardAttackDef Clone() => (GuardAttackDef)MemberwiseClone();
+    }
+
+    /// <summary>
     /// The numbers for lanes, waves and neutral camps (WP15): the minion kinds, how often waves leave
     /// and what they hold, how minions fight, and each camp kind's guards, timers and reward. All
     /// starting values from the approved Overrun plan, to tune in the balance pass.
@@ -82,6 +102,8 @@ namespace DuckAndCover.Core
         public const string AttackId = "minion_attack";
         /// <summary>The ability id of the Warden's shield.</summary>
         public const string WardenShieldId = "warden_shield";
+        /// <summary>The ability id of Rootjaw's slam.</summary>
+        public const string SlamId = "rootjaw_slam";
 
         // ---- Waves ----
         /// <summary>Seconds from the start of play to the first wave.</summary>
@@ -121,6 +143,50 @@ namespace DuckAndCover.Core
         public float guardLeash = 14f;
         /// <summary>Metres from the pad's centre for guards placed around it.</summary>
         public float guardRing = 2.5f;
+        /// <summary>A guard whose windup was broken off (target gone or behind cover) waits this long.</summary>
+        public float guardRetrySeconds = 0.25f;
+        /// <summary>When a fight starts, each guard of the camp begins this much later than the one before.</summary>
+        public float guardStaggerSeconds = 0.2f;
+        /// <summary>With nobody to fight for this long, a camp forgets who hurt it and Rootjaw's slam clock starts over.</summary>
+        public float guardForgetSeconds = 2.5f;
+        /// <summary>One entry per guard kind.</summary>
+        public GuardAttackDef[] guardAttacks =
+        {
+            new GuardAttackDef { unit = CampHusk, name = "Scrapshot", windupSeconds = 0.3f, shotSpeed = 24f, halfWidth = 0.1f },
+            new GuardAttackDef { unit = CampGuard, name = "Spine Flick", windupSeconds = 0.5f, shotSpeed = 18f, halfWidth = 0.15f },
+            new GuardAttackDef { unit = CampRunner, name = "Needle Rush", windupSeconds = 0.35f, shotSpeed = 22f, halfWidth = 0.3f },
+            new GuardAttackDef { unit = CampBrute, name = "Stone Hook", windupSeconds = 0.65f, shotSpeed = 16f, halfWidth = 0.6f },
+            new GuardAttackDef { unit = CampBoss, name = "Tusk Hook", windupSeconds = 0.6f, shotSpeed = 18f, halfWidth = 0.9f },
+        };
+
+        // ---- Rootjaw's slam ----
+        /// <summary>
+        /// To every hero in the pit. Below one ordinary Rootjaw hit (70), since area damage stays under
+        /// single-target damage. A suggestion: the slam is new, so there was no earlier number.
+        /// </summary>
+        public float slamDamage = 60f;
+        /// <summary>From the start of a fight to the first warning, and from one warning to the next.</summary>
+        public float slamFirstSeconds = 8f;
+        public float slamEverySeconds = 12f;
+        /// <summary>The shortest warning. A big pit gets longer: see <see cref="SlamWarning"/>.</summary>
+        public float slamWarningSeconds = 2f;
+        /// <summary>Time a hero is given to notice the warning before they run.</summary>
+        public float slamReactSeconds = 0.5f;
+        /// <summary>Rootjaw rests this long after a slam.</summary>
+        public float slamRecoverSeconds = 0.8f;
+        /// <summary>Heroes standing more than this far below the pit's floor are not in it.</summary>
+        public float pitDepth = 1f;
+
+        /// <summary>Seconds of warning for a pit: enough to sprint from its middle to its edge, never less than the shortest warning.</summary>
+        public float SlamWarning(float pitRadius, float sprintSpeed) =>
+            Math.Max(slamWarningSeconds, slamReactSeconds + pitRadius / Math.Max(0.1f, sprintSpeed));
+
+        /// <summary>How a guard kind attacks (a plain default for a kind with no entry).</summary>
+        public GuardAttackDef GuardAttack(string unit)
+        {
+            foreach (var a in guardAttacks) if (a.unit == unit) return a;
+            return new GuardAttackDef { unit = unit };
+        }
 
         /// <summary>Minion and guard kinds, given to the unit library when the lane rules start.</summary>
         public UnitDef[] units =
@@ -142,7 +208,7 @@ namespace DuckAndCover.Core
         {
             new CampKindDef { kind = CampKind.Juggernaut, guardType = CampBoss, guards = 1, captureSeconds = 5f, respawnSeconds = 240f },
             new CampKindDef { kind = CampKind.Damage, guardType = CampGuard, guardMix = new[] { CampBrute, CampGuard, CampGuard }, guards = 3, captureSeconds = 5f, respawnSeconds = 180f, boost = 0.10f, boostSeconds = 90f },
-            new CampKindDef { kind = CampKind.Experience, guardType = CampHusk, guards = 2, captureSeconds = 5f, respawnSeconds = 120f, experience = 150f },
+            new CampKindDef { kind = CampKind.Experience, guardType = CampHusk, guards = 3, captureSeconds = 5f, respawnSeconds = 120f, experience = 150f },
             new CampKindDef { kind = CampKind.Speed, guardType = CampRunner, guards = 2, captureSeconds = 5f, respawnSeconds = 90f, boost = 0.15f, boostSeconds = 60f },
         };
 
@@ -166,6 +232,7 @@ namespace DuckAndCover.Core
             c.steerAngles = (float[])(steerAngles ?? new float[0]).Clone();
             c.waveRows = Array.ConvertAll(waveRows ?? new WaveRow[0], r => new WaveRow(r.fromMinute, r.scrappers, r.wardens));
             c.units = Array.ConvertAll(units ?? new UnitDef[0], u => u.Clone());
+            c.guardAttacks = Array.ConvertAll(guardAttacks ?? new GuardAttackDef[0], a => a.Clone());
             c.camps = Array.ConvertAll(camps ?? new CampKindDef[0], k => k.Clone());
             return c;
         }
@@ -183,11 +250,22 @@ namespace DuckAndCover.Core
             if (waveSpacing <= 0f || lookAhead <= 0f || laneEndStop < 0f) e.Add("waveSpacing and lookAhead must be positive, laneEndStop not negative");
             if (wardenPulseSeconds <= 0f || wardenShield < 0f || wardenShieldSeconds <= 0f || wardenRadius < 0f) e.Add("Warden numbers are wrong");
             if (guardLeash <= 0f || guardRing < 0f) e.Add("guard numbers are wrong");
+            if (guardRetrySeconds < 0f || guardStaggerSeconds < 0f || guardForgetSeconds < 0f) e.Add("guard numbers are wrong");
+            if (slamDamage < 0f || slamFirstSeconds < 0f || slamWarningSeconds <= 0f || slamReactSeconds < 0f || slamRecoverSeconds < 0f || pitDepth < 0f || slamEverySeconds <= slamWarningSeconds + slamRecoverSeconds)
+                e.Add("slam numbers are wrong (a slam must be over before the next warning)");
 
             var lib = UnitLibrary.From(new UnitDataFile { units = units ?? new UnitDef[0] });
             e.AddRange(lib.Validate());
             foreach (var id in new[] { Scrapper, Warden, Juggernaut })
                 if (lib.Unit(id) == null) e.Add("units needs a '" + id + "' kind");
+
+            foreach (var a in guardAttacks ?? new GuardAttackDef[0])
+            {
+                var u = lib.Unit(a.unit);
+                if (u == null) e.Add("guardAttacks: unknown unit kind '" + a.unit + "'");
+                else if (a.windupSeconds < 0f || a.windupSeconds > u.attackSeconds || a.shotSpeed <= 0f || a.halfWidth < 0f)
+                    e.Add(a.unit + "'s attack: the windup must fit in its attackSeconds, with a positive shotSpeed");
+            }
 
             foreach (CampKind kind in Enum.GetValues(typeof(CampKind)))
             {

@@ -263,6 +263,7 @@ namespace DuckAndCover.Core
 
             // ---- Camps: seven ----
             m.camps.Add(Camp("Juggernaut", CampKind.Juggernaut, TeamId.None, P(-27f, ShelfHeight, 0f), 4f, 2f, 1)); // one boss
+            m.camps[0].pitRadius = 10f; // the ruin's floor round the boss; the shelf's edge, stairs and drop lie outside it
             foreach (var team in new[] { TeamId.A, TeamId.B })
             {
                 float s = team == TeamId.A ? 1f : -1f;
