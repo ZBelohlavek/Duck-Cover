@@ -50,6 +50,8 @@ namespace DuckAndCover.Core
         public Vec3 aimOrigin;
         public Vec3 aimDirection;
         public int castTick;
+        /// <summary>Where they stood when they cast it.</summary>
+        public Vec3 castFrom;
         /// <summary>A held ability (<see cref="AbilityDef.held"/>) is up: its object is <see cref="heldObjectId"/>.</summary>
         public bool raised;
         public int heldObjectId;

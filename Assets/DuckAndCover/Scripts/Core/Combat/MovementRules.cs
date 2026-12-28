@@ -18,6 +18,8 @@ namespace DuckAndCover.Core
         {
             public int playerId;
             public float metres;
+            /// <summary>Metres someone else's push still owes them (a hook's drag, a knockback), good even while stunned or rooted, and for how long.</summary>
+            public float shoved, shovedFor;
         }
 
         readonly MatchRules match;
@@ -84,11 +86,13 @@ namespace DuckAndCover.Core
             Vec3 delta = cmd.position - m.position;
             float flat = (float)Math.Sqrt(delta.x * delta.x + delta.z * delta.z);
             var allowance = AllowanceOf(cmd.playerId);
-            if (!CanMove(cmd.playerId) && flat > Rules.moveSlack) return Correct(m, "can't move while stunned or rooted");
+            bool held = !CanMove(cmd.playerId);
+            if (held && flat > allowance.shoved + Rules.moveSlack) return Correct(m, "can't move while stunned or rooted");
             if (flat > allowance.metres + Rules.moveSlack) return Correct(m, "moved too fast");
             if (delta.y > Rules.maxRisePerMove) return Correct(m, "rose too far");
 
             allowance.metres = Math.Max(0f, allowance.metres - flat);
+            allowance.shoved = Math.Max(0f, allowance.shoved - flat);
             m.position = cmd.position;
             m.velocity = cmd.velocity;
             m.yaw = cmd.yaw;
@@ -122,7 +126,11 @@ namespace DuckAndCover.Core
                     break;
                 case PushedEvent pushed:
                     if (UnitIds.IsUnit(pushed.targetId)) break; // units are moved by the server (UnitRules)
-                    AllowanceOf(pushed.targetId).metres += Math.Max(0f, pushed.distance);
+                    var room = AllowanceOf(pushed.targetId);
+                    room.metres += Math.Max(0f, pushed.distance);
+                    if (pushed.sourceId == pushed.targetId) break; // a dash doesn't get anyone out of a root
+                    room.shoved = Math.Max(0f, pushed.distance);
+                    room.shovedFor = pushed.seconds + Rules.shoveGraceSeconds;
                     break;
                 case PlayerLeftEvent left:
                     history.Forget(left.playerId);
@@ -205,6 +213,8 @@ namespace DuckAndCover.Core
         public void Tick(float dt)
         {
             TickFlights(dt);
+            foreach (var a in allowances)
+                if (a.shovedFor > 0f && (a.shovedFor -= dt) <= 0f) a.shoved = 0f;
             foreach (var m in motions)
             {
                 bool alive = State.IsAlive(m.playerId);

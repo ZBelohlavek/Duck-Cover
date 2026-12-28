@@ -15,6 +15,9 @@ namespace DuckAndCover.Game
     /// &lt;name&gt;_n.jpg. Binary meshes and JPEGs need no Git LFS. Glowing parts (trim lights, crystals) are
     /// flat colours that light themselves. Every piece is drawn only: nothing here has a collider.
     ///
+    /// Nocturne's flying claw (VampireClawOpen and VampireClawClosed, drawn by AbilityView) uses the same format:
+    /// fingers along z, origin in the palm.
+    ///
     /// Pieces are modelled in metres on their gameplay box, origin at the floor centre, length along x,
     /// depth along z. <see cref="Fit"/> stretches modules over a block's box so the drawing never leaves
     /// the collider. When a piece is missing, <see cref="Has"/> is false and callers keep the code-made look.

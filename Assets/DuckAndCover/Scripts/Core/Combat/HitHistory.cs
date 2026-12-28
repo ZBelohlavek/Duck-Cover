@@ -183,7 +183,8 @@ namespace DuckAndCover.Core
         public bool Raycast(Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit) => RaycastFrom(-1, origin, dir, max, tick, out hit);
 
         /// <summary>An ability's ray, judged like the caster's shots.</summary>
-        public bool RaycastFor(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit) => RaycastFrom(casterId, origin, dir, max, tick, out hit);
+        public bool RaycastFor(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit, Func<int, bool> passThrough = null) =>
+            RaycastFrom(casterId, origin, dir, max, tick, out hit, passThrough);
 
         public int[] PlayersInZone(ZoneId zone) => geometry.PlayersInZone(zone);
 

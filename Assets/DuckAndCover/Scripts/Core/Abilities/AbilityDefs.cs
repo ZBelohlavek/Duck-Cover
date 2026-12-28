@@ -159,14 +159,16 @@ namespace DuckAndCover.Core
     [Serializable]
     public class TargetingDef
     {
-        /// <summary>One of <see cref="Shapes"/>: "self", "ray", "sphere" or "arc".</summary>
+        /// <summary>One of <see cref="Shapes"/>: "self", "ray", "sphere", "arc" or "hook".</summary>
         public string shape = Shapes.Self;
         /// <summary>For spheres, one of <see cref="Origins"/>: around the caster or where the aim lands.</summary>
         public string origin = Origins.Caster;
-        /// <summary>Ray length, how far away an aimed sphere can land, or an arc's reach (metres).</summary>
+        /// <summary>Ray length, how far away an aimed sphere can land, an arc's reach, or how far a hook flies (metres).</summary>
         public float range;
-        /// <summary>Sphere radius (metres), scaled by the caster's abilityRadius stat.</summary>
+        /// <summary>Sphere radius, or how close to the middle of someone's body a hook has to pass (metres), scaled by the caster's abilityRadius stat.</summary>
         public float radius;
+        /// <summary>Hooks: metres a second it flies.</summary>
+        public float speed;
         /// <summary>
         /// Rays: how many rays in a fan. Spheres: how many areas (the extra ones sit in a ring one radius
         /// around the first). A target caught by several takes the effects several times.
@@ -196,7 +198,7 @@ namespace DuckAndCover.Core
     /// One standard effect. Which fields matter depends on <see cref="kind"/>:
     /// damage (amount), heal (amount), shield (amount, duration), status (status, amount = strength,
     /// duration), slow (amount = share of speed taken, duration), stun (duration), cleanse,
-    /// push (amount = metres, or the most metres for a leap; duration = seconds; direction; lift = metres
+    /// push (amount = metres, or the most metres for a leap; duration = seconds, or speed; direction; lift = metres
     /// up at the top of the arc, so a push with only a lift is a knock-up), spawn (objectId), reload,
     /// healRounds (amount = health each round gives, radius = splash around the teammate hit),
     /// execute (amount = share of max health at or below which an enemy hero is finished off).
@@ -222,6 +224,8 @@ namespace DuckAndCover.Core
         public float radius;
         /// <summary>Push: metres the target rises at the top of the arc (a leap, a knock-up). 0 = level with the ground.</summary>
         public float lift;
+        /// <summary>Push: metres a second. Above 0 it sets how long the push takes, in place of the duration (a drag of any length at one speed).</summary>
+        public float speed;
         /// <summary>Damage: share of the damage dealt that heals whoever is credited (the caster or the object's owner). 0 = none.</summary>
         public float lifeSteal;
         /// <summary>
@@ -441,7 +445,14 @@ namespace DuckAndCover.Core
         /// spreadDegrees of the aim, seen level, in sight. Each target is caught once, nearest first.
         /// </summary>
         public const string Arc = "arc";
-        public static bool IsKnown(string s) => s == Self || s == Ray || s == Sphere || s == Arc;
+        /// <summary>
+        /// Something thrown that flies out along the aim (<see cref="TargetingDef.speed"/>, up to the range) and
+        /// catches the first one the rule reaches: whoever the line hits or whose body it passes within the
+        /// radius of. The effects land when it catches, not when it is thrown; a miss does nothing. Everyone
+        /// the rule doesn't reach is passed through; walls and enemy barriers stop it.
+        /// </summary>
+        public const string Hook = "hook";
+        public static bool IsKnown(string s) => s == Self || s == Ray || s == Sphere || s == Arc || s == Hook;
     }
 
     public static class Origins
@@ -530,7 +541,8 @@ namespace DuckAndCover.Core
     /// </summary>
     public interface ICasterQuery
     {
-        bool RaycastFor(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit);
+        /// <param name="passThrough">Bodies the ray ignores besides the caster's own. Null = none.</param>
+        bool RaycastFor(int casterId, Vec3 origin, Vec3 dir, float max, int tick, out HitInfo hit, Func<int, bool> passThrough = null);
         bool HasLineOfSightFor(int viewerId, Vec3 from, int playerId, int tick);
     }
 }

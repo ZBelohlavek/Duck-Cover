@@ -3,15 +3,15 @@
     {
       "id": "vampire_grasp",
       "displayName": "Grasping Claw",
-      "description": "Lunge a huge claw up to 6 m where you aim and seize the enemy nearest that spot (within 1.5 m): 45 damage, a 2 m pull toward you, and you steal 30 of their max health for 30 seconds (they lose it, you gain it). Each grab refreshes the steal and adds to it, up to 3 times. Cooldown 14 s.",
+      "description": "Throw a huge claw up to 12 m on a tether of blood. It entangles the first enemy it hits and drags them all the way to you: 45 damage, they can't walk or dash for 0.8 seconds, and you steal 30 of their max health for 30 seconds (they lose it, you gain it). Walls and enemy barriers stop it. Each grab refreshes the steal and adds to it, up to 3 times. Cooldown 14 s.",
       "cooldown": 14,
+      "castTime": 0.25,
       "targeting": {
-        "shape": "sphere",
-        "origin": "aimPoint",
-        "range": 6,
-        "radius": 1.5,
-        "affects": "enemies",
-        "maxTargets": 1
+        "shape": "hook",
+        "range": 12,
+        "radius": 0.6,
+        "speed": 30,
+        "affects": "enemies"
       },
       "effects": [
         {
@@ -36,9 +36,14 @@
           "tag": "execute"
         },
         {
+          "kind": "status",
+          "status": "root",
+          "duration": 0.8
+        },
+        {
           "kind": "push",
-          "amount": 2,
-          "duration": 0.2,
+          "amount": 12,
+          "speed": 20,
           "direction": "caster"
         }
       ]
@@ -80,7 +85,7 @@
     {
       "id": "vampire_sweep",
       "displayName": "Crimson Sweep",
-      "description": "Rake your claws through everyone in a 120 degree arc up to 5 m in front of you: 50 damage each, and you heal for 40% of the damage dealt. Cooldown 16 s.",
+      "description": "Send a crimson slash 5 m out across a 120 degree arc. It cuts everyone between you and its edge: 50 damage each, and you heal for 40% of the damage dealt. Cooldown 16 s.",
       "cooldown": 16,
       "targeting": {
         "shape": "arc",

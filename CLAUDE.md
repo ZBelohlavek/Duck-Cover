@@ -180,6 +180,9 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
 - The vampire's kit added: `StatusDef.invulnerable` (no damage, no enemy debuffs), `EffectDef.lifeSteal` and
   `minTargets`, the `execute` effect (heroes only, never units), `PushDirections.Caster` (a pull), the `headDamage` stat,
   and projectile direct hits that count head and legs like bullets.
+- Hooks (Nocturne's Grasping Claw) use the `hook` targeting shape (`AbilityRunner.Hooks`): it flies at `targeting.speed` and lands
+  its effects on the first enemy it catches, never at the throw. A push's `speed` sets its seconds from the distance. The
+  `root` status blocks dashes and leaps, and `MovementRules` lets a held player move only as far as someone else pushed them.
 - Ability rules (Zach, Nov 19): no ultimates (every ability, X included, is a plain cooldown), 13 to 20 s cooldowns
   (`Ruleset.abilityCooldownFloor`/`Ceiling`; cooldown-rate stats can't beat the floor; anything shorter needs
   `AbilityDef.shortCooldownReason`), no single ability kills a full-health hero, and area damage stays below

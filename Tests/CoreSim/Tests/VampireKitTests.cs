@@ -39,6 +39,13 @@ static class VampireKitTests
         return before - h.Health(B1);
     }
 
+    /// <summary>Throw the claw at someone and wait out the wind-up and the longest flight (0.65 s).</summary>
+    static void Grab(HeroHarness h, string what)
+    {
+        Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, what);
+        h.Run(0.7f);
+    }
+
     static Vec3 Head(HeroHarness h, int id) => Hitboxes.HeadCenter(h.R, h.M(id).Pose(true));
 
     // ---- The kit ----
@@ -87,17 +94,18 @@ static class VampireKitTests
         var h = Duel(5f);
         float theirs = h.Combat.Damage.MaxHealth(B1), before = h.Health(B1);
         h.Unit(A1).health = 200f;
-        Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, "Grasping Claw");
+        Grab(h, "Grasping Claw");
         Check.Near(before - 45f, h.Health(B1), "45 damage", 0.01f);
         Check.Near(theirs - 30f, h.Combat.Damage.MaxHealth(B1), "they lose 30 max health", 0.01f);
         Check.Near(280f, h.Combat.Damage.MaxHealth(A1), "he gains 30 max health", 0.01f);
         Check.Near(230f, h.Health(A1), "and the 30 comes with it as health", 0.01f);
         var pull = h.Of<PushedEvent>().Single(e => e.targetId == B1);
         Check.Equal(PushDirections.Caster, pull.mode, "the target is pulled");
-        Check.Near(2f, pull.distance, "2 m", 0.01f);
+        Check.Near(3.8f, pull.distance, "all the way in: 5 m apart, stopping 1.2 m short", 0.01f);
+        Check.Near(3.8f / 20f, pull.seconds, "at 20 m/s", 0.001f);
         Check.True(pull.direction.z < -0.99f, "toward him");
 
-        for (int i = 0; i < 3; i++) { h.Run(14.1f); Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, "grab " + (i + 2)); }
+        for (int i = 0; i < 3; i++) { h.Run(13.4f); Grab(h, "grab " + (i + 2)); }
         Check.Near(theirs - 90f, h.Combat.Damage.MaxHealth(B1), "the steal stacks 3 times at most", 0.01f);
         Check.Near(340f, h.Combat.Damage.MaxHealth(A1), "for 90 max health", 0.01f);
         h.Run(30.1f);
@@ -110,6 +118,9 @@ static class VampireKitTests
     {
         var h = Duel(15f);
         Check.True(h.Use(A1, Grasp, Ahead).IsAccepted, "a grab at nobody (the Bulwark is 15 m off)");
+        h.Run(0.7f);
+        Check.Equal("missed", h.Last<HookEndedEvent>().reason, "12 m is as far as it goes");
+        Check.Equal(0, h.Of<PushedEvent>().Count, "nobody is dragged");
         Check.Near(250f, h.Combat.Damage.MaxHealth(A1), "gains nothing", 0.01f);
         Check.False(h.Unit(A1).HasStatus(Gorged), "no steal on a miss");
 
@@ -117,11 +128,118 @@ static class VampireKitTests
         m.Place(A1, 0f, 0f);
         m.Place(B1, 0f, 4f);
         m.Tick();
-        Check.True(m.UseAt(A1, Grasp, B1).IsAccepted, "grab the Mender");
+        Grab(m, "grab the Mender");
+        Check.True(m.Abilities.IsRooted(B1), "entangled");
         Check.True(m.Unit(B1).HasStatus(Drained), "drained");
         Check.True(m.Use(B1, 1, Ahead).IsAccepted, "Purge");
         Check.False(m.Unit(B1).HasStatus(Drained), "Purge clears the drain off them");
+        Check.False(m.Abilities.IsRooted(B1), "and frees them");
         Check.Near(200f, m.Combat.Damage.MaxHealth(B1), "and their max health is back", 0.01f);
+    }
+
+    [Test]
+    static void GraspingClawFliesAndCatchesTheFirstEnemy()
+    {
+        var h = new HeroHarness(new System.Collections.Generic.Dictionary<int, string> { [A1] = "vampire", [A2] = "lancer", [B1] = "bulwark", [B2] = "rigger" });
+        h.Place(A1, 0f, 0f);
+        h.Place(A2, 0f, 3f);   // a teammate in the way
+        h.Place(B1, 0.5f, 8f); // just off the line
+        h.Place(B2, 0f, 10f);  // on it, behind
+        h.Tick();
+        h.Forget();
+        float a2 = h.Health(A2), b1 = h.Health(B1), b2 = h.Health(B2);
+        Check.True(h.Use(A1, Grasp, Ahead).IsAccepted, "throw");
+        h.Run(0.2f);
+        Check.Equal(0, h.Of<HookThrownEvent>().Count, "still winding up");
+        h.Run(0.2f);
+        Check.Equal(1, h.Of<HookThrownEvent>().Count, "the claw is out");
+        Check.Near(b1, h.Health(B1), "and hasn't got there yet: it can be dodged");
+        h.Run(0.3f);
+        Check.Near(b1 - 45f, h.Health(B1), "the first enemy it reaches is caught", 0.01f);
+        Check.Near(b2, h.Health(B2), "the one behind is safe");
+        Check.Near(a2, h.Health(A2), "it flies through teammates");
+        Check.Equal(B1, h.Of<HookEndedEvent>().Single().targetId, "caught");
+        Check.True(h.Abilities.IsRooted(B1), "entangled");
+        h.Run(0.8f);
+        Check.False(h.Abilities.IsRooted(B1), "for 0.8 s");
+
+        var dodge = Duel(11f);
+        Check.True(dodge.Use(A1, Grasp, Ahead).IsAccepted, "throw");
+        dodge.Run(0.4f);
+        dodge.Place(B1, 2f, 11f);
+        float before = dodge.Health(B1);
+        dodge.Run(0.5f);
+        Check.Near(before, dodge.Health(B1), "sidestepped");
+    }
+
+    [Test]
+    static void GraspingClawIsStoppedByWallsAndDeath()
+    {
+        var h = Duel(8f);
+        h.Map.Wall(new Vec3(0f, 2f, 5f), new Vec3(4f, 4f, 0.2f));
+        float before = h.Health(B1);
+        Grab(h, "into a wall");
+        Check.Near(before, h.Health(B1), "a wall is cover");
+        var end = h.Of<HookEndedEvent>().Single();
+        Check.Equal("blocked", end.reason, "blocked");
+        Check.Near(4.9f, end.point.z, "at the wall", 0.05f);
+
+        // Brushing past the end of a wall doesn't catch someone standing behind it.
+        var corner = Duel(8f);
+        corner.Place(B1, 0.5f, 8f);
+        corner.Map.Wall(new Vec3(1.2f, 2f, 8f), new Vec3(2f, 4f, 3f));
+        corner.Tick();
+        before = corner.Health(B1);
+        Check.True(corner.Use(A1, Grasp, Ahead).IsAccepted, "throw");
+        corner.Run(0.7f);
+        Check.Near(before, corner.Health(B1), "nor through the side of one");
+
+        var d = Duel(11f);
+        Check.True(d.Use(A1, Grasp, Ahead).IsAccepted, "throw");
+        d.Run(0.35f);
+        Check.Equal(1, d.Abilities.State.hooks.Count, "in flight");
+        d.Combat.Damage.Damage(B1, A1, 9999f, "test");
+        Check.False(d.S.IsAlive(A1), "he goes down");
+        Check.Equal(0, d.Abilities.State.hooks.Count, "and the claw with him");
+        before = d.Health(B1);
+        d.Run(0.5f);
+        Check.Near(before, d.Health(B1), "nobody is caught");
+    }
+
+    [Test]
+    static void TheServerLetsADraggedTargetMoveButNotWalkOrDash()
+    {
+        var h = With(A1, "vampire", B1, "vampire");
+        h.Place(A1, 0f, 0f);
+        h.Place(B1, 0f, 10f);
+        h.Tick();
+        h.Forget();
+        CommandResult Go(float z)
+        {
+            var m = h.M(B1);
+            return h.Combat.Apply(new MoveCommand { playerId = B1, position = new Vec3(0f, 0f, z), velocity = Vec3.Zero, yaw = m.yaw, grounded = true, placement = m.placement });
+        }
+        Grab(h, "grab");
+        Check.True(h.Abilities.IsRooted(B1), "entangled");
+        Check.Equal("rooted", h.Use(B1, Bats, Ahead).reason, "Bat Swarm is refused, and not spent");
+        // Their machine carries out the drag and reports it in steps.
+        for (float z = 9f; z >= 2f; z -= 1f) Check.True(Go(z).IsAccepted, "dragged to " + z);
+        Check.True(Go(1.2f).IsAccepted, "and all the way in");
+        Check.False(Go(3f).IsAccepted, "but not back out: still entangled");
+        h.Run(0.8f);
+        Check.True(Go(2.5f).IsAccepted, "free again");
+        Check.True(h.Use(B1, Bats, Ahead).IsAccepted, "dashes too");
+    }
+
+    [Test]
+    static void GraspingClawLeavesHisHandWhereHeIsNow()
+    {
+        var h = Duel(8f);
+        Check.True(h.Use(A1, Grasp, Ahead).IsAccepted, "throw");
+        h.Run(0.15f);
+        h.Place(A1, 1.5f, 0f); // he strafes through the wind-up
+        h.Run(0.15f);
+        Check.Near(1.5f, h.Of<HookThrownEvent>().Single().origin.x, "from where he stands at the launch", 0.01f);
     }
 
     [Test]
@@ -165,6 +283,17 @@ static class VampireKitTests
         Check.Near(a2, h.Health(A2), "the teammate is untouched");
         Check.Near(100f + 100f * 0.4f, h.Health(A1), "he heals 40% of the 100 dealt", 0.01f);
         Check.Equal(0, h.Abilities.State.objects.Count, "no aura without the talent");
+
+        // Everyone from right in front of him to its edge is hit, one behind another.
+        var line = new HeroHarness(new System.Collections.Generic.Dictionary<int, string> { [A1] = "vampire", [B1] = "bulwark", [B2] = "rigger" });
+        line.Place(A1, 0f, 0f);
+        line.Place(B1, 0f, 1f);
+        line.Place(B2, 0f, 5f);
+        line.Tick();
+        b1 = line.Health(B1); b2 = line.Health(B2);
+        Check.True(line.Use(A1, Sweep, Ahead).IsAccepted, "Crimson Sweep");
+        Check.Near(b1 - 50f, line.Health(B1), "50 to the one at 1 m", 0.01f);
+        Check.Near(b2 - 50f, line.Health(B2), "and to the one behind, at 5 m", 0.01f);
 
         var miss = Duel(3f);
         miss.Place(B1, 3f, -0.5f); // beside and a little behind: outside the arc
@@ -210,7 +339,7 @@ static class VampireKitTests
         Check.Near(before - 50f, h.Health(B1), "Wide Sweep reaches beside him", 0.01f);
 
         float max = h.Combat.Damage.MaxHealth(B1);
-        Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, "Grasping Claw");
+        Grab(h, "Grasping Claw");
         Check.Near(max - 45f, h.Combat.Damage.MaxHealth(B1), "Greedy Grasp: 45 max health a grab", 0.01f);
     }
 
@@ -294,25 +423,25 @@ static class VampireKitTests
     {
         var plain = Duel(4f);
         plain.Unit(B1).health = 50f;
-        Check.True(plain.UseAt(A1, Grasp, B1).IsAccepted, "a grab without Executioner");
+        Grab(plain, "a grab without Executioner");
         Check.Near(5f, plain.Health(B1), "just the 45 damage");
 
         var h = Duel(4f, "vampire_executioner");
         h.Unit(B1).health = 110f; // 65 after the grab: above 20% of the 270 max he has left (54)
-        Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, "grab a healthy Bulwark");
+        Grab(h, "grab a healthy Bulwark");
         Check.True(h.S.IsAlive(B1), "too healthy to execute");
         h.Unit(B1).health = 93f; // 48 after the grab: 20% of the 240 max he has left after two steals
         h.Unit(B1).shields.Add(new ShieldState { amount = 40f, timeLeft = 10f });
         h.Run(14.1f);
         h.Forget();
-        Check.True(h.UseAt(A1, Grasp, B1).IsAccepted, "grab him again");
+        Grab(h, "grab him again");
         Check.False(h.S.IsAlive(B1), "Executioner: finished off at 20% or less, shield and all");
         var kill = h.Of<DamagedEvent>().Last(e => e.targetId == B1);
         Check.True(kill.eliminated && kill.attackerId == A1 && kill.abilityId == "vampire_grasp", "credited to the grab");
 
         var d = Duel(4f, "vampire_executioner", "vampire_deathmark");
         d.Unit(B1).health = 120f; // 75 after the grab, 30% of 270 is 81
-        Check.True(d.UseAt(A1, Grasp, B1).IsAccepted, "grab");
+        Grab(d, "grab");
         Check.False(d.S.IsAlive(B1), "Deathmark: executes at 30%");
 
         var u = Duel(20f, "vampire_executioner");
@@ -321,6 +450,8 @@ static class VampireKitTests
         u.Tick();
         u.Combat.Damage.Unit(minion).health = 1f + 45f;
         Check.True(u.Use(A1, Grasp, u.Combat.Units.Unit(minion).position + Vec3.Up - u.Eye(A1)).IsAccepted, "grab a minion");
+        u.Run(0.7f);
+        Check.True(u.Combat.Units.Unit(minion).position.z < 3.9f, "it is dragged in");
         Check.True(u.Combat.Units.IsAlive(minion), "units are never executed, only hurt");
     }
 }

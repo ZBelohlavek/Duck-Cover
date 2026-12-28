@@ -40,6 +40,8 @@ namespace DuckAndCover.Core
         public float moveBurstSeconds = 0.6f;
         /// <summary>Extra metres always allowed on top of the allowance.</summary>
         public float moveSlack = 0.5f;
+        /// <summary>A stunned or rooted player someone pushed may still be moving this long after the push should be over (their reports arrive late).</summary>
+        public float shoveGraceSeconds = 0.4f;
         /// <summary>Highest a player may rise in one move (a jump plus a vault, with slack).</summary>
         public float maxRisePerMove = 2.6f;
 
@@ -106,7 +108,7 @@ namespace DuckAndCover.Core
             if (crouchHeight <= 0f || standHeight < crouchHeight || bodyRadius <= 0f) e.Add("crouchHeight must be positive and below standHeight");
             if (eyeHeight > standHeight || crouchEyeHeight > crouchHeight) e.Add("eyes must be inside the body");
             if (vaultMinHeight < 0f || vaultMaxHeight < vaultMinHeight || vaultSeconds <= 0f) e.Add("vault heights or time are wrong");
-            if (moveTolerance < 1f || moveBurstSeconds <= 0f || moveSlack < 0f) e.Add("movement checks must allow at least top speed");
+            if (moveTolerance < 1f || moveBurstSeconds <= 0f || moveSlack < 0f || shoveGraceSeconds < 0f) e.Add("movement checks must allow at least top speed");
             if (headRadius <= 0f || torsoRadius <= 0f || legsRadius <= 0f) e.Add("hitbox radii must be positive");
             if (torsoTop <= torsoBottom || legsTop <= legsBottom) e.Add("hitbox capsules must have a top above the bottom");
             if (maxRewindSeconds < 0f || shotOriginTolerance <= 0f) e.Add("lag compensation numbers are wrong");

@@ -129,7 +129,7 @@ namespace DuckAndCover.Core
                 origin = ctx.point,
                 direction = dir,
                 distance = Math.Max(0f, distance),
-                seconds = e.duration,
+                seconds = e.speed > 0f ? distance / e.speed : e.duration,
                 lift = Math.Max(0f, e.lift),
                 abilityId = ctx.abilityId,
             });
