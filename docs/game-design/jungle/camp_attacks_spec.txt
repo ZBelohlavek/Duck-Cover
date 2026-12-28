@@ -1,0 +1,82 @@
+Claude implementation brief
+DUCK AND COVER  /  JUNGLE   •   CAMP ROSTERS AND ATTACKS   /   REVISION 02
+
+Read camp_attacks.png for contact poses, rootjaw.png for the boss warning and impact, and camp_attacks.json for proposed tuning. The two attack sheets depict individual hits, not full spawn groups. The revised counts below are requested. Damage, attack windows, distances and threat weights are playtest suggestions, not a rebalance of the live ruleset.
+
+1. Which map are we working on?
+
+Splitroot Basin v2 is the proposed single-lane layout with two flanks. There are SIX camps and FIFTEEN bodies. Keep the speed pond centered on the southern side of the lane. “Middle” describes its position between the two damage packs, not a new camp in the lane. “do” was read as XP.
+
+• XP west and east: 3 × Corrupted Scrapper per camp. Rusted, one arm with a small gun, a single flat magenta visor and invasive tendrils. No blue.
+• Damage west and east: 1 × Mossback between 2 × Thornbacks in each pack. The two smaller guards fire from the flanks. All three share threat.
+• Middle speed pond: 2 × Reedrunner together, offset across the shallows.
+• Boss: 1 × Rootjaw. The primary tusk hit is targeted; the second move is arena-wide.
+
+Everything in camps[].members is an expansion of the map, NOT extra spawns. Read the world XZ positions directly, or use the map's local offsets, never both. For layout v2, reject missing members or length mismatches. Apply the same group on every respawn. Only one capture, one existing reward and one respawn timer per camp. No bonuses for the second bird or the third robot.
+
+In the existing project:
+• Read CLAUDE.md first. Start at Assets/DuckAndCover/Scripts/Core/Lanes/CampRules.cs (OnEvent, SpawnGuards, GuardsFight) and LaneRuleset.cs. The class names below refer to the inspected version of the project. Use the current checkout if names differ.
+• Breakwater.cs is the existing Overrun map: seven camps, not six. Do not change its topology or use the new XZ coordinates there. The group counts are per camp. Damage already uses one CampBrute plus two CampGuards; Speed already uses two CampRunners. For Experience, set the kind default count to 3 AND emit three guardSpots per camp in the map definition. SpawnGuards uses the explicit list when nonempty, falling back to the kind count only for an empty list. Keep CampHusk as the robot type and CampBoss as the solo boss. Never change lane minion waves to do this. If applied to both speed camps of Breakwater without moving pads: 17 guards over 7 camps. Do not silently remove a camp.
+• Splitroot Basin uses its own center and radius for the boss. Breakwater needs an authored pit boundary at its own boss shelf before enabling the arena pulse. Do not use a pad capture radius as its arena. Require the designer to choose a footprint there; do not damage the lane directly below an elevated platform.
+• The shipped guard loop at the inspected revision selects the nearest valid hero and deals immediate damage. Replace its target choice for basics, not the capture state machine. Keep the current authoritative damage, ally/foe resolution, mitigation, dodge, rewards and contesting rules. Keep proposal values in a separate ruleset for testing. The existing guards are stationary; author the bird's step as an animation and swept reach test, not general pathfinding.
+
+2. One threat list per camp, not per guard or team
+
+Give each camp instance its own threat table keyed by stable player ID. Both player teams are hostile to the neutral guards. Do not base hostility on which half the pad occupies. Keep the reward-contributor list separate from threat.
+• Engage on the first valid hostile hero entering attack range with sight, or a legal hit by a player hero against the pack. Reuse the authoritative threat system if present. Otherwise, each point of health actually removed from any guard by a hero adds one point for that hero. No overkill, self, friendly, blocked, zero damage, minions or healing. Never double-count a damage event. An attack from outside the leash must not damage an idle camp for free; follow the game's existing anti-kite rules or reject it without creating threat.
+• Select one leader from the living, connected, targetable player heroes of either team in the camp's leash. Exclude minions, illusions, summons and undetectable cloaked heroes. Require that at least one living guard can see the candidate. Highest threat wins; a tie retains the eligible current leader, then uses the shortest horizontal distance to the pad, then the lowest player ID. With zero threat this gives proximity pull. A leader beyond an individual guard's reach does not cause that guard to snipe a lower-threat player; it waits. Recheck after a threat change, death, disconnect, loss of eligibility, or return to range. Drop dead/disconnected heroes' entries; keep temporarily ineligible heroes' scores only until reset.
+• Each guard samples that leader at windup start. Rotate the model, play its cue and commit to a player ID. A new leader affects only later windups. Do not silently retarget. If the locked hero dies, disconnects, becomes untargetable, leaves the leash or breaks line of sight before release, cancel and retry no sooner than 250 ms later. Recheck distance for melee. Fired shots never home. Stagger first readiness by 200 ms per member index, once per engagement; an unavailable target cannot build up missed shots.
+• Use existing world-query and damage paths. A raised solid Bulkhead blocks normal attacks for both teams. Fire a straight shot toward the target's chest as sampled at launch, with no steering or prediction. Sweep the segment every simulation tick. Absorb on terrain or blocking cover. For a single-target bolt, check only the original hero for damage, stop at configured reach or on first impact. No splash, chaining or piercing. For melee, use a swept contact volume on the locked direction, one hit on the selected hero only. Front-facing half-angle 35° for hooks, 15° for the bird. These angles are provisional.
+• Start each period at the start of the windup. Hero movement after release can evade. The schedule below replaces the previous instant damage in a prototype; do not also fire the old instant hit. Remove a dead guard's pending windup and any lingering VFX. Out of valid candidates for 2.5 s clears encounter threat, casts and the engagement clock. A full clear defers to existing capture and respawn. Don't reset ordinary camp progress just because a different hero gains aggro.
+
+3. Attack cards
+All numbers are prototypes. One damage event per successful basic attack. Reach is measured from the initial guard position, times in simulation seconds, periods start-to-start. Do not change existing numbers just to match the art.
+
+CORRUPTED SCRAPPER  /  Scrapshot
+0.3 s tell  •  7 m  •  6 proposed damage  •  1.5 s period  •  24 m/s
+Tell: The visor flattens to a bright slit. Capacitor click, then a dry electric pop.
+Commit: A single pulse snaps out of the rusted arm cannon.
+Counter: Sidestep after the muzzle flash.
+
+THORNBACK  /  Spine Flick
+0.5 s tell  •  7 m  •  18 proposed damage  •  1.5 s period  •  18 m/s
+Tell: One crystal tilts up and flashes white. One rising glass note, then a short whistle.
+Commit: A hooked quill arcs off its back toward the hero.
+Counter: Break the line once the quill leaves the spine.
+
+REEDRUNNER  /  Needle Rush
+0.35 s tell  •  3.5 m  •  5 proposed damage  •  1.2 s period
+Tell: The bird folds its neck and plants one foot. Two clipped chirps, a splash and a hard snap.
+Commit: It skims across the shallows for one sharp peck. After the windup, project the beak forward 1.5 m over 0.15 s, with up to 2 m contact from the projected origin. Clip travel to cover; the simulation anchor stays at home. Sample once at 0.50 s.
+Counter: Step across the beak line as the water kicks up.
+
+MOSSBACK  /  Stone Hook
+0.65 s tell  •  2.5 m  •  24 proposed damage  •  2 s period
+Tell: Crystal knuckles scrape the paving. Stone scrape followed by a low, padded thud.
+Commit: One heavy hook lands at chest height.
+Counter: Back out before the arm swings through.
+
+ROOTJAW  /  Tusk Hook
+0.6 s tell  •  4 m  •  32 proposed damage  •  1.6 s period
+Tell: The head dips and one tusk draws back. A single ivory clack and a sharp grunt.
+Commit: A short upward tusk strike singles out the threat leader.
+Counter: Move across the dipped tusk or leave its reach.
+
+First-person read: the target sees the character turn and the source-specific tell. Everyone else sees the same animation and projectile or arc, without a second targeting UI. Do not add an extra hero ability, a charge bar, an overhead threat number or new team colors. Use a white core #FFF3F1 with pink #FF5BBF on the quills, arm pulse and pit roots. The bird uses a thin white water wake; the two hooks use short ivory arcs. Shapes and sound must communicate even without color.
+
+4. ROOTJAW / HEARTROOT RUPTURE
+
+The boss has a normal aggro attack AND a separate room attack. The arena attack cannot be soaked by the tank. It hits every eligible hero once, including unengaged opponents who step into the pit at the last moment.
+• Engaged clock, not match clock. Warnings begin at 8 s and repeat every 12 s (8, 20, 32...). Allow 2 s to leave. Impacts at 10, 22, 34... Recover for 0.8 s. No overlapping basic; do not start a tusk hook whose contact would coincide with or cross the warning. No simultaneous tusk hit. A killed boss, true reset or despawn cancels all outstanding casts.
+• Warning (0.00–2.00 relative): crown flares white, a low knock sounds, thin roots illuminate the entire walkable pit and stop at a bright double rim. In the last 0.5 s the crown folds down and a second knock sounds. Keep exit silhouettes visible. Show the floor cue from both sides of the pit and to people approaching. No fake safe wedges. Anyone inside can escape through either side doorway. Do not use a narrow moving wave for collision.
+• Impact (2.00): a single host tick checks the horizontal feet position of each living hero of either team at that instant. XZ center [0, 35], radius 16 m inclusive; test squared distance <= 256. Entire marked disk, NOT the 14 m aggro leash, not a splash on the current target. Skip spectators, nonheroes and disconnected players. Apply 60 base damage once per unique hero ID through the normal damage pipeline, honoring existing damage immunity. A cloaked or jumping hero is still inside by XZ. Ground roots ignore line of sight, ordinary cover and physical Bulkhead. No hit beyond the rim. Do not invoke damage on every root, frame or collider. There is no lingering damage or stun.
+• Recovery (2.00–2.80): extinguish the floor and lower the crown. If the threat leader leaves mid-warning, finish the scheduled impact unless the boss dies or fully resets. Heroes in the outer two metres still count. Once engaged, any living participant inside the pit keeps the arena clock running even if no one is eligible for the tusk attack. A completely vacant pit for the reset delay ends the encounter.
+• Snapshot the cast sequence, camp ID, state and server impact time. Late clients resume the current tell, not a fresh two seconds. Let only the authoritative simulation resolve damage; do not call damage from client animation callbacks. Cancel the warning and its audio on death or reset. Use a new cast ID each time.
+
+5. Checks for Claude
+1. Count by camp on initial spawn and every respawn. Both damage packs have one heavy and two quill throwers. The third XP robot must have its own valid point. Rewards trigger once per captured pad, not per creature.
+2. Two opponents hit different guards for 12 and 45 applied damage. Every in-range guard aims at the second hero. The first deals 40 more mid-windup: current casts keep the second, subsequent casts favor the first. Repeat with a tie and reversed client join order. A second nearby camp must not inherit that threat.
+3. Walk out during a windup, hide behind Bulkhead, die and disconnect. Check no player inherits another's committed shot. Dodge a projectile and confirm it does not turn.
+4. Populate the boss floor with both teams, an unengaged player, an airborne player and a hero with several colliders. Check distances 13.9, 14.1, 16 and 16.01 m. Only the last is safe by position. Switch sides of the rim just before impact. Confirm one damage callback per eligible hero, no damage to lane units, no damage after boss death, and no client double-hit.
+5. Run the repo's CoreSim suite. For new snapshot fields also follow CLAUDE.md for network and Unity checks. Report what ran. This document is a proposal, not evidence of a shipped patch. No health, rewards, map replacement, timing or balance change is authorized by importing the documents.
+

@@ -1,0 +1,892 @@
+Claude implementation brief
+DUCK AND COVER  /  PART 05  /  MENDER  /  HERO KIT
+HEALER   /   MENDING SIDEARM   /   200 BASE HP   /   1920 × 1080   /   #4DF2B3
+
+The sidearm tells you what the next shot will do before you check the magazine. Two pointed marks mean damage; the bowl and raised cross mean healing. Only the inward brackets promise that this particular teammate is hurt and eligible. The wide aqua ring leaves the body of the teammate visible.
+
+USE TIMING FROM THE HERO, NOT THE ART
+Slot mapping (cooldown in seconds): E / MENDING CANISTER / 14   •   F / PURGE / 16   •   X / MENDING ROUNDS / 6.
+Keep the actor’s white coat and teal hood. A right-handed grip is the only hand visible outside normal reload. Field has a low plus ring; Purge has a single hollow wave, healing rounds have tight bright capsules.
+
+01  /  WHAT TO BUILD
+Implement only Mender in the existing shared visor. Use the replicated attack, health, hit, cooldown, target, jungle, visibility and animation events the game already provides. Never grant power from a visual or run the hit test a second time in the HUD. Use the brief and JSON over any painted approximation. Keep the project’s real hero definitions. No fourth action, ultimate, weapon swap, alternate pistol, armor or personal shield. When testing the lane, the revised opaque wall from Part 04 still blocks bullets, sight and movement from BOTH teams. Do not restore the old transparent variant. Keep the wall rising from the ground in solid red and white steel.
+Read mender.png as a 6400×4000 landscape design sheet. A is first person at rest; B is the right-mouse sight or focus comparison. C/D/E correspond to the three ability positions in order. Their camera and verb captions and the footer are for the artist, not runtime overlays. F on the far left of the footer is an editorial letter, not an extra input.
+• To isolate the two large frames, crop [102.4,1907.2,3072,1728] and [3225.6,1907.2,3072,1728] in the exported image, origin bottom left. C, D and E are [102.4,603.2,2022.4,1137.6], [2188.8,603.2,2022.4,1137.6], [4275.2,603.2,2022.4,1137.6]. Round final crop edges only. Divide the top-panel dimensions by 1.6 before comparing to logical coordinates. Do not draw the poster headings, process arrows, third-person insets, swatch, scale ticks or inspection glyphs during play.
+A: ordinary damage selected while looking at a wounded friend. B: conversion active and the same eligible friend seen through the sight. These frames isolate the mode contrast; aiming is not how the mode changes.
+
+A + B   /   READ-ONLY SCREEN FIXTURES
+Level 5, XP 1,030 / 1,110. HP 175 / 200. A: E 9.6 s remaining of 14 s; F ready; X ready. B: E 3.4 s remaining of 14 s; F ready; X 4.2 s remaining of 6 s. Decimal durations are seconds remaining. Empty selection area, no pending upgrade or reload. Sample score blue 312 vs orange 268, clock 09:42. Capture and Hold to 1000. A blue, B neutral and 58% captured by orange, C orange. One earlier elimination: blue Skulk took down orange Rigger.
+Projected tag samples (x,y from bottom left). A: friendly level 4 / 61% at (945.4,769.3). B: friendly level 4 / 61% at (951.4,716.5). These are layout checks, not saved locations. Reproject each head from its visible bounds at runtime. Place the center about 36 px above the top of a normal head. Slide toward the clear side if blocked by a sight rim or scoreboard; never hide the head or reticle. Overhead bars contain level and health only.
+Default center binding pictured in A: normal; B: wounded_ally. Labeled canister, bright ring and white cross.
+
+02  /  FIRST PERSON AND WEAPON
+A • DAMAGE ROUNDS. Right hand only. Keep the white and teal sidearm low right: bright front ring near (1220,466), tube rear near (1502,499). The index finger meets the trigger and the other three curl around the grip, thumb opposed; support hand only on a normal reload. Do not equip a second gun. A is a regular round over an ally: no plus even though the ally is hurt.
+LEFT MOUSE • One hand, 18 rounds, approximately 6 shots/s, 1.4 s reload. Best within 15 m; reaches 60 m. On each accepted primary fire, a short teal #32E2D2 core with a pale head leaves the actual muzzle, not the camera. Brief ring contraction and return are cosmetic. Friends see the round and health effects only on actual heals. Enemies see a narrow tracer and impact, not the owner's cross. Do not invent a damage, falloff or friendly-fire rule.
+B • HEALING ROUNDS. Hold right mouse: 1.40×, 0.14 s in and 0.12 s out. Raise and rotate the tube axis onto (960,540). Target a clear bore of about 370 px diameter. Use a thin #4DF2B3/.82 broken 3 px silhouette only along visible hurt teammates; depth-test it and stop at cover. Do not give health vision through stone. The eligible teammate in B is the same actor as in A. The sight contains the healing cross and two brackets, not the ordinary damage sight underneath. The mark changes with ammunition independently of right mouse.
+Interpolate pose and zoom from the current blend. Let u=t*t*(3−2*t) over the transition, tan(FOVaim/2) = tan(FOVhip/2) / zoom. Aim changes only the view. From .30 to .50 of eased motion fade out the ordinary hip shape; from .50 to .70 bring in the sight. Reverse on release; reversing during transition must not jump. No full black mask or extra magnification inside the ring. Dim only decorative visor and top framing to 85% of their original opacity, never the digits or projected HP. Aim always resolves to the same center. Do not add spread or damage. A complete special targeting or mode mark replaces the corresponding sight while valid. No duplicate base or phantom lock.
+Shift has the existing sprint binding. Carry the equipped object across the lower body, keeping the same handedness. Cancel sprint before accepting a fire event. Do not spawn a shot, throw or swing merely because a sprint animation ended. R is the existing reload action where a magazine exists. Never introduce a reload on a melee swing or a regrowing bomb.
+
+03  /  HUD DIFFERENCES ON THE EXISTING VISOR
+MOST IMPORTANT   /   LOWER RIGHT
+Use the actual weapon. Its label MENDING SIDEARM right anchored (1834,54), 21 W italic, tracking 1.8. V/.83 line from (1446,73) to (1626,73), (1638,85), (1836,85), width 1.65, V diamond radius 3.2 at (1632,79).
+Current rounds right at (1753,109), 77 W italic. / 18 at (1830,111), 32 D italic. Pitch p=min(15,338/(capacity−1)); i from 0 to capacity−1. Mark [1826−p*i−.37*p,162,.74*p,13], slant min(3,.22*p). Loaded if i<current, V/1 K edge 1.1, spent K/.86 D/.86 edge 1.1. Color low rounds Y at last 20%, zero R. Right-aligned RELOADING (1650,125), 21 W, rail [1490,103,158,6] K/.75 D outline 1 with normalized V fill, driven solely by the current reload. Show only committed rounds. Never buy a second weapon.
+Magazine: 12/18 in both views. Mode plate [1448,115,166,36], slant 9; K/.92, rim 1.6 px. Mark center (1475,133); label (1541,126) 23 W bold italic. Two chevrons W with DAMAGE, rim and live pips V, versus a 24×24 H cross, HEAL, rim and live pips H. Show the same mode when empty until ammo type actually switches. In B also place the X name centered on the 190 px status line. A single plus never means 'wounded'; the extra chevrons do. Use only the shared green projected level + HP rail for the teammate, not a new target card. Keep all three wells independent of round type.
+A has standard damage loaded. B isolates the healing magazine after X and sights a live injured teammate. The right mouse does NOT convert a round. During a real reload keep the mode badge on the right, move RELOADING and its rail left 160 px so they do not overlap. Refresh mark, name and magazine colors in one update when the normal reload commits.
+
+STATUS   /   JUST ABOVE INPUT SLOTS
+Hide absent effects. Unless overridden, center (960,199) bounds [865,183,190,32] slant 8, K/.8 with a 1.4 px edge at .49 of the named tint. Label W 20 with tracking 1 at (centerX−width/2+20,192); seconds right at (centerX+width/2−19,192) 23 bold italic V, one decimal. Static text at (centerX,192). Timer line y=183 height 2.5 begins 4 px from the left, fill (width−14)*clamp(timeLeft/total,0,1). Pair states only where specified. If player is silenced use [876,182,168,34] with D 1.1 outline, slash at (902,199), SILENCED centered (972,192) 21 W. Move existing chips up 40 px. Do not extend durations or delete status when an ability goes on cooldown.
+Use actual localized status names. The heal state is H with a medical sign. Healing rounds have no independent duration.
+
+04  /  E, F AND X   •   WHAT THE CAMERAS SHOW
+The pictures isolate the decisive instant. Follow the phase order below. Gameplay values in metres, degrees and seconds; every countdown is driven by the same event as its live ability. Use short, shape-coded effects and depth-test them. Default #04101C underlay. VFX swatches are full opacity on cores, .70 edge and .22 atmosphere unless specified; area fill .13 and a 2.5 px high-contrast projected border on visible terrain, 5 px dark backing. Timed effects can ease in over .08 s and clear over .12 s, but only the simulation controls hit, immunity or expiry. Preserve the normal relation tags, no buff text on other heroes. Never reveal unseen players or hidden camp targets. In multiplayer, an owner-only decal must not be sent to opponents.
+
+C  /  E   Mending Canister   /   14 s cooldown   /   THIRD PERSON
+THROW → OPEN → HEAL
+Throw the cylinder along the existing arc up to 15 m. On landing it opens, then heals teammates within 3.5 m for 6 s. Owner: preview only the valid landing point and actual field footprint, then show the physical canister with four low aqua #41F9D1 ripples and pale upright crosses. Allies: see the outer circle, inward pulse and pluses on actual recovery. Enemies: see the same canister, a dashed opposing rim #FF5247 and medical silhouette, not a damaging pool. Retire all field cues at expiry. Do not set a tick rate, extra burst or self-heal.
+
+D  /  F   Purge   /   16 s cooldown   /   THIRD PERSON
+PULSE → CLEANSE → CLEAR
+One cleansing pulse, centered on the caster, radius 6 m. On resolution clear harmful effects from the caster and eligible teammates. Owner: a single #9EEDFF outward wave and crossed-out affliction symbol, then remove only debuffs the game confirms are gone. Ally: dark violet fragments peel off and dissolve; no persistent aura. Enemy: a sharp white-teal pulse tells them the cleanse was used; never show another player's debuff list. A 0.35 s expanding wake is visual only; this is not ongoing immunity or a heal.
+
+E  /  X   Mending Rounds   /   6 s cooldown   /   THIRD PERSON
+CONVERT → HIT ALLY → HEAL
+At activation the same sidearm instantly reloads into healing rounds. Do not play or wait out the 1.4 s normal reload. Latch the new ammo type, switch the badge, pips and reticle in one frame. Each eligible allied hit heals 16; enemy impacts do nothing. Do not revert when the 6 s cooldown ends. A normal reload clears healing mode on the actual load event. Teammates see a hollow teal bolt and a short #66F28C plus on real healing. Enemies see the shot pass or expire per existing collision; no damage or hit feedback. E inset compares two ammo states, not two simultaneous sights.
+
+05  /  AIM AND RETICLE DATA
+Draw the states in Part 2 exactly. Standalone JSON below. The sight/focus is the entry whose state is "sight" in this same array. Do NOT register another reticle when shared data is already loaded. Choose one base only; overlays are independent. When two states compete, mode or active special validity takes priority over standard enemy hover. Aim center (960,540), direct right is 0°, up 90°, positive y UP. Keep the center empty. Never apply weapon zoom to these local offsets.
+• World view: full [left=0, bottom=0, width=1920, height=1080]. Logical center (960,540) in pixels from the BOTTOM LEFT. All shape coordinates are local to that center, positive X to the right, positive Y up. All angles are degrees counterclockwise from the right. Never use the muzzle or the point on a moving enemy as the reticle anchor.
+• For an arbitrary viewport [L,B,W,H], let cx=L+W/2, cy=B+H/2 and s=min(W/1920,H/1080). Project (x,y) → (cx+s*x,cy+s*y). Scale radii, widths and edge thickness by s once. A canvas with Y down uses (cx+s*x,top+H/2−s*y) and negated arc angles with reversed sweep. Do not change QHD/UHD geometry a second time for UI scale, lens magnification, movement, recoil or automatic fire. Use the view center, not the safe-area center. Keep subpixel values to the rasterizer.
+• Allocate a transparent [896,476,128,128] reference region. A minimum clear center radius of 4 logical px includes the edge and stroke. Never add a central dot. Circle centers in dot are shape anchors, NOT extra target points. The arc rows do not have visible construction guides. Use signed floats, linear sizes, sRGB hex, straight alpha on input, source-over compositing, round joins and round line ends.
+• Primitives: line (x1,y1) → (x2,y2), width = full stroke. Dot = closed filled disk at (x,y), radius. Arc center (x,y), radius along the stroke centerline; from..to increasing CCW, sweep = to−from. Do NOT normalize the ends separately before computing sweep. For example 150..390 crosses the angle seam. Polygon points in listed order; close the last edge, fill once, never connect it to (0,0). Reticle construction uses only those four primitives.
+• For each layer draw ALL its outlines first in #04101C at .96 × shape alpha, then ALL colored primitives in list order at their stated alpha. Outer path width = width+2.70, dot radius = radius+1.35, polygon edge = round 2.70 px centered stroke behind its fill. No dark disc across the empty core. Composite the confirmation layer over the base, including a fresh outline for the overlay. Apply event fade once to the complete overlay, ink included. Antialias the edge. Do not use the world depth buffer, post-process blur, bloom, or a translucent full-screen panel.
+Hero rule:
+SPLIT RING AND MEDICAL CROSS
+Normal damage rounds: two side arcs with horizontal tips and a round heel. On a hostile target add the small inward tooth. When X has actually loaded healing rounds, use healing_rounds: replace both tips with a high, solid white plus over an open bowl and a second curved base. The plus stays even on an enemy or empty floor. It means “next round heals”, not “damage shot with a green tint.” No enemy-damage feedback for these rounds.
+With healing rounds AND an eligible injured teammate under aim, use wounded_ally: retain the plus and add inward white chevrons. Lose the chevrons immediately if healed to full, ineligible or off target. An allied heal is NOT a damage hit. On normal reload commit, go back to the damage silhouette. When aiming at a hurt ally with damage rounds still loaded, keep the damage sight and the ordinary green projected HP. Do not falsely promise a heal. Both forms are local to the medic; the teammate sees existing allied health/healing effects, the enemy sees no eligibility prompt.
+Any hero can use the same confirmation vocabulary. Show a body hit only after actual damage confirmation; show a head hit only if the game explicitly credits it. If an attack cannot score head hits, the illustrated gold cell is a UI test, not a change to that attack. Kills override both other confirmations for the same event. Coalesce duplicate IDs. Kill > head_hit > hit. Do not let later lower-priority events prematurely cut off a higher one. Never turn an ally heal, a blocked shot or hover into confirmed enemy damage.
+hit          hold 0.06 s  +  fade 0.08 s  =  0.14 s
+head_hit     hold 0.09 s  +  fade 0.09 s  =  0.18 s
+kill         hold 0.14 s  +  fade 0.14 s  =  0.28 s
+Relative to the confirmed event, alpha is 1 through hold, then clamp(1−(elapsed−hold)/fade,0,1). The head peak and arrow-tipped kill X work even in grayscale. These are straight visual timings from the shared visor, not cooldown modifications.
+One confirmed mark at a time. Never assign a headshot to an attack the combat model cannot credit with one. The strip is a diagnostic sample, not evidence that a given weapon can do head damage. Use hit markers only after actual damage. Confirmed defeat wins over head hit, which wins over body. During focus never stack the sight underneath a special. On a different hero, remove the previous binding.
+F • Enlarged inspection row from left to right: normal | on_enemy | healing_rounds | wounded_ally | on_enemy + hit | on_enemy + head_hit | on_enemy + kill | sight. Identity H = #4DF2B3 at 100%. Review strip only, not extra UI. The reticle is not the world collision test.
+
+BEGIN_RETICLE_JSON
+[
+  {
+    "hero": "mender",
+    "state": "normal",
+    "shapes": [
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": -63,
+        "to": 63,
+        "width": 2.6,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": 117,
+        "to": 243,
+        "width": 2.6,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -24,
+        "y1": 0,
+        "x2": -18,
+        "y2": 0,
+        "width": 2.2,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 18,
+        "y1": 0,
+        "x2": 24,
+        "y2": 0,
+        "width": 2.2,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "dot",
+        "x": 0,
+        "y": -15,
+        "radius": 2.35,
+        "color": "#EBF5FA",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "on_enemy",
+    "shapes": [
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": -63,
+        "to": 63,
+        "width": 2.6,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": 117,
+        "to": 243,
+        "width": 2.6,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -24,
+        "y1": 0,
+        "x2": -17,
+        "y2": 0,
+        "width": 3.2,
+        "color": "#4DF2B3",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 17,
+        "y1": 0,
+        "x2": 24,
+        "y2": 0,
+        "width": 3.2,
+        "color": "#4DF2B3",
+        "alpha": 1
+      },
+      {
+        "type": "dot",
+        "x": 0,
+        "y": -15,
+        "radius": 2.35,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            -4.5,
+            15
+          ],
+          [
+            4.5,
+            15
+          ],
+          [
+            0,
+            9
+          ]
+        ],
+        "filled": true,
+        "color": "#4DF2B3",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "healing_rounds",
+    "shapes": [
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": 150,
+        "to": 390,
+        "width": 2.65,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            -2,
+            10
+          ],
+          [
+            2,
+            10
+          ],
+          [
+            2,
+            14
+          ],
+          [
+            6,
+            14
+          ],
+          [
+            6,
+            18
+          ],
+          [
+            2,
+            18
+          ],
+          [
+            2,
+            22
+          ],
+          [
+            -2,
+            22
+          ],
+          [
+            -2,
+            18
+          ],
+          [
+            -6,
+            18
+          ],
+          [
+            -6,
+            14
+          ],
+          [
+            -2,
+            14
+          ]
+        ],
+        "filled": true,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 20,
+        "from": 242,
+        "to": 298,
+        "width": 2.7,
+        "color": "#4DF2B3",
+        "alpha": 1
+      },
+      {
+        "type": "dot",
+        "x": 0,
+        "y": -15,
+        "radius": 2.1,
+        "color": "#EBF5FA",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "wounded_ally",
+    "shapes": [
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 15,
+        "from": 150,
+        "to": 390,
+        "width": 2.65,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            -2,
+            10
+          ],
+          [
+            2,
+            10
+          ],
+          [
+            2,
+            14
+          ],
+          [
+            6,
+            14
+          ],
+          [
+            6,
+            18
+          ],
+          [
+            2,
+            18
+          ],
+          [
+            2,
+            22
+          ],
+          [
+            -2,
+            22
+          ],
+          [
+            -2,
+            18
+          ],
+          [
+            -6,
+            18
+          ],
+          [
+            -6,
+            14
+          ],
+          [
+            -2,
+            14
+          ]
+        ],
+        "filled": true,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 20,
+        "from": 242,
+        "to": 298,
+        "width": 2.7,
+        "color": "#4DF2B3",
+        "alpha": 1
+      },
+      {
+        "type": "dot",
+        "x": 0,
+        "y": -15,
+        "radius": 2.1,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -28,
+        "y1": 7,
+        "x2": -21,
+        "y2": 0,
+        "width": 2.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -21,
+        "y1": 0,
+        "x2": -28,
+        "y2": -7,
+        "width": 2.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 28,
+        "y1": 7,
+        "x2": 21,
+        "y2": 0,
+        "width": 2.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 21,
+        "y1": 0,
+        "x2": 28,
+        "y2": -7,
+        "width": 2.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -28,
+        "y1": 16,
+        "x2": -17,
+        "y2": 23,
+        "width": 2.2,
+        "color": "#4DF2B3",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 28,
+        "y1": 16,
+        "x2": 17,
+        "y2": 23,
+        "width": 2.2,
+        "color": "#4DF2B3",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "hit",
+    "shapes": [
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": 8,
+        "x2": -16,
+        "y2": 16,
+        "width": 3,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": 8,
+        "x2": 16,
+        "y2": 16,
+        "width": 3,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": -8,
+        "x2": -16,
+        "y2": -16,
+        "width": 3,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": -8,
+        "x2": 16,
+        "y2": -16,
+        "width": 3,
+        "color": "#EBF5FA",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "head_hit",
+    "shapes": [
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": 8,
+        "x2": -16,
+        "y2": 16,
+        "width": 3.2,
+        "color": "#FAC740",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": 8,
+        "x2": 16,
+        "y2": 16,
+        "width": 3.2,
+        "color": "#FAC740",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": -8,
+        "x2": -16,
+        "y2": -16,
+        "width": 3.2,
+        "color": "#FAC740",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": -8,
+        "x2": 16,
+        "y2": -16,
+        "width": 3.2,
+        "color": "#FAC740",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -13,
+        "y1": 20,
+        "x2": 0,
+        "y2": 25,
+        "width": 2.5,
+        "color": "#FAC740",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 0,
+        "y1": 25,
+        "x2": 13,
+        "y2": 20,
+        "width": 2.5,
+        "color": "#FAC740",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "kill",
+    "shapes": [
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": 8,
+        "x2": -19,
+        "y2": 19,
+        "width": 3.5,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": 8,
+        "x2": 19,
+        "y2": 19,
+        "width": 3.5,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": -8,
+        "x2": -19,
+        "y2": -19,
+        "width": 3.5,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 8,
+        "y1": -8,
+        "x2": 19,
+        "y2": -19,
+        "width": 3.5,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            -20,
+            16
+          ],
+          [
+            -16,
+            20
+          ],
+          [
+            -23,
+            23
+          ]
+        ],
+        "filled": true,
+        "color": "#9EEDFF",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            20,
+            16
+          ],
+          [
+            16,
+            20
+          ],
+          [
+            23,
+            23
+          ]
+        ],
+        "filled": true,
+        "color": "#9EEDFF",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            -20,
+            -16
+          ],
+          [
+            -16,
+            -20
+          ],
+          [
+            -23,
+            -23
+          ]
+        ],
+        "filled": true,
+        "color": "#9EEDFF",
+        "alpha": 1
+      },
+      {
+        "type": "polygon",
+        "points": [
+          [
+            20,
+            -16
+          ],
+          [
+            16,
+            -20
+          ],
+          [
+            23,
+            -23
+          ]
+        ],
+        "filled": true,
+        "color": "#9EEDFF",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -8,
+        "y1": 21,
+        "x2": 0,
+        "y2": 15,
+        "width": 3,
+        "color": "#9EEDFF",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 0,
+        "y1": 15,
+        "x2": 8,
+        "y2": 21,
+        "width": 3,
+        "color": "#9EEDFF",
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "hero": "mender",
+    "state": "sight",
+    "shapes": [
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 11,
+        "from": -55,
+        "to": 55,
+        "width": 1.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "arc",
+        "x": 0,
+        "y": 0,
+        "radius": 11,
+        "from": 125,
+        "to": 235,
+        "width": 1.9,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "dot",
+        "x": 0,
+        "y": -11,
+        "radius": 1.8,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": -19,
+        "y1": 0,
+        "x2": -15,
+        "y2": 0,
+        "width": 1.75,
+        "color": "#EBF5FA",
+        "alpha": 1
+      },
+      {
+        "type": "line",
+        "x1": 15,
+        "y1": 0,
+        "x2": 19,
+        "y2": 0,
+        "width": 1.75,
+        "color": "#EBF5FA",
+        "alpha": 1
+      }
+    ]
+  }
+]
+END_RETICLE_JSON
+
+06  /  HUD ICON VECTORS
+These three independent glyphs are the same paths as the wells in the picture. One vial with a plus cutout • an outward pulse and cross • two cartridges flanking a medical round. JSON array, one entry per position, in E, F, X order. Coordinates in path are local viewbox units: origin at visual center, +x right, +y DOWN per standard SVG. Place the translated origin at the given screen center in BOTTOM-LEFT coordinates. On a y-up path mesh invert local Y once, not the HUD translation. Evaluate path with evenodd fill, no stroke. Draw in W at scale 1. Scale down only for active, passive or silence as specified. Never use the icon path as a reticle.
+Match action events by existing ability ID and localized binding. No new input action is declared by this file.
+
+BEGIN_ICON_JSON
+[
+  {
+    "key": "E",
+    "title": "MENDING CANISTER",
+    "center": [
+      802,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M-9 -16H9L14 -10V11L10 16H-10L-14 11V-10Z M-9 -23H9V-19H-9Z M-12 19H12V23H-12Z M-3 -9h6v6h6v6h-6v6h-6v-6h-6v-6h6Z M-19 -7L-29 -12L-29 -6L-19 -2Z M19 -7L29 -12L29 -6L19 -2Z M-19 3L-25 8H-19Z M19 3L25 8H19Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  },
+  {
+    "key": "F",
+    "title": "PURGE",
+    "center": [
+      960,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M-29 -1L-23 -4H-16V1H-29Z M29 -1L23 -4H16V1H29Z M-23 6Q0 24 23 6L17 17Q0 28 -17 17Z M-3.6 -13h7.2v7.4h7.4v7.2h-7.4v7.4h-7.2v-7.4h-7.4v-7.2h7.4Z M-17 -22l2.24 4.760000000000001 4.760000000000001 2.24 -4.760000000000001 2.24 -2.24 4.760000000000001 -2.24 -4.760000000000001 -4.760000000000001 -2.24 4.760000000000001 -2.24ZM17 -22l2.24 4.760000000000001 4.760000000000001 2.24 -4.760000000000001 2.24 -2.24 4.760000000000001 -2.24 -4.760000000000001 -4.760000000000001 -2.24 4.760000000000001 -2.24Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  },
+  {
+    "key": "X",
+    "title": "MENDING ROUNDS",
+    "center": [
+      1118,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M-29 11L-19 -7H-14V11Z M-30 14H-14V19H-30Z M-11 -6L0 -22L11 -6V19H-11Z M-2.6 -3h5.2v5.4h5.4v5.2h-5.4v5.4h-5.2v-5.4h-5.4v-5.2h5.4Z M14 11V-7H19L29 11Z M14 14H30V19H14Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  }
+]
+END_ICON_JSON
+
+07  /  VISOR REFERENCE • ALL MEASUREMENTS FROM BOTTOM LEFT
+All coordinates are logical pixels measured FROM BOTTOM LEFT, positive X right, positive Y up. Rect = [left,bottom,width,height]; center = (x,y); text positions specify anchor at BASELINE, not a top-left text box. Base = [0,0,1920,1080]. For top-left APIs, yTop = 1080 - bottom - height; textY = 1080 - baseline. Reticle offsets are relative to (960,540) with the same axes. For any other resolution, scale distances uniformly by min(width/1920,height/1080); pin the outer clusters to their corner of the safe area, center groups to physical screen center or its vertical axis. Preserve the exact projection center even with safe zones. Align odd-pixel strokes to pixel centers. Sizing for a 16:9 PC window, not mobile. Retain subpixels for circles and arcs.
+
+Palette: sRGB, straight alpha 0..1, normal source-over. Values below use semantic references; omitted alpha = 1.00. Apply opacity once per named layer, not repeatedly through a parent. Text W by default; supporting text D. K is a dark tint, not a fully opaque window.
+  V visor   #9EEDFF   W text      #EBF5FA   D secondary #ADCCDB
+  G health  #66F28C   Y warning   #FAC740   R danger    #FF5247
+  B blue    #3D99F2   O orange    #F28C33   K tint      #071421
+  H Mender  #4DF2B3   ink #04101C   type edge #021122
+Team colors use server team IDs, never which side the viewer is on. Green/red above heads use friendly/hostile relationship, NOT those IDs. Hit confirmation is white, gold or cyan. Never add armor, shields to hero HP, another weapon slot, or a fourth ability.
+
+Type: Barlow Condensed Bold 700, real Bold Italic 700 for keycaps, player name and slanted numerals; Inter 700 for small labels; Inter 400 for descriptions. Sizes in px (not points), tabular digits; use a 2 px edge in #021122 at .75, increasing to 3–4 px for major figures, behind the fill. Line joins and caps round. Keep letterspacing 0 on numbers, 0.45 on ability names, 1.5 on other uppercase labels unless noted. Pre-measure localized titles, compress tracking then font to 17 px, then wrap at a word boundary; do not shrink the ability well or change its relative size. Use clean vector paths at runtime. Glow: duplicate selected bright line behind itself, Gaussian sigma 3.1 px, source alpha × .30 for icons, × .6 for rules, × .82 for corner strokes. No bloom on digits, center aim or overhead bars.
+
+Layer order: world + viewmodel, visor feather, projected level/HP, match + peripheral HUD, temporary statuses, reticle/sight, one confirmed marker. Keep center area x=760..1160,y=390..690 free of fixed text. Hide the upgrade panel if no choice is pending. Draw only one layout, never a strip of states during play.
+Set identity H only on the visor perimeter, level badge, wells and specified local cues. Never recolor a team because the actor wears the opposite tint. Paint the neutral world reticle itself in W and keep HUD and score separate from scene lighting.
+VISOR
+• No opaque full-panel boxes. Foot fade [0,0,1920,269] K, alpha .84 at bottom, .60 at 22%, .28 at 62%, 0 at top. Top fade [0,837,1920,243] K 0 at bottom, .33 at 55%, .59 at top. Side feather 162 wide at each edge, K .304 outside to 0 inside. No central wash.
+• Left outer edge H/.72 at 1.7 px: (313,1055)→(114,1010)→(34,902)→(34,734); (34,356)→(34,210)→(69,138); (185,39)→(259,24)→(580,24). Mirror about x=960. Secondary V/.56 at 1.05 px: (268,1038)→(123,1005)→(42,898)→(42,846); (42,305)→(42,214)→(52,192); (266,31)→(475,31). Tint outside corners H/.05. Nine ticks per side from x=34 inward, y=692-38*i (i=0..8). Length 14 even, 7 odd, 24 at i=4. V/.46 1.25 px; middle V/.70 2 px and small inward chevron. Accent strokes only, not a range scale.
+• Faint glass means a vertical blend: #101D35/.82 at top, #0B2031/.56 halfway, #071520/.80 at bottom. A 1–2 px cyan edge and restrained color highlight communicate selection without adding full opaque boxes.
+
+MATCH, TOP CENTER
+• Clock hex center (960,1014), bounding [916,966,88,96]; pointed top/bottom, vertical sides from one-quarter to three-quarters. Glass, V/1 stroke 1.7; inner 78×85 V/.45 stroke .95. MM:SS centered (960,1003) 31 W.
+• West rail [675,999,228,30], slant 15 right as it descends. East [1017,999,228,30], mirrored. Glass and B or O/.14, matching rim at 1.6 px. Slashed end caps outermost x=650/1270. Score progress 205×6 at y=1003, grows outward from x=897 left or 1023 right. Ratio = own score / target. Scores 39 italic centered (867,964) B and (1053,964) O. Preserve blue left, orange right, even for an orange player.
+• Capture goal [802,925,316,35], glass horizontal #03101F .15/.42/.15. Baseline (960,935), 20 W. Objective diamonds centered at (902,902),(960,902),(1018,902), each 42×42 K/.73, V/.73 border. Filled inset 38×38 team/.88 or D/.26 neutral, letters 20 W baseline y=895. Capture arc radius 25.5, 3.5 px, start at 12 o'clock, clockwise from top by 360*progress; capturing team color. No player ability charge displayed here.
+• Lane variant (not shown): replace goal and diamonds, keep clock and team score. Goal centered (960,935) 20 W “DESTROY THE ENEMY CORE” as example; bind actual goal. Core, Forward, Forward, Core centers x=707,875,1045,1213. Bottom 867, size 154×51, top offset +11. Glass/.94 with 1.2 px team edge. Label y=898 17 W. Team HP on upper 122×7 slanted rail (cx-62,885); shield on lower rail (cx-63.5,874), V. Empty K/.95 rim V/.95 .7 px. Both bars are allowed ONLY on structures. Do not give heroes this second bar. Destroyed structure: keep its card anchored, dim to .35, replace tracks by a break slash when destroyed. These cards replace the point indicators rather than stacking with them.
+
+FEED AND FLOATING BARS
+• Elimination feed upper right: entry [1492,964,367,32], tapered ends. Tint K left→right 0/.62/.48. Attacker right anchored (1679,972), victim left anchored (1731,972), 21 italic in their actual team B or O. Knockout glyph centered (1705,980), 28×20 W. Repeat newest at top, step 38 down, pool of 4; cut oldest before covering traits. Ellipsize names individually. No extra weapon inventory.
+• For head anchors use camera-projected hero bounds, not their feet. Relative rects: level [-101,-14,31,28], slant 4, K/.95 and relation tint/.18; outline 2 px relationship color. Level 21 W centered (-85.5,-7). Health rail [-69,-10,166,20] slant 3 K/.88, 1.8 px outline, inner [-66,-7,160,14] filled left to right proportionally G or R/1. Relation only: green friendly, red hostile. No character name, shields, armor, distance or additional bar. Put the bottom of the tag about 18 px above projected head bounds, slide up for tall gear; clamp or cull to avoid the aim point. Cull invisible targets; honor visibility rules.
+A: friendly level 4 / 61% at (945.4,769.3). B: friendly level 4 / 61% at (951.4,716.5).
+
+LOWER LEFT / PROGRESSION AND VITALS
+• XP ring center (117,117), radius 59, D/.35 stroke 3.5; V/.97 stroke 4.75 clockwise from 12 using current progress / required progress. Clamp 0..1 and draw full circle at 1. Outer H/.70 r64 arcs 6..73 and 186..255°. Pointed hex 86×99 centered on same point; glass, H/1 2.25 px, V/.77 upper facets. LEVEL centered (117,131), Inter 11.5 D. Level value (117,89) 51 italic W. XP label (199,75) 15 V; actual progress text from (237,75) 19 D. Use the real in-level XP numerator and denominator, not lifetime totals. At cap show MAX rather than 0/0. Never offer level 21.
+• MENDER left baseline (199,160) 26 italic W. Three H slashes from x=319 at pitch 8, bottom 136, 8×13 slant 3, alpha 1/.76/.52. V/.58 1.4 px hairline from (352,166) to (200+barW,166).
+• HP uses only health. N=ceil(maxHP/25). barW=28*N+4. Cell i=0..N−1: left=199+28*i, bottom=108, outer 27×26, vertices local (0,0),(20,0),(27,26),(7,26). K/.90, D/.90 rim 1.3 px, D/.17 inner. Fill fraction clamp((hp−25*i)/min(25,maxHP−25*i),0,1); crop along slant, preserve a partly filled cell. G/1 except danger. A/B max 200 means 8 cells. First at x=199, last at x=395. Light exactly 7 cells in the sample.
+• Let q=199+barW+17. HEALTH Inter 13 D starts (q+1,160); current HP starts (q-4,107) 61 bold italic G; slash and maximum start (q+6+29.1*digitCount,109) 26 italic W. Sample geometry: barW=228, q=444, label x=445, current x=440, maximum x=537.3.
+• Low at or below 25%: number and live cells R/1, 20×20 Y warning triangle centered at (186,127). Healing: grow fill from current replicated HP only; 3 green pluses 10×10 at x=343,374,405 and y=146,153,146, moving up 10 px over .36 s and fading. G/.86 underline y=103 from x=203 to x=205+28*hp/25. Stop when heal ends. Damage: preserve removed cell span R/.66 for .20 s then fade to zero by .46 s. Thin red underline x=205..199+barW−6 at y=103, 3 px. Direction cue anchored (733,121) for the 300 HP example, attached just outside current/max; local base points (-34,-1),(0,19),(34,-1),(0,6), R/.97 with 1.4 px K keyline. Point the tip in the direction of the source relative to view. The unrotated template points up. Rotate +90° for a left source in Y-up. Move center to the edge of the current/max text +30 px for variable HP. Show .12 s, fade .28 s. Last valid incoming direction wins. Do not create a second red permanent bar.
+
+LOWER MIDDLE / THREE IDENTICAL SLOTS
+• Centers (802,106), (960,106), (1118,106); pitch 158, gap 28 between bounding edges. Each is 130×68, bottom 72. Local vertices (-65,-34),(53,-34),(65,34),(-53,34). All actions are equal, including X. Keys E, F, X in that order; no ultimate, charge % or special-ready banner. Names: MENDING CANISTER, PURGE, MENDING ROUNDS. Backplate: glass with K/.62 outer separation 4 px. Second layer tinted midnight #0F2342/.57 at top, #172C4D/.45 at 77% down, #1E3657/.68 at bottom, H/.145 wash (.025 unavailable). H/1 1.7 px outline, 2.6 px opposing elbow brackets at upper left and lower right, 28 px on horizontal portions. V or hero hairline .8–1 px at .37–.56 alpha, inset 2–4 px. Ready lower rim H/.96 2.5 px.
+• For slot center cx, keycap [cx−55,139,32,27], slant 5. K/.97, H/.30 tint and 1.5 px H outline. E/F/X at (cx−39,145), 22 W italic. Names centered at (cx,46), 19.5 W (17 for 15+ letters) bold, up to 166 px natural line width. Keep hero number, count or duration in exactly the same well. Do not duplicate keys outside their frame.
+• Read authoritative (key, title, glyph, enabled, active, held, remaining, duration, passive, charges, maxCharges, block reason) from the hero data. Never assign charges just because this control can display them. Keep remaining duration separate from recast availability. If a simultaneous effect and cooldown need to be shown, the control shows the blocking reason or cooldown; send ongoing effects to the status line. Do not pause a cooldown during silence.
+• Ready icon at (cx,106) scale 1; no digits or timer icon. Each ready glyph uses W/1. Choose the existing blocked state before held, active, cooldown or ready. An effect may be running while the recast is not ready: show remaining cooldown in its own well and the shorter effect on the status line.
+• Cooldown: remove glyph and show remaining seconds in 39 W bold italic centered on (cx,94) baseline. Show one decimal with ceil(remaining*10−epsilon)/10 for positive times, never 0.0 while unavailable. Clear the number and restore ready immediately on the actual readiness event. Lower fill H/.39 occupies 68*remaining/duration px from bottom, clipped to slanted edges. Top of fill V/.85, 1.55 px; break it within 32 px of the center horizontally if the sweep line intersects the digits.
+• Active, not cooling: glyph at (cx,112) scale .72. Time remaining at (cx,79), 20 V italic. Horizontal track from (cx−62,76), length 113, width 2.4 H/.53; V fill from actual time remaining / effect duration. If not ready use the real recast in the well, live duration above it. No duration for indefinite toggles.
+• Held: same footprint; top and bottom V 2.5 px. Glyph at (cx,112) scale .72, HELD at (cx,79) 16 V, full 113×2.4 V strip from (cx−62,76).
+• No second charge assigned to these actions. Do not draw extra diamonds.
+• Silence: keep the name and key, glyph D at .37 scaled .86. Hatch D/.18 pitched 7 px and angled 32° from vertical, bright D line from (cx−25,85) to (cx+25,127) width 4.4. Lock hex at (cx+34,92), 27×31, K and D 1.5 px. Silenced X cannot activate. No red ready fill. Use a state flag, not a hard-coded new spell. Show while the engine says silence is blocking. On unblocking, restore live remaining time, never reset it.
+• Do not assign an unbound fourth well or a hidden extra weapon.
+SINGLE-TICK EXAMPLE   /   A: E 9.6 s remaining of 14 s; F ready; X ready. B: E 3.4 s remaining of 14 s; F ready; X 4.2 s remaining of 6 s. For an unavailable well, fill from y=72 up to y=72+68*remaining/cooldown; do not round before clipping.
+
+TRAIT CHOICE / RIGHT SIDE
+• Only while a choice is pending at even levels 2 to 20. Use the existing hold action, Z left, V right, bound to the two live definitions. Neither A nor B has a pending choice.
+• Origin (1420,724); content region [1385,458,500,266], alpha feather at left extends to x=1311. Glass surface K horizontal 0/.62/.48, V .86 1.4 px upper/lower rails x=1406..1882 y=724 and x=1385..1851 y=458. Divider y=681, x=1424..1878. Header LEVEL <n> from (1430,696) 24 italic V. CHOOSE A TRAIT from (1530,696) 20 W. Lower chevron stripe H/.68. Preserve two vertically stacked choices (first = left branch of the tree).
+• For i=0,1 define origin (x,y)=(1420−13*i,661−103*i). Slanted key [x−3,y−39,45,39], slant 8, glass H/.25, H/1 outline 1.7. Key centered (x+19,y−29) 26 italic W: Z then V. HOLD Inter 12.5 D at (x−3,y−63). Title (x+60,y−25), 26 W. Body at (x+60,y−55), Inter Regular 17 D. Horizontal rule x−3..x+440 at y−77 V/.40. Hold progress at key baseline edge y−39 from x−3 to x−3+37*p in V/1 3.5 px, p=clamp(serverHeldTime/requiredHoldTime,0,1). Release early resets that fill. Submit only one confirmed choice for this offer ID, then dismiss on authoritative selection. No simulated upgrade changes here.
+If the layout is kept at 16:9, fit uniformly using min(viewWidth/1920,viewHeight/1080). Black bars are outside the reference rect. At wider ratios re-anchor lateral groups at their safe edges and leave center at the optical axis. Round at the last pixel transform only. Do not alter world size, reticle radius, timing or relation color when zoom changes. Draw hero HP and level on one row with the full glyphs under it. Hide the entire choice panel unless the existing level path supplies a choice. Keep the same team IDs, relation tags and ability order on both teams.
+
+08  /  VERIFICATION BEFORE ACCEPTANCE
+• Aim at the same hurt friend before X, after X, at full health and while returning to normal ammo. A heal must never flash a hostile hit. Cancel a normal reload and check that mode has not reverted early.
+• Test both shots at 1920×1080 and 3840×2160, then on bright sandstone, jungle leaf and shaded purple rock. Verify the exact screen center stays clear with either a simple mark or a special plus one confirmation, optically centered at every animation step. Inspect with all tint removed. Never stretch crosshair on fire. Check trait pending, silence, death, canceled input, late effects, HP at 25%, full HP, and empty status. Compare precisely the three live wells, JSON order, ready glyph cutouts, range boundaries and the recast vs live effect timer.
+• For world actions keep relation colors out of team scoring. Do not carry floating bars through cover. Owner camera never jumps to the reference photos. VFX should remain readable at 60 fps. Avoid using a painted silhouette, world label or camera frame as an asset in the shipped HUD.
+
+What I guessed
+I used separate damage and healing cartridges on the display, not different magazine capacities. The brief does not specify canister heal rate, tick timing, cleansing exclusions or damage per normal shot. Read those from gameplay. The optic illustrations are alternate poses of one weapon; keep its physical ring and tube on the same authored rig.
+The figures, sample choices, cooldown snapshots, target eligibility, chip organization, perspective and effect colors are demonstration values, not changes to the balance sheet. View-model anchors, pose and blend proposals, cue widths and VFX fade are illustrative. Map coordinates, camera FOV, lens diameter and angles must be calibrated on the live rig. The images are made for the handoff, not captures of a tested implementation. Actor proportions can vary in the art. The hero reference wins on costume and hands; use game data for mechanics, the sheet for appearance and the exact text and JSON for geometry.
+
+Ideas, not in the mockup
+None. Keep the existing kit and all supplied cooldowns. Do not implement a new passive, area, weapon or fire mode.
