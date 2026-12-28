@@ -44,6 +44,8 @@ namespace DuckAndCover.Game
         const float LateCatchSeconds = 0.08f;
         // Whatever stands in the way of the sight's view is hidden once the weapon is this far up.
         const float ClearViewAt = 0.75f;
+        // A part this small is meant to be gone, so it changes size in one step instead of shrinking away.
+        const float HiddenScale = 0.02f;
 
         struct SweepPoint
         {
@@ -85,6 +87,9 @@ namespace DuckAndCover.Game
         private float sprint;
         private float stride;
         private float sight;
+        private float aimHold = 1f;
+        // The same as sight, but only on a weapon the eye goes right up to.
+        private float atEye;
         private float bobWeight;
         private Vector2 sway;
         private float lastYaw;
@@ -327,11 +332,12 @@ namespace DuckAndCover.Game
             }
             float dt = Time.deltaTime;
             sight = HasSight ? sighted : 0f;
+            atEye = HasSight && Look.aim.eyepiece ? sighted : 0f;
             // Follows the camera's zoom too, so the weapon keeps its size on screen while the world comes closer.
             float wide = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(DesignFieldOfView * 0.5f * Mathf.Deg2Rad);
             // Up at the eye the weapon is drawn at full depth, or the camera's near plane would cut its back off. So are the arms that go past it in a leap.
             bool leaping = clip != null && clip.name == "leap";
-            float depth = leaping ? 1f : Mathf.Lerp(DepthScale, 1f, sight);
+            float depth = leaping ? 1f : Mathf.Lerp(DepthScale, 1f, atEye);
             transform.localScale = new Vector3(depth * wide, depth * wide, depth);
 
             MoveArms(dt, yaw, pitch, speed, sprinting && clip == null);
@@ -358,12 +364,12 @@ namespace DuckAndCover.Game
             float down = 1f - Mathf.SmoothStep(0f, 1f, raise);
             float run = Mathf.SmoothStep(0f, 1f, sprint);
             // The sprint clip carries its own swing, so the walking bob fades out.
-            float bob = bobWeight * 0.006f * (1f - run) * (1f - sight);
+            float bob = bobWeight * 0.006f * (1f - run) * (1f - atEye);
             Vector3 offset = new Vector3(Mathf.Sin(stride) * bob, -Mathf.Abs(Mathf.Cos(stride)) * bob, 0f);
             offset += new Vector3(0f, -0.35f * down, 0f);
             arms.localPosition = offset;
             // No sway through the sight: its middle is where shots go.
-            arms.localRotation = Quaternion.Euler(sway.y * (1f - sight) + 25f * down, sway.x * (1f - sight), 0f);
+            arms.localRotation = Quaternion.Euler(sway.y * (1f - atEye) + 25f * down, sway.x * (1f - atEye), 0f);
         }
 
         void Animate(float dt)
@@ -396,6 +402,7 @@ namespace DuckAndCover.Game
             float run = Mathf.SmoothStep(0f, 1f, sprint);
             blendLeft = Mathf.Max(0f, blendLeft - dt);
             float old = Mathf.SmoothStep(0f, 1f, blendLeft / blendTotal);
+            float pull = art.clips.ContainsKey("sight") ? sight * HoldAim(dt) : 0f;
             for (int i = 0; i < bones.Length; i++)
             {
                 HeroWeaponArt.Pose pose = PoseAt(i, clipTime);
@@ -403,9 +410,9 @@ namespace DuckAndCover.Game
                 {
                     pose = HeroWeaponArt.Blend(pose, art.run.At(runTime, i, bones.Length), run);
                 }
-                if (sight > 0f)
+                if (pull > 0f)
                 {
-                    pose = Sighted(pose, i);
+                    pose = Sighted(pose, i, pull);
                 }
                 // A part that is hidden (a thrown bomb) must not melt from one size to the other.
                 float size = pose.scale;
@@ -415,15 +422,26 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>This weapon has a sight to look through.</summary>
-        public bool HasSight => art != null && Look.aim.zoom > 1f && art.clips.ContainsKey("sight");
+        /// <summary>The right mouse button does something with this weapon.</summary>
+        public bool HasSight => art != null && Look.aim.zoom >= 1f;
 
-        HeroWeaponArt.Pose Sighted(HeroWeaponArt.Pose hip, int bone)
+        /// <summary>A swing or a leap leaves the aim pose at once, and the pose comes back when it is over.</summary>
+        float HoldAim(float dt)
+        {
+            bool swinging = clip != null && Look.sweepAlpha > 0f;
+            aimHold = swinging ? 0f : Mathf.MoveTowards(aimHold, 1f, dt / Mathf.Max(0.01f, Look.aim.enter));
+            return Mathf.SmoothStep(0f, 1f, aimHold);
+        }
+
+        HeroWeaponArt.Pose Sighted(HeroWeaponArt.Pose hip, int bone, float pull)
         {
             bool shooting = clip != null && clip.name == "fire" && art.clips.ContainsKey("sight_fire");
             HeroWeaponArt.Pose up = shooting ? art.clips["sight_fire"].At(clipTime, bone, bones.Length) : art.clips["sight"].At(idleTime, bone, bones.Length);
-            HeroWeaponArt.Pose pose = HeroWeaponArt.Blend(hip, up, sight);
-            pose.scale = sight > ClearViewAt ? up.scale : hip.scale;
+            HeroWeaponArt.Pose pose = HeroWeaponArt.Blend(hip, up, pull);
+            if (up.scale < HiddenScale || hip.scale < HiddenScale)
+            {
+                pose.scale = pull > ClearViewAt ? up.scale : hip.scale;
+            }
             return pose;
         }
 

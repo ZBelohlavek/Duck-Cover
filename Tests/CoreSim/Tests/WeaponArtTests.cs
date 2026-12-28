@@ -115,15 +115,18 @@ static class WeaponArtTests
             Check.True(clips.Contains("idle"), id + " has a resting hold");
             Check.True(clips.Contains("run"), id + " has a sprint hold");
             Check.True(clips.Contains("fire"), id + " fires");
-            bool aims = look.TryGetProperty("aim", out var aim) && aim.GetProperty("zoom").GetSingle() > 1f;
-            Check.Equal(aims, clips.Contains("sight"), id + " has a sight to look through exactly when its look says it zooms");
+            // Every weapon has a right-mouse view. A thrown one only shows its path, and a swing leaves the aim pose, so those need no clips of their own.
+            var weapon = weapons.Weapon(look.GetProperty("weapon").GetString());
+            bool aims = look.TryGetProperty("aim", out var aim) && aim.GetProperty("zoom").GetSingle() >= 1f;
+            Check.True(aims, id + " has an aim view");
             if (aims)
             {
-                Check.True(clips.Contains("sight_fire"), id + " fires through its sight");
+                bool swings = weapon.kind == WeaponKind.Melee;
+                Check.Equal(!weapon.Thrown, clips.Contains("sight"), id + " has an aim pose unless it is thrown");
+                Check.Equal(!weapon.Thrown && !swings, clips.Contains("sight_fire"), id + " fires from its aim pose");
                 Check.True(aim.GetProperty("zoom").GetSingle() <= 4f, id + " zoom");
                 Check.True(aim.GetProperty("enter").GetSingle() > 0f && aim.GetProperty("exit").GetSingle() > 0f, id + " raises and lowers its sight");
             }
-            var weapon = weapons.Weapon(look.GetProperty("weapon").GetString());
             if (weapon.id == "greataxe")
                 foreach (string clip in new[] { "fire2", "fire3", "recover", "carry", "leap" }) Check.True(clips.Contains(clip), id + " has its clip " + clip);
             if (!weapon.NoAmmo()) Check.True(clips.Contains("reload"), id + " reloads");

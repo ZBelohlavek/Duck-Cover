@@ -74,6 +74,14 @@ namespace DuckAndCover.Game
             new Shot("12q-aim-bolete", () => AimInHand("spore_bombs"), 0.8f),
             // Looking through the rifle's sight: the ring sits round the crosshair and the view is 1.6 times closer.
             new Shot("12r-sight-lancer", () => SightInHand("rifle"), 0.8f),
+            // The other heroes' right-mouse views.
+            new Shot("12r2-sight-mender", () => SightInHand("mender_sidearm"), 0.8f),
+            new Shot("12r3-sight-rigger", () => SightInHand("smg"), 0.8f),
+            new Shot("12r4-sight-skulk", () => SightInHand("scrap_rifle"), 0.8f),
+            new Shot("12r5-aim-bulwark", () => SightInHand("shotgun"), 0.8f),
+            new Shot("12r6-focus-nocturne", () => SightInHand("blood_darts"), 0.8f),
+            new Shot("12r7-focus-gashrak", () => SightInHand("greataxe"), 0.8f),
+            new Shot("12r8-focus-bolete", () => SightInHand("spore_bombs"), 0.8f),
             // War Leap: the axe coming down from behind his head, just before it lands.
             new Shot("12s-leap-gashrak", () => LeapInHand("greataxe"), 0.9f),
             // Environment kit: the lane mock-up, built far off to one side of the real map.

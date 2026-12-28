@@ -336,10 +336,15 @@ namespace DuckAndCover.Game
         const int PathSteps = 40;
         const float PathWidth = 0.8f;
         const float LandingRadius = 0.6f;
-        const int LandingSides = 20;
+        const int LandingSides = 28;
+        const float DashShare = 0.58f;
+        const float FootprintStrength = 0.3f;
 
-        /// <summary>Draws the path of a throw. <paramref name="fromHand"/> is how far the hand is from the eye it is aimed from.</summary>
-        public void ThrowPath(FxBeam look, Vector3 origin, Vector3 velocity, float gravity, float seconds, Vector3 fromHand, float joinSeconds, bool lands, Vector3 landing, Vector3 normal)
+        /// <summary>
+        /// Draws the path of a throw as dashes. <paramref name="fromHand"/> is how far the hand is from the eye it is aimed from,
+        /// <paramref name="reach"/> the radius of the burst to show on the ground (small = just the landing mark).
+        /// </summary>
+        public void ThrowPath(FxBeam look, Vector3 origin, Vector3 velocity, float gravity, float seconds, Vector3 fromHand, float joinSeconds, bool lands, Vector3 landing, Vector3 normal, float strength, float reach)
         {
             if (mesh == null || cam == null)
             {
@@ -352,7 +357,7 @@ namespace DuckAndCover.Game
             {
                 float t = seconds * i / PathSteps;
                 Vector3 to = ThrowArc.At(start, way, gravity, t).ToVector3() + fromHand * Mathf.Clamp01(1f - t / joinSeconds);
-                PathLine(from, to, look, Mathf.Lerp(0.35f, 1f, (float)i / PathSteps));
+                PathLine(from, Vector3.Lerp(from, to, DashShare), look, strength * Mathf.Lerp(0.35f, 1f, (float)i / PathSteps));
                 from = to;
             }
             if (!lands)
@@ -361,13 +366,21 @@ namespace DuckAndCover.Game
             }
             Quaternion lie = Quaternion.FromToRotation(Vector3.up, normal);
             Vector3 centre = landing + normal * 0.03f;
-            Vector3 before = centre + lie * new Vector3(LandingRadius, 0f, 0f);
+            float radius = Mathf.Max(LandingRadius, reach);
+            Vector3 before = centre + lie * new Vector3(radius, 0f, 0f);
             for (int i = 1; i <= LandingSides; i++)
             {
                 float around = i * 2f * Mathf.PI / LandingSides;
-                Vector3 next = centre + lie * new Vector3(Mathf.Cos(around) * LandingRadius, 0f, Mathf.Sin(around) * LandingRadius);
-                PathLine(before, next, look, 1f);
+                Vector3 next = centre + lie * new Vector3(Mathf.Cos(around) * radius, 0f, Mathf.Sin(around) * radius);
+                PathLine(before, next, look, strength);
                 before = next;
+            }
+            if (reach > LandingRadius)
+            {
+                Vector3 u = lie * Vector3.right * radius;
+                Vector3 w = lie * Vector3.forward * radius;
+                Color32 fill = Tint(look.tint, FootprintStrength, true);
+                Quad(centre - u - w, centre + u - w, centre + u + w, centre - u + w, SoftCell, fill, fill);
             }
             Head(centre, look);
         }

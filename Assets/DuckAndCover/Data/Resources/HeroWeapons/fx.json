@@ -1047,12 +1047,6 @@
    "trail": "",
    "sweep": "ffffff",
    "sweepAlpha": 0.0,
-   "aim": {
-    "zoom": 1.6,
-    "enter": 0.16,
-    "exit": 0.13,
-    "flash": 0.35
-   },
    "hold": [
     0.25,
     1.22,
@@ -1062,7 +1056,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.6,
+    "enter": 0.16,
+    "exit": 0.13,
+    "flash": 0.35,
+    "eyepiece": true
+   }
   },
   {
    "id": "rigger",
@@ -1092,7 +1093,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.25,
+    "enter": 0.12,
+    "exit": 0.1,
+    "flash": 0.4,
+    "eyepiece": true
+   }
   },
   {
    "id": "mender",
@@ -1122,7 +1130,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.4,
+    "enter": 0.14,
+    "exit": 0.12,
+    "flash": 0.4,
+    "eyepiece": true
+   }
   },
   {
    "id": "mender_heal",
@@ -1152,7 +1167,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.4,
+    "enter": 0.14,
+    "exit": 0.12,
+    "flash": 0.4,
+    "eyepiece": true
+   }
   },
   {
    "id": "skulk",
@@ -1182,7 +1204,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.4,
+    "enter": 0.15,
+    "exit": 0.12,
+    "flash": 0.4,
+    "eyepiece": true
+   }
   },
   {
    "id": "bulwark",
@@ -1212,7 +1241,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.2,
+    "enter": 0.18,
+    "exit": 0.16,
+    "flash": 0.8,
+    "eyepiece": false
+   }
   },
   {
    "id": "vampire",
@@ -1242,7 +1278,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.25,
+    "enter": 0.16,
+    "exit": 0.12,
+    "flash": 0.8,
+    "eyepiece": false
+   }
   },
   {
    "id": "warchief",
@@ -1272,7 +1315,14 @@
     22,
     20,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.0,
+    "enter": 0.1,
+    "exit": 0.1,
+    "flash": 1.0,
+    "eyepiece": false
+   }
   },
   {
    "id": "bolete",
@@ -1302,7 +1352,14 @@
     0,
     0,
     0
-   ]
+   ],
+   "aim": {
+    "zoom": 1.0,
+    "enter": 0.12,
+    "exit": 0.1,
+    "flash": 1.0,
+    "eyepiece": false
+   }
   }
  ]
 }

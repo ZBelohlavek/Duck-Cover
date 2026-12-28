@@ -193,7 +193,7 @@ namespace DuckAndCover.Game
             float dt = Time.deltaTime;
             fx.Begin(cam);
             local.DrawWeapon(cam, fx);
-            if (local.Aiming) DrawThrowPath(local.Aimed);
+            if (local.ThrowPath > 0f) DrawThrowPath(local.Aimed);
             foreach (var f in projectiles.Values) Fly(f, dt);
             for (int i = bolts.Count - 1; i >= 0; i--)
                 if (!FlyBolt(bolts[i], dt)) bolts.RemoveAt(i);
@@ -482,7 +482,7 @@ namespace DuckAndCover.Game
                 (Vec3 from, Vec3 d, float length, out HitInfo hit) => StopsThrow(rules, from, d, length, out hit), out var landing, out float seconds);
             Vector3 eye = origin.ToVector3();
             fx.ThrowPath(WeaponLooks.Current.ForWeapon(def.id).beam, eye, velocity.ToVector3(), def.projectileGravity, seconds,
-                local.Muzzle - eye, JoinPathSeconds, lands, landing.point.ToVector3(), landing.normal.ToVector3());
+                local.Muzzle - eye, JoinPathSeconds, lands, landing.point.ToVector3(), landing.normal.ToVector3(), local.ThrowPath, def.splashRadius * AimView.Fraction);
         }
 
         bool StopsThrow(Ruleset rules, Vec3 from, Vec3 d, float length, out HitInfo hit)

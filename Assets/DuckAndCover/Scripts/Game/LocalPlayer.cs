@@ -58,7 +58,10 @@ namespace DuckAndCover.Game
         public bool LastHitEliminated { get; private set; }
         /// <summary>Fire is held on a weapon that is thrown by hand: the free hand points and the arc shows.</summary>
         public bool Aiming { get; private set; }
-        /// <summary>The weapon being aimed (while <see cref="Aiming"/>).</summary>
+        const float PathWithoutFocus = 0.72f;
+        /// <summary>How clearly the path of a throw shows: 0 = not at all. Holding fire shows it, and the right mouse button alone does too, or brightens it.</summary>
+        public float ThrowPath { get; private set; }
+        /// <summary>The weapon being aimed (while <see cref="ThrowPath"/> is above 0).</summary>
         public WeaponDef Aimed { get; private set; }
         /// <summary>Where the player looks and throws from.</summary>
         public Vec3 Eye => (transform.position + Vector3.up * eyeHeight).ToVec3();
@@ -231,6 +234,7 @@ namespace DuckAndCover.Game
                 shotWaiting = false;
                 throwHeld = false;
                 Aiming = false;
+                ThrowPath = 0f;
                 vaultTime = -1f;
                 LowerSight();
             }
@@ -271,6 +275,7 @@ namespace DuckAndCover.Game
             bool shieldUp = WeaponHeldBack(unit);
             if (weaponView != null) weaponView.Guard(shieldUp);
             Aiming = false;
+            ThrowPath = 0f;
             Weapons(keyboard, mouse, focused, snapshot.Weapons(me.id), stunned || shieldUp);
             if (!Aiming && !shotWaiting) throwHeld = throwHeld && TriggerHeld() && !stunned;
             if (weaponView != null) weaponView.Aim(Aiming);
@@ -698,7 +703,7 @@ namespace DuckAndCover.Game
             Melee = def.kind == WeaponKind.Melee;
             NoAmmo = def.NoAmmo();
             if (NoAmmo) { Ammo = Magazine; shotsSent = 0; } // a swing or an endless weapon spends nothing
-            if (poseAim) HoldThrow(def, state, true);
+            if (poseAim || poseSight) HoldThrow(def, state, poseAim);
             if (!focused || scripted || stunned) return;
 
             int slot = SlotAsked(keyboard, mouse, state);
@@ -757,8 +762,10 @@ namespace DuckAndCover.Game
 
         void HoldThrow(WeaponDef def, WeaponState state, bool held)
         {
-            Aiming = held && def.Thrown && CanFire(state);
+            bool ready = def.Thrown && CanFire(state);
+            Aiming = held && ready;
             Aimed = def;
+            ThrowPath = !ready ? 0f : Mathf.Max(AimView.Fraction, Aiming ? PathWithoutFocus : 0f);
         }
 
         /// <summary>Holding fire ends a sprint, and keeps it ended.</summary>

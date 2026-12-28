@@ -190,17 +190,18 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   the project's art/hero-weapons-v2/scripts (`clips3.py`, `export2.py`, `fxsrc.py`); tune effects in `fx.json`. Tracer speeds are looks only
   (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair, and makes it `WeaponDef.Thrown`: holding fire aims (clip `aim`, on this machine only) and shows the arc, letting go throws. The arc
   and the server's projectiles share `ThrowArc`. With one shot a load, the fire rate stat shortens the reload too. Clips are
-  `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
-  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire`, `fire2` and `fire3` chain: each is made for a 0.96 s swing whose
+  `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood over his right
+  palm, and he reloads with that hand alone. The ball bends on six bones (`BallX` to `Ballz`), each of the ribbons `RibA` to `RibC` on twelve (made by `chain.py`), so `reload` can crush it and wind it up again; `Coil` is loose beads, `Drops` the spray; his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire`, `fire2` and `fire3` chain: each is made for a 0.96 s swing whose
   head passes the crosshair at `WeaponView.ContactSeconds`. They swing like a war hammer: the axe hangs loaded beside him, whips level across the view in about 0.2 s, and stops
   dead on the far side. The edge leads into the blow and rolls up and over in the follow-through, because that is the only way both wrists stay straight. The top hand slides down the handle
   into the blow, and in the stop the low hand opens and takes hold above it, so the hands change places before every cut; one hand always grips. `fire3` is `fire` from the hang on the right instead of from rest. With fire let go he drags the axe back (`recover`), or swings it low
   and home if the next swing was due (`carry`). Don't let the head drift between swings: that reads as floaty. `leap` is War Leap, slamming at 0.8 s. The contact time must match the greataxe's
   `WeaponDef.contactSeconds`: the server holds a melee blow back that long (`MeleeStartedEvent`, then `MeleeSwungEvent` with who it hit). `WeaponArtTests` checks them.
-- Aim view (right mouse, Lancer so far): only looks, never damage, spread, fire rate or walking speed. A weapon has one when its look in `fx.json` says
-  `aim.zoom` above 1 and its art has a `sight` clip (and `sight_fire`), with the sight's middle on the camera's axis. `LocalPlayer.Sight` raises it, narrows the
-  camera's view and slows the mouse by the same amount; `AimView.Fraction` (0 to 1) tells the HUD. Reloading, sprinting and stuns lower it; asking for it ends a
-  sprint. Parts that would block the view sit on a bone of their own (`Front`, cut out by `split.py`), which the clip shrinks away.
+- Aim view (right mouse, every hero): only looks, never damage, spread, fire rate or walking speed. `aim` in `fx.json` holds the zoom (1 = none), the times and
+  `eyepiece` (the eye goes right up to a ring: Lancer, Mender, Rigger, Skulk; the ring's middle sits on the camera's axis in the clip `sight`, and `sight_fire` is a shot from there).
+  Bulwark, Nocturne and Gashrak have a `sight` pose beside a clear centre. Bolete has none: right mouse shows his throw path (`LocalPlayer.ThrowPath`) and the size of the burst without
+  throwing. `LocalPlayer.Sight` raises it, narrows the camera's view and slows the mouse by the same amount; `AimView.Fraction` (0 to 1) tells the HUD. Reloading, sprinting and stuns
+  lower it; asking for it ends a sprint; a melee swing leaves the pose and comes back to it. Parts that would block the view sit on a bone of their own (`Front`), which the clip shrinks away.
 - Nobody fires or swings while sprinting, bots included: `WeaponRules` refuses it until `Ruleset.sprintRaiseSeconds` after the sprint
   ends. In `LocalPlayer` pressing fire ends the sprint and the shot goes off once the weapon is up. Abilities are not affected.
 - Stealth (Rigger's Cloak) is a status flag, `StatusDef.stealth`: `HeroUnit.stealthed` is on while a stealth status is

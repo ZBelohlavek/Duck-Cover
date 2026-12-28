@@ -53,14 +53,16 @@ namespace DuckAndCover.Game
     }
 
     /// <summary>
-    /// A weapon's aim view. To give a hero one, set zoom above 1 here and add a "sight" clip (and "sight_fire") to its art,
-    /// with the sight's middle on the camera's line of sight.
+    /// A weapon's aim view (right mouse). To give a hero one, set zoom here (1 = the view stays as it is) and add a "sight" clip
+    /// (and "sight_fire") to its art. If there is something to look through, its middle belongs on the camera's line of sight.
     /// </summary>
     [Serializable]
     public class WeaponAim
     {
-        /// <summary>How much closer the world looks. 0 = no aim view.</summary>
+        /// <summary>How much closer the world looks. 0 = no aim view, 1 = an aim view without zoom.</summary>
         public float zoom;
+        /// <summary>The eye goes right up to a ring or scope, so the weapon must hold still round the crosshair.</summary>
+        public bool eyepiece;
         /// <summary>Seconds to bring the sight up, and to lower it.</summary>
         public float enter = 0.16f;
         public float exit = 0.13f;
