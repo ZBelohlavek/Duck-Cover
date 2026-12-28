@@ -155,9 +155,11 @@ namespace HudPreviewTool
             foreach (float aim in new[] { 0.4f, 0.6f, 1f }) yield return ("13-lancer-aim-" + (int)(aim * 100f), Aiming(aim), TwoHeads);
             yield return ("14-bulwark-aim-50", Bracing(), TwoHeads);
             yield return ("15-bulwark-broken", Broken(), TwoHeads);
-            yield return ("16-mender-damage", Reloading(Mender(), false, 0.55f, 1.4f), TwoHeads);
+            yield return ("16-mender-damage", MenderDamage(), TwoHeads);
+            yield return ("16-mender-reload", Reloading(Mender(), false, 0.55f, 1.4f), TwoHeads);
             yield return ("17-gashrak-swing", Swinging(), TwoHeads);
             yield return ("18-bolete-growing", Reloading(Bolete(), false, 0.45f, 0.9f), TwoHeads);
+            yield return ("20-two-charges", TwoCharges(), TwoHeads);
             yield return ("19-nocturne-reload", Reloading(Nocturne(), false, 0.6f, 1.6f), TwoHeads);
         }
 
@@ -360,11 +362,26 @@ namespace HudPreviewTool
 
         static HudModel Rigger()
         {
-            var two = Ready("X", "demo_two_charges", "TWO CHARGES (TEST)");
-            two.maxCharges = 2;
-            var m = Hero("rigger", "RIGGER", 200f, 200f, "SMG", 31, 40, Runs("E", "rigger_cloak", "CLOAK", 3.2f, 5f), Ready("F", "rigger_stim", "COMBAT STIM"), two);
+            var m = Hero("rigger", "RIGGER", 200f, 200f, "SMG", 31, 40, Runs("E", "rigger_cloak", "CLOAK", 3.2f, 5f), Ready("F", "rigger_stim", "COMBAT STIM"), Ready("X", "rigger_hush", "HUSH GRENADE"));
             m.status.Add(new StatusModel { text = "AMBUSH", left = 2.1f, kind = StatusKind.Warning });
             m.reticle = ReticleStates.Ambush;
+            return m;
+        }
+
+        /// <summary>No hero has an ability with two charges yet; this keeps their marks checked.</summary>
+        static HudModel TwoCharges()
+        {
+            var m = Rigger();
+            m.slots[2] = Ready("X", "demo_two_charges", "TWO CHARGES (TEST)");
+            m.slots[2].maxCharges = 2;
+            return m;
+        }
+
+        static HudModel MenderDamage()
+        {
+            var m = Mender();
+            m.healRounds = false;
+            m.reticle = ReticleStates.Normal;
             return m;
         }
 
