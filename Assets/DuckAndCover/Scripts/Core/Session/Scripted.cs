@@ -74,7 +74,7 @@ namespace DuckAndCover.Core
         /// fight with real shots. With hero data (WP11) the heroes' abilities, leveling and upgrades
         /// run too. In Flag Rush the flag runs (seed 1, so runs repeat) and scripted players reach
         /// it with <see cref="ScriptedToFlagCommand"/>. In Overrun (WP19) the lanes, waves, camps and
-        /// Bastions run on Breakwater's data (its spawn rooms, lane, camps and Bastion spots, with open
+        /// Bastions run on the data of the lane map named by the match, else Breakwater's (its spawn rooms, lane, camps and Bastion spots, with open
         /// ground between them), and scripted players join their wave with <see cref="ScriptedToLaneCommand"/>.
         /// Returns the combat rules.
         /// </summary>
@@ -82,7 +82,7 @@ namespace DuckAndCover.Core
             HeroCatalog heroes = null, AbilityLibrary abilities = null)
         {
             var match = host.Match;
-            var laneMap = match.OverrunMode ? MapCatalog.ForMode(match.Mode.id) : null;
+            var laneMap = match.OverrunMode ? MapCatalog.ForMode(match.Mode.id, match.State.mapId) : null;
             var combat = new CombatServer(match, world, events, host.Settings.TickSeconds, laneMap == null ? null : laneMap.ToLayout(), abilities: abilities);
             combat.Attach(host);
             HeroServer heroServer = null;
@@ -163,9 +163,10 @@ namespace DuckAndCover.Core
         }
 
         /// <summary>A stand-in objective layout for scripted play: three points, four hills, and Flag Rush's two bases and three flag spots.</summary>
-        public static MatchMap PlaceholderMap() => new MatchMap
+        /// <param name="mapId">For Overrun, the lane map whose lane, camps and Bastions to play (see <see cref="Attach"/>).</param>
+        public static MatchMap PlaceholderMap(string mapId = null) => new MatchMap
         {
-            mapId = "placeholder",
+            mapId = string.IsNullOrEmpty(mapId) ? "placeholder" : mapId,
             zoneSets =
             {
                 new ZoneSetDef

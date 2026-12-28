@@ -25,6 +25,7 @@ namespace DuckAndCover.Game
         string port = "";
         string joinCode = "";
         string modeId = "capture_hold";
+        string mapId = "";
         string lastRejection = "";
         SessionClient subscribedTo;
 
@@ -72,14 +73,17 @@ namespace DuckAndCover.Game
             if (GUILayout.Button("King of the Hill")) modeId = "king_of_the_hill";
             if (GUILayout.Button("Flag Rush")) modeId = "flag_rush";
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Overrun (on Breakwater)")) modeId = "overrun";
-            GUILayout.Label("Map: " + MapCatalog.DisplayName(MapCatalog.MapIdForMode(modeId)));
+            GUILayout.BeginHorizontal();
+            foreach (var id in MapCatalog.MapsForMode("overrun"))
+                if (GUILayout.Button("Overrun: " + MapCatalog.DisplayName(id))) { modeId = "overrun"; mapId = id; }
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Map: " + MapCatalog.DisplayName(MapCatalog.MapIdForMode(modeId, mapId)));
 
             GUILayout.Space(8f);
             GUILayout.Label("Port (blank = " + runner.Settings.defaultPort + ")");
             port = GUILayout.TextField(port, 5);
             int.TryParse(port, out int portNumber);
-            if (GUILayout.Button("Host on this network")) runner.Host(modeId, playerName, false, portNumber);
+            if (GUILayout.Button("Host on this network")) runner.Host(modeId, playerName, false, portNumber, mapId: mapId);
             GUILayout.Label("Host address");
             address = GUILayout.TextField(address, 64);
             if (GUILayout.Button("Join by address")) runner.Join(address.Trim(), portNumber, playerName);
@@ -87,7 +91,7 @@ namespace DuckAndCover.Game
             GUILayout.Space(8f);
             if (NetSession.RelayAvailable)
             {
-                if (GUILayout.Button("Host with a join code")) runner.Host(modeId, playerName, true);
+                if (GUILayout.Button("Host with a join code")) runner.Host(modeId, playerName, true, mapId: mapId);
                 GUILayout.Label("Join code");
                 joinCode = GUILayout.TextField(joinCode, 12);
                 if (GUILayout.Button("Join by code")) runner.JoinWithCode(joinCode, playerName);

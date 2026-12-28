@@ -50,7 +50,7 @@ namespace DuckAndCover.Core
             problems.AddRange(Mode.Validate(Map));
             if (problems.Count > 0) throw new ArgumentException("Can't run a match: " + string.Join("; ", problems));
 
-            State = new MatchState { modeId = Mode.id };
+            State = new MatchState { modeId = Mode.id, mapId = Map.mapId };
             Zones = new ZoneRules(State, Rules, Mode, Map, world, events);
             Spawn = new SpawnRules(State, Rules, events);
             Zones.Setup();

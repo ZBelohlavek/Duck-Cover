@@ -4,7 +4,7 @@ using System.Linq;
 using DuckAndCover.Core;
 
 /// <summary>
-/// An Overrun match on Breakwater's lane, camps and Bastion spots, with heroes (every ability file,
+/// An Overrun match on a lane map's (Breakwater's unless given another) lane, camps and Bastion spots, with heroes (every ability file,
 /// the starter weapons and the hero data), the lane rules and the Overrun rules. The ground is open
 /// (no walls: the cloud has no map geometry), so lines of fire are clear. Team A is players 1..n,
 /// team B 101..100+n. Waves are off unless asked for; tests spawn minions where they want them.
@@ -16,7 +16,7 @@ sealed class OverrunHarness
 
     public readonly BoxWorld Map = new BoxWorld();
     public readonly GameEventBus Events;
-    public readonly MapDef Breakwater = global::DuckAndCover.Core.Breakwater.Build();
+    public readonly MapDef LaneMap;
     public readonly MatchRules Match;
     public readonly CombatServer Combat;
     public readonly HeroServer Heroes;
@@ -35,16 +35,17 @@ sealed class OverrunHarness
     }
 
     /// <param name="picks">Hero per player id; players not named play Lancer.</param>
-    public OverrunHarness(Ruleset rules = null, bool waves = false, int perTeam = 2, Dictionary<int, string> picks = null, bool record = true)
+    public OverrunHarness(Ruleset rules = null, bool waves = false, int perTeam = 2, Dictionary<int, string> picks = null, bool record = true, MapDef map = null)
     {
+        LaneMap = map ?? Breakwater.Build();
         var r = rules ?? QuickRules();
         if (!waves) r.lanes.firstWaveSeconds = 100000f;
         Events = new GameEventBus { Record = record };
-        Match = new MatchRules(r, ModeDef.Overrun(), Breakwater.ToMatchMap(), Map, Events);
+        Match = new MatchRules(r, ModeDef.Overrun(), LaneMap.ToMatchMap(), Map, Events);
         Combat = new CombatServer(Match, Map, Events, Dt, ArenaLayout.Placeholder(), StarterWeapons.Library(), HeroHarness.DataLibrary());
         Heroes = new HeroServer(Combat, ProgressionHarness.DataCatalog(), Map, Events);
-        Lanes = new LaneServer(Match, Combat, Map, Events, Breakwater, Heroes.Progression);
-        Overrun = new OverrunServer(Lanes, Events, Breakwater, Heroes.Progression);
+        Lanes = new LaneServer(Match, Combat, Map, Events, LaneMap, Heroes.Progression);
+        Overrun = new OverrunServer(Lanes, Events, LaneMap, Heroes.Progression);
         for (int i = 1; i <= perTeam; i++)
         {
             Match.AddPlayer(i, TeamId.A);

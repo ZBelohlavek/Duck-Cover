@@ -74,13 +74,13 @@ Never use assets ripped from other games.
 | Asset | Source | Licence |
 |---|---|---|
 | All environment textures, meshes and skies | Made in code (`Game/Env`) | Ours |
-| Breakwater's modelled pieces (`Data/Resources/EnvArt`) | Made in Blender from our own scripts | Ours |
+| The lane maps' modelled pieces (`Data/Resources/EnvArt`) | Made in Blender from our own scripts | Ours |
 
 Concept renders (Blender, made in code too) are in the project files under `art/env-jungle-moon/`.
 
-## Modelled pieces (Breakwater)
+## Modelled pieces (lane maps)
 
-Breakwater, the Overrun lane map, draws its blocks with modelled pieces instead of code-made shapes:
+The Overrun lane maps, Breakwater and Splitroot Basin, draw their blocks with modelled pieces instead of code-made shapes:
 tree-line hedges (some with a tree), rock walls, low walls, rock cover, crates and crate stacks, the
 temple side gates and broken temple wall, both teams' Forward and Core Bastions with a fallen stump,
 launch pads and the four camp pads. They carry the Bastions' design: teal crystal clusters, brass caps
@@ -100,6 +100,9 @@ and Bastion stone.
   modules of uneven length picked from three variants (`EnvHedge`/`B`/`C`, `EnvRockWall`/`B`/`C`), overlapping
   so their ends melt together, each turned or mirrored at random, set back a little from the face and a
   little lower than the box. Trees (`EnvTree`, `EnvTreeB`) rise from about one hedge module in five.
+- Painted floors: a path of style `causeway` is a paved lane, and `MapDef.floors` lays round floors over the paths
+  (`court`, `pit` for a boss pit, `pond` for shallow water with stepping stones). They are flat, under 2.5 cm, with no
+  collider, so they never change how the ground walks. Their colours are in `EnvTheme` (causeway, pit, water).
 - The sources are in the project files under `art/env-assets-v1/`: `build.py` makes the Blender models,
   `unity_export.py` bakes and exports them, `to_dcm2.py` writes the game files. To regenerate:
   `pip install bpy`, then `python3 unity_export.py <out>` and `python3 to_dcm2.py <out>

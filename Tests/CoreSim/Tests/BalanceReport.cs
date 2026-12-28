@@ -584,7 +584,7 @@ static class BalanceReport
         var r = OverrunHarness.QuickRules();
         r.personalShield = Ruleset.Default.personalShield;
         var h = new OverrunHarness(r, waves: true, perTeam: perTeam, picks: picks, record: false);
-        var lane = h.Breakwater.lanes[0];
+        var lane = h.LaneMap.lanes[0];
         float len = lane.Length;
         float skillA = rng.Range(-0.1f, 0.1f), skillB = rng.Range(-0.1f, 0.1f);
         var bots = h.S.players.Select(p => new Bot

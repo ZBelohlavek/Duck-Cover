@@ -11,6 +11,8 @@ namespace DuckAndCover.Core
     public class MatchState
     {
         public string modeId = "";
+        /// <summary>The map the host chose (<see cref="MatchMap.mapId"/>), so a machine that joins builds the same one.</summary>
+        public string mapId = "";
         public MatchPhase phase = MatchPhase.Lobby;
         /// <summary>Server ticks since the match was created (one per MatchRules.Tick).</summary>
         public int tick;

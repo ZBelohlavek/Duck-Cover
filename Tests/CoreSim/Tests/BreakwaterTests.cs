@@ -261,10 +261,12 @@ static class BreakwaterTests
 
     // ---- Report: dotnet run --project Tests/CoreSim -- report breakwater [out.svg] ----
 
-    public static int Report(string[] args)
+    public static int Report(string[] args) => ReportOn(Breakwater.Build(), null, args);
+
+    /// <summary>The report and plan for any lane map.</summary>
+    public static int ReportOn(MapDef map, LaneMapCheckSettings settings, string[] args)
     {
-        var map = Breakwater.Build();
-        var report = LaneMapValidator.Check(map);
+        var report = LaneMapValidator.Check(map, null, settings);
         Console.WriteLine(map.displayName + " (" + map.id + "): " + (report.Ok ? "valid" : report.errors.Count + " problems") + ", " + map.blocks.Count + " blocks");
         foreach (var e in report.errors) Console.WriteLine("  " + e);
         Console.WriteLine(report.Table());

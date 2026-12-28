@@ -5,6 +5,7 @@
 #   Tools/unity.sh capture    play the Boot scene and save screenshots + log.txt to Screenshots/
 #   Tools/unity.sh scenes     rebuild the generated scenes in Assets/DuckAndCover/Scenes
 #   Tools/unity.sh netsmoke   build a player, run it twice (host + client, no graphics), compare the results
+#   Tools/unity.sh netsmoke overrun splitroot   a mode on another of its maps (overrun: breakwater, splitroot)
 #   Tools/unity.sh netsmoke flag_rush   the same with another mode (king_of_the_hill, capture_hold, flag_rush, overrun)
 #
 # Close the Unity editor first: Unity can't open a project that's already open.
@@ -13,8 +14,10 @@ set -u
 
 command="${1:-}"
 mode="${2:-king_of_the_hill}"
+map="${3:--}"
 case "$mode" in king_of_the_hill|capture_hold|flag_rush|overrun) ;; *) echo "Unknown mode $mode"; exit 2 ;; esac
-case "$command" in check|capture|scenes|netsmoke) ;; *) sed -n '2,10p' "$0"; exit 2 ;; esac
+case "$map" in -|breakwater|splitroot) ;; *) echo "Unknown map $map"; exit 2 ;; esac
+case "$command" in check|capture|scenes|netsmoke) ;; *) sed -n '2,11p' "$0"; exit 2 ;; esac
 
 project="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$project/Logs"
@@ -79,7 +82,7 @@ if [ "$command" = netsmoke ] && [ "$code" -eq 0 ]; then
   host_out="$project/Logs/netsmoke-host.txt"; join_out="$project/Logs/netsmoke-client.txt"
   rm -f "$host_out" "$join_out"
   echo; echo "Starting host and client ($mode)..."
-  "$run" -batchmode -nographics -duckPort $port -duckSmoke host -duckMode "$mode" -duckPlayers 2 -duckSmokeOut "$host_out" -logFile "$project/Logs/netsmoke-host.log" &
+  "$run" -batchmode -nographics -duckPort $port -duckSmoke host -duckMode "$mode" -duckMap "$map" -duckPlayers 2 -duckSmokeOut "$host_out" -logFile "$project/Logs/netsmoke-host.log" &
   host_pid=$!
   sleep 4
   "$run" -batchmode -nographics -duckPort $port -duckSmoke join -duckAddress 127.0.0.1 -duckSmokeOut "$join_out" -logFile "$project/Logs/netsmoke-client.log" &

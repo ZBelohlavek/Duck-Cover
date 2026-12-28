@@ -17,7 +17,7 @@ static class OverrunTests
         var h = new OverrunHarness();
         var o = h.Overrun.Rules;
         Check.Equal(4, h.Overrun.State.bastions.Count, "four Bastions");
-        foreach (var spot in h.Breakwater.bastions)
+        foreach (var spot in h.LaneMap.bastions)
         {
             var b = h.Bastion(spot.team, spot.tier);
             var u = h.Units.Unit(b.unitId);
@@ -29,7 +29,7 @@ static class OverrunTests
             Check.Equal(spot.tier == BastionTier.Core, b.sealedOff, "only the Core is sealed at the start");
         }
         Check.True(h.S.zones.Count == 0, "no zones in Overrun");
-        Check.Equal(0, ModeDef.Overrun().Validate(h.Breakwater.ToMatchMap()).Count, "Overrun fits Breakwater");
+        Check.Equal(0, ModeDef.Overrun().Validate(h.LaneMap.ToMatchMap()).Count, "Overrun fits Breakwater");
         var bad = ModeDef.Overrun(); bad.zoneSet = "bases";
         Check.True(bad.Validate(null).Count > 0, "Overrun with a zone set is refused");
     }
@@ -299,14 +299,14 @@ static class OverrunTests
     static void OverrunNeedsTheModeAndFourBastions()
     {
         var h = new OverrunHarness();
-        var spots = h.Breakwater.bastions.Take(3).ToList();
+        var spots = h.LaneMap.bastions.Take(3).ToList();
         bool threw = false;
         try { new OverrunServer(h.Lanes, h.Events, spots); } catch (ArgumentException) { threw = true; }
         Check.True(threw, "three Bastions are refused");
         var c = new CombatHarness(1);
-        var lanes = new LaneServer(c.Match, c.Combat, c.Map, c.Events, h.Breakwater);
+        var lanes = new LaneServer(c.Match, c.Combat, c.Map, c.Events, h.LaneMap);
         threw = false;
-        try { new OverrunServer(lanes, c.Events, h.Breakwater); } catch (ArgumentException) { threw = true; }
+        try { new OverrunServer(lanes, c.Events, h.LaneMap); } catch (ArgumentException) { threw = true; }
         Check.True(threw, "only in Overrun");
     }
 }

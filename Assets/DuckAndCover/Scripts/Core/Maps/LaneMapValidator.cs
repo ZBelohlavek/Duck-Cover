@@ -31,6 +31,12 @@ namespace DuckAndCover.Core
         /// <summary>Flag Rush: each flag spot's walks from the two bases may differ by this share of the longer one.</summary>
         public float flagFairness = 0.05f;
         public int minFlagSpots = 2;
+        /// <summary>Speed camps on the map: 2 (one in each half) or 1 (shared, on the middle line like the Juggernaut camp).</summary>
+        public int speedCamps = 2;
+        /// <summary>Launch pads stand in the base's plaza and land on the lane near its middle. False: they may stand and land anywhere in their own half.</summary>
+        public bool launchPadsFromPlaza = true;
+        /// <summary>The map also carries Flag Rush: capture zones, flag spots, and two ways into a base open from the start.</summary>
+        public bool flagRush = true;
     }
 
     /// <summary>The walks the lane-map report lists.</summary>
@@ -105,9 +111,9 @@ namespace DuckAndCover.Core
             CheckDrops(map, nav, settings, report);
             CheckCamps(map, rules, e);
             CheckLaunchPads(map, rules, settings, e);
-            CheckEntrances(map, rules, e);
+            if (settings.flagRush) CheckEntrances(map, rules, e);
             CheckWalks(map, nav, settings, report);
-            CheckFlagRush(map, nav, navShifted, settings, report);
+            if (settings.flagRush) CheckFlagRush(map, nav, navShifted, settings, report);
             return report;
         }
 
@@ -256,14 +262,15 @@ namespace DuckAndCover.Core
             {
                 kinds.TryGetValue(c.kind, out int n);
                 kinds[c.kind] = n + 1;
-                if (c.kind == CampKind.Juggernaut ? c.half != TeamId.None : c.half == TeamId.None) e.Add("camp " + c.id + ": the Juggernaut camp belongs to no half, every other camp to one");
+                bool shared = c.kind == CampKind.Juggernaut || (c.kind == CampKind.Speed && s.speedCamps == 1);
+                if (shared != (c.half == TeamId.None)) e.Add("camp " + c.id + ": the Juggernaut camp and a shared speed camp belong to no half, every other camp to one");
                 if (c.half == TeamId.A && c.pad.z >= 0f || c.half == TeamId.B && c.pad.z <= 0f) e.Add("camp " + c.id + " isn't in its own half");
-                if (c.kind == CampKind.Juggernaut && Math.Abs(c.pad.z) > 0.01f) e.Add("the Juggernaut camp must sit on the middle line");
+                if (shared && Math.Abs(c.pad.z) > 0.01f) e.Add("the " + c.kind + " camp must sit on the middle line");
             }
-            foreach (var want in new[] { (CampKind.Juggernaut, 1), (CampKind.Damage, 2), (CampKind.Experience, 2), (CampKind.Speed, 2) })
+            foreach (var want in new[] { (CampKind.Juggernaut, 1), (CampKind.Damage, 2), (CampKind.Experience, 2), (CampKind.Speed, s.speedCamps) })
             {
                 kinds.TryGetValue(want.Item1, out int n);
-                if (n != want.Item2) e.Add("Breakwater-style lane maps have " + want.Item2 + " " + want.Item1 + " camp(s) (found " + n + ")");
+                if (n != want.Item2) e.Add("this lane map should have " + want.Item2 + " " + want.Item1 + " camp(s) (found " + n + ")");
             }
             if (map.launchPads.Count != 2) e.Add("one launch pad per base (found " + map.launchPads.Count + ")");
         }
@@ -479,10 +486,10 @@ namespace DuckAndCover.Core
                 if (!ownHalf) e.Add("launch pad " + p.name + " must stand and land in its own team's half");
                 lane.Project(p.landing, 0f, float.MaxValue, out float off);
                 float along = lane.Project(p.landing, 0f, float.MaxValue, out _);
-                if (off > map.laneWidth * 0.5f) e.Add("launch pad " + p.name + " must land on the lane");
-                if (Math.Abs(along - lane.Length * 0.5f) > lane.Length * s.launchMidShare) e.Add("launch pad " + p.name + " must land near the middle of the lane");
+                if (s.launchPadsFromPlaza && off > map.laneWidth * 0.5f) e.Add("launch pad " + p.name + " must land on the lane");
+                if (s.launchPadsFromPlaza && Math.Abs(along - lane.Length * 0.5f) > lane.Length * s.launchMidShare) e.Add("launch pad " + p.name + " must land near the middle of the lane");
                 var core = map.Bastion(p.team, BastionTier.Core);
-                if (core != null && Vec3.Distance(core.position, p.center) > 20f) e.Add("launch pad " + p.name + " must be in its base's plaza");
+                if (s.launchPadsFromPlaza && core != null && Vec3.Distance(core.position, p.center) > 20f) e.Add("launch pad " + p.name + " must be in its base's plaza");
                 // The body (feet to head) flies clear of every block, after the take-off and before the landing.
                 int steps = 40;
                 for (int k = 1; k < steps; k++)

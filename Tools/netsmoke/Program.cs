@@ -20,6 +20,7 @@ using DuckAndCover.Core;
 ///   dotnet run --project Tools/netsmoke -- 8 capture_hold     8 players (4v4), capture and hold
 ///   dotnet run --project Tools/netsmoke -- 4 flag_rush        4 players, Flag Rush
 ///   dotnet run --project Tools/netsmoke -- 8 overrun          8 players (4v4), Overrun on Breakwater's lane (waves, camps, Bastions)
+///   dotnet run --project Tools/netsmoke -- 8 overrun splitroot   the same on Splitroot Basin's
 ///
 /// This checks the session code, the wire format and the rules across processes. It does not check
 /// Netcode for GameObjects: that is Tools/unity netsmoke, which needs Unity.
@@ -32,9 +33,9 @@ static class Program
     {
         try
         {
-            if (args.Length > 0 && args[0] == "host") return RunHost(int.Parse(args[1]), int.Parse(args[2]), args[3], args[4]);
+            if (args.Length > 0 && args[0] == "host") return RunHost(int.Parse(args[1]), int.Parse(args[2]), args[3], args[4], args[5]);
             if (args.Length > 0 && args[0] == "join") return RunClient(int.Parse(args[1]), args[2], args[3]);
-            return Orchestrate(args.Length > 0 ? int.Parse(args[0]) : 2, args.Length > 1 ? args[1] : "king_of_the_hill");
+            return Orchestrate(args.Length > 0 ? int.Parse(args[0]) : 2, args.Length > 1 ? args[1] : "king_of_the_hill", args.Length > 2 ? args[2] : "-");
         }
         catch (Exception e)
         {
@@ -45,7 +46,7 @@ static class Program
 
     // ---- Starting the processes and comparing them ----
 
-    static int Orchestrate(int players, string mode)
+    static int Orchestrate(int players, string mode, string mapId)
     {
         int most = 2 * Ruleset.Default.maxPlayersPerTeam;
         if (players > most)
@@ -70,7 +71,7 @@ static class Program
         }
 
         Console.WriteLine("netsmoke: " + players + " players, " + mode + ", port " + port + ", " + (players + 0) + " processes");
-        Launch("host", "host " + port + " " + players + " " + mode);
+        Launch("host", "host " + port + " " + players + " " + mode + " " + mapId);
         Thread.Sleep(500);
         for (int i = 2; i <= players; i++) Launch("client" + i, "join " + port + " Client" + i);
 
@@ -220,13 +221,13 @@ static class Program
         public void Disconnect(ulong connection, string reason) => tcp.Disconnect(connection, reason);
     }
 
-    static int RunHost(int port, int players, string modeId, string outFile)
+    static int RunHost(int port, int players, string modeId, string mapId, string outFile)
     {
         var world = new ScriptedWorld();
         var events = new GameEventBus();
         var mode = modeId == "capture_hold" ? ModeDef.CaptureAndHold() : modeId == "flag_rush" ? ModeDef.FlagRush()
             : modeId == "overrun" ? ModeDef.Overrun() : ModeDef.KingOfTheHill();
-        var match = new MatchRules(ScriptedPlay.SmokeRuleset(), mode, ScriptedPlay.PlaceholderMap(), world, events);
+        var match = new MatchRules(ScriptedPlay.SmokeRuleset(), mode, ScriptedPlay.PlaceholderMap(mapId == "-" ? null : mapId), world, events);
         var tcp = new TcpServer();
         var transport = new HostTransport { tcp = tcp };
         var host = new SessionHost(match, events, transport);

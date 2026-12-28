@@ -113,7 +113,7 @@ namespace DuckAndCover.Core
 
     /// <summary>
     /// A path painted flat on the ground along a line of points (x and z; y is ignored). Art only.
-    /// Styles: "lane" (a wide dirt lane with darker verges) and "trail" (a narrow mossy trail that
+    /// Styles: "lane" (a wide dirt lane with darker verges), "causeway" (a lane paved in warm limestone) and "trail" (a narrow mossy trail that
     /// starts with a leafy arch overhead, marking a way into the jungle).
     /// </summary>
     [Serializable]
@@ -147,6 +147,22 @@ namespace DuckAndCover.Core
             if (points.Count == 1) best = (float)Math.Sqrt((points[0].x - x) * (points[0].x - x) + (points[0].z - z) * (points[0].z - z));
             return best;
         }
+    }
+
+    /// <summary>
+    /// A round painted floor, flat on the ground. Art only. Styles: "court" (pale flagstones with a brass
+    /// ring), "pit" (dark violet flagstones inside a sandstone ring) and "pond" (shallow water with stepping
+    /// stones across it; you walk through it as on any floor).
+    /// </summary>
+    [Serializable]
+    public class ArtFloor
+    {
+        public string style = "court";
+        public Vec3 center;
+        public float radius = 8f;
+
+        public ArtFloor() { }
+        public ArtFloor(string style, Vec3 center, float radius) { this.style = style; this.center = center; this.radius = radius; }
     }
 
     /// <summary>A zone on the map: a standing cylinder. Its id is the one the mode's zone set uses.</summary>
@@ -216,6 +232,8 @@ namespace DuckAndCover.Core
         public List<ArtRegion> artRegions = new List<ArtRegion>();
         /// <summary>Art only: painted ground paths, such as a dirt lane or a trail off into the jungle.</summary>
         public List<ArtPath> paths = new List<ArtPath>();
+        /// <summary>Art only: round painted floors, such as a paved court or a shallow pond.</summary>
+        public List<ArtFloor> floors = new List<ArtFloor>();
 
         /// <summary>The theme for something standing at (x, z): the last region holding it, else the map's theme.</summary>
         public string ThemeAt(float x, float z)
@@ -293,27 +311,36 @@ namespace DuckAndCover.Core
     }
 
     /// <summary>
-    /// The maps the game knows. Each mode plays on one map: Overrun needs a lane map (Breakwater), every
-    /// other mode plays Gantry Yard. Every machine picks the map from the match's mode, so the host
-    /// never has to send it.
+    /// The maps the game knows. Overrun needs a lane map: Breakwater, or Splitroot Basin if the host picks it.
+    /// Every other mode plays Gantry Yard. The host's choice travels in the match state
+    /// (<see cref="MatchState.mapId"/>), so a machine that joins builds the same map.
     /// </summary>
     public static class MapCatalog
     {
         public static MapDef Default => GantryYard.Build();
 
-        /// <summary>The id of the map a mode plays on.</summary>
-        public static string MapIdForMode(string modeId) => modeId == "overrun" ? Breakwater.Id : GantryYard.Id;
+        /// <summary>The ids of the maps a mode can be played on, its usual one first.</summary>
+        public static string[] MapsForMode(string modeId) =>
+            modeId == "overrun" ? new[] { Breakwater.Id, Splitroot.Id } : new[] { GantryYard.Id };
+
+        /// <summary>The id of the map a mode plays on: <paramref name="wanted"/> if the mode can be played there, else its usual map.</summary>
+        public static string MapIdForMode(string modeId, string wanted = null)
+        {
+            var maps = MapsForMode(modeId);
+            return !string.IsNullOrEmpty(wanted) && Array.IndexOf(maps, wanted) >= 0 ? wanted : maps[0];
+        }
 
         /// <summary>A map's name for menus, without building it.</summary>
-        public static string DisplayName(string id) => id == Breakwater.Id ? "Breakwater" : id == GantryYard.Id ? "Gantry Yard" : id;
+        public static string DisplayName(string id) => id == Breakwater.Id ? "Breakwater" : id == Splitroot.Id ? "Splitroot Basin" : id == GantryYard.Id ? "Gantry Yard" : id;
 
         /// <summary>The map a mode plays on, built fresh.</summary>
-        public static MapDef ForMode(string modeId) => ById(MapIdForMode(modeId));
+        public static MapDef ForMode(string modeId, string wanted = null) => ById(MapIdForMode(modeId, wanted));
 
         public static MapDef ById(string id)
         {
             if (id == GantryYard.Id) return GantryYard.Build();
             if (id == Breakwater.Id) return Breakwater.Build();
+            if (id == Splitroot.Id) return Splitroot.Build();
             return null;
         }
     }
