@@ -483,7 +483,7 @@ namespace DuckAndCover.Game
         // ============================================================================
         // Bulkhead
         // A steel wall that comes up out of the floor. Nobody sees or shoots through it, and it looks the same to both teams.
-        // Its model changes at half and at a quarter of its health; destroyed, it falls apart along the same cracks (AbilityCasts.Shatter).
+        // Its model changes at half and at a quarter of its health; destroyed, its plates come off to both ends (AbilityCasts.Shatter).
         // ============================================================================
 
         /// <summary>The size the wall is modelled at.</summary>
@@ -505,7 +505,7 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>Added to the wall's model name: whole, cracked, split into crooked slabs.</summary>
+        /// <summary>Added to the wall's model name: whole, one torn fork, cracked from end to end.</summary>
         static readonly string[] SteelStages = { "", "Half", "Quarter" };
 
         public static string SteelStage(ObjectState state)
@@ -524,7 +524,7 @@ namespace DuckAndCover.Game
             return health <= .25f ? 2 : health <= .5f ? 1 : 0;
         }
 
-        /// <summary>The wall is about to give: smoke off its top and sparks out of the gaps, on both faces.</summary>
+        /// <summary>The wall is about to give: thin smoke off its top and sparks out of the cracks, on both faces.</summary>
         void Failing(Shown s)
         {
             Color smoke = new Color(.20f, .18f, .19f);
@@ -536,7 +536,7 @@ namespace DuckAndCover.Game
                 float t = Mathf.Repeat(s.age * .45f + Rand(i, 81), 1f);
                 float x = (i / 8f - .5f) * width * .85f;
                 Vector3 at = s.position + s.facing * new Vector3(x + .25f * t, height * (.80f + .10f * Rand(i, 82)) + 1.1f * t, i % 2 == 0 ? .22f : -.22f);
-                fx.Sprite(FxShape.Puff, at, .22f + .40f * t, t * 2f + i, smoke, .50f * Mathf.Sin(t * Mathf.PI), 1f);
+                fx.Sprite(FxShape.Puff, at, .22f + .40f * t, t * 2f + i, smoke, .34f * Mathf.Sin(t * Mathf.PI), 1f);
             }
             for (int i = 0; i < 10; i++)
             {

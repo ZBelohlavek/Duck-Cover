@@ -711,7 +711,7 @@ namespace DuckAndCover.Game
                 Vector3 away = p.go.transform.rotation * Vector3.forward;
                 if (reason == "destroyed")
                 {
-                    // The pieces fall away from whoever broke it.
+                    // The pieces fall on the far side from whoever broke it.
                     if (ChestOf(byId, out Vector3 breaker) && Vector3.Dot(at - breaker, away) < 0f) away = -away;
                     casts.Shatter(p.shown.look.prop + "Broken", at, p.go.transform.rotation, AbilityObjects.SteelSize(def), def.height, def.width, away);
                     return;

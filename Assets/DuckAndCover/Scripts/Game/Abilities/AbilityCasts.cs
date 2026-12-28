@@ -724,7 +724,7 @@ namespace DuckAndCover.Game
         }
 
         /// <summary>
-        /// The wall is destroyed: its slabs burst apart along the cracks, fall away from the shooter and lie flat for a moment.
+        /// The wall is destroyed: its plates shear off to both ends and fall in two low heaps, and the middle of the lane is open at once.
         /// Nothing stands any more by the time a player could run at it, and nothing here stops a shot.
         /// </summary>
         public void Shatter(string piece, Vector3 at, Quaternion facing, Vector3 size, float height, float width, Vector3 away)
@@ -751,22 +751,38 @@ namespace DuckAndCover.Game
                 foreach (Transform slab in wall.transform)
                 {
                     i++;
+                    if (slab.gameObject.name.StartsWith("bodyPost", StringComparison.Ordinal))
+                    {
+                        // The rails are left standing for a blink, then go down.
+                        float down = Mathf.Clamp01((age - .25f) / .3f);
+                        slab.localPosition = new Vector3(0f, -(height + .2f) / size.y * down * down, 0f);
+                        continue;
+                    }
                     Vector3 middle = slab.GetComponent<MeshFilter>().sharedMesh.bounds.center;
+                    float outward = middle.x < 0f ? -1f : 1f;
+                    // They end in two low heaps at the ends, the middle of the lane is open.
+                    float heap = .13f + .34f * Rand(seed + 6, i);
                     float high = middle.y * size.y;
-                    float up = 1f + 2.5f * Rand(seed, i);
+                    float up = .6f + 2f * Rand(seed, i);
                     // When it reaches the floor; after that it lies still.
-                    float land = (up + Mathf.Sqrt(up * up + 2f * Gravity * Mathf.Max(0f, high - Lying))) / Gravity;
+                    float land = (up + Mathf.Sqrt(up * up + 2f * Gravity * Mathf.Max(0f, high - heap))) / Gravity;
                     float t = Mathf.Min(age, land);
-                    float far = (1.6f + 2.6f * Rand(seed + 1, i)) * (.5f + .5f * high / height);
-                    Vector3 moved = middle + new Vector3((middle.x * .16f + Rand(seed + 2, i) - .5f) * t, (up * t - .5f * Gravity * t * t) / size.y, push.z * far * t);
-                    moved.y = Mathf.Max(moved.y, Lying / size.y);
+                    Vector3 rest = new Vector3(outward * (2.5f + 1.5f * Rand(seed + 2, i)), 0f, push.z * (.1f + 1.1f * Rand(seed + 1, i)));
+                    Vector3 moved = new Vector3(Mathf.Lerp(middle.x, rest.x, t / land), middle.y + (up * t - .5f * Gravity * t * t) / size.y, middle.z + rest.z * t / land);
+                    moved.y = Mathf.Max(moved.y, heap / size.y);
                     float turned = t / land;
-                    Quaternion spin = Quaternion.Euler(push.z * 90f * turned, (Rand(seed + 3, i) - .5f) * 50f * turned, (Rand(seed + 4, i) - .5f) * 60f * turned * (1f - turned));
+                    Quaternion spin = Quaternion.Euler(push.z * (70f + 35f * Rand(seed + 4, i)) * turned, (Rand(seed + 3, i) - .5f) * 90f * turned, -outward * 70f * turned * (1f - turned));
                     // At the end the pieces shrink away.
                     float left = Mathf.Clamp01((Life - age) / .25f);
                     slab.localScale = Vector3.one * left;
                     slab.localRotation = spin;
                     slab.localPosition = moved - spin * (middle * left);
+                }
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    // Sparks where the plates tore off the rails.
+                    Vector3 rail = at + side * (end * width * .45f) + new Vector3(0f, height * .8f, 0f);
+                    Burst(FxShape.Soft, seed + 90 + end, age, rail, 12, 3f, 2.5f, 9f, .6f, .035f, 6f, Color.white, hot, .5f);
                 }
                 for (int k = 0; k < 7; k++)
                 {

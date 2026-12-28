@@ -192,9 +192,10 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   `PlaceholderBody.Reveal` (shader `AbilityReveal`). Look at a change with `Tools/abilitypreview` (README there).
   The looks follow the hero sheets in `docs/game-design/heroes` (panels C to E). `CombatView.Sheen` puts a glow on a body's outline
   (Rage, Frenzy Cap, Cloak); shields and walls light up where a shot really stopped (`AbilityView.StopOnObject`).
-- Bulkhead's steel is `EnvArt/AbilityBulkhead`, and its model shows its health: `Half` (cracked) at half or less, `Quarter`
-  (split, hot gaps, smoke) at a quarter or less, as a share of `ObjectDef.health`. Destroyed by the enemy, `Broken` falls apart
-  along the same cracks (`AbilityCasts.Shatter`); out of time, it sinks into the floor whole (`Retract`).
+- Bulkhead's steel is `EnvArt/AbilityBulkhead`, and its model shows its health as in `docs/game-design/heroes/bulwark_bulkhead.jpg`:
+  `Half` (one torn fork on a side plate) at half or less, `Quarter` (cracked from end to end, thin smoke, still opaque) at a
+  quarter or less, as a share of `ObjectDef.health`. Destroyed by the enemy, the plates of `Broken` come off to both ends and the
+  middle opens at once (`AbilityCasts.Shatter`); out of time, it sinks into the floor whole (`Retract`).
 - Hooks (Nocturne's Grasping Claw) use the `hook` targeting shape (`AbilityRunner.Hooks`): it flies at `targeting.speed` and lands
   its effects on the first enemy it catches, never at the throw. A push's `speed` sets its seconds from the distance. The
   `root` status blocks dashes and leaps, and `MovementRules` lets a held player move only as far as someone else pushed them.
