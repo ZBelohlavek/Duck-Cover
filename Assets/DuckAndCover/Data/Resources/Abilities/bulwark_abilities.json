@@ -46,7 +46,7 @@
     {
       "id": "bulwark_bulkhead",
       "displayName": "Bulkhead",
-      "description": "Raise a 9 m wide, 3.5 m high steel wall where you aim, up to 20 m away, for 8 seconds. Nobody on either team can walk, shoot or see through it, and it can't be destroyed. Use it as cover or to cut off an escape. Cooldown 20 s.",
+      "description": "Raise a 9 m wide, 3.5 m high steel wall where you aim, up to 20 m away, for 8 seconds. Nobody on either team can walk, shoot or see through it. Enemies can break it (2000 health); your team's shots stop on it without hurting it. Use it as cover or to cut off an escape. Cooldown 20 s.",
       "cooldown": 20,
       "targeting": {
         "shape": "sphere",
@@ -107,6 +107,7 @@
       "id": "bulwark_bulkhead",
       "displayName": "Bulkhead",
       "lifetime": 8,
+      "health": 2000,
       "trigger": "none",
       "maxPerOwner": 1,
       "blocksMovement": true,

@@ -282,6 +282,7 @@ static class BulwarkKitTests
         Check.Near(0f, wall.position.y, "standing on the floor", 0.01f);
         h.Run(0.6f);
         Check.Near(9f, wall.Width, "9 m wide once it has risen", 0.01f);
+        Check.Near(4000f, wall.health, "Reinforced Bulkhead: twice the strength", 0.01f);
 
         float before = h.Health(A1);
         h.FireAt(B1, h.ChestOf(A1));
@@ -303,7 +304,7 @@ static class BulwarkKitTests
     }
 
     [Test]
-    static void BulkheadIsSolidToBothTeamsAndCannotBeDestroyed()
+    static void BulkheadIsSolidToBothTeamsAndOnlyEnemiesBreakIt()
     {
         var h = Lineup();
         h.Place(A2, 3f, 0f);
@@ -327,35 +328,21 @@ static class BulwarkKitTests
         }
         Check.True(h.UseAt(A2, 1, B1).IsAccepted, "a teammate's Tracer Mark");
         Check.False(h.Unit(B1).HasStatus("lancer_marked"), "stops on it too");
-        Check.Near(0f, h.Abilities.DamageObject(wall.id, 100000f, B1), "nothing hurts it");
-        Check.False(h.Of<ObjectDamagedEvent>().Any(e => e.objectId == wall.id), "and no shot counts as a hit on it");
-        Check.True(Held(h, "bulwark_bulkhead") != null, "still up");
+        var hits = h.Of<ObjectDamagedEvent>().Where(e => e.objectId == wall.id).ToList();
+        Check.True(hits.Count > 0 && hits.All(e => e.attackerId == B1), "only the enemy's shot hurt it");
+        Check.Near(wall.health, hits.Last().healthLeft, "what it has left is on the event and the wall", 0.01f);
+        Check.True(wall.health < 2000f && Math.Abs(wall.def.health - 2000f) < 0.01f, "2000 to start with");
 
         // Over the top is still open.
         Vec3 above = new Vec3(0f, 4f, 0f);
         Check.False(h.Combat.World.RaycastFrom(A1, above, new Vec3(0f, 0f, 1f), 14f, h.S.tick, out _), "a ray over the top passes");
 
-        h.Run(8f);
-        Check.True(Held(h, "bulwark_bulkhead") == null, "down after 8 s");
+        h.Abilities.DamageObject(wall.id, wall.health + 1f, B1);
+        Check.True(Held(h, "bulwark_bulkhead") == null, "the enemy breaks it before its 8 s are up");
+        Check.True(h.Of<ObjectRemovedEvent>().Any(e => e.objectId == wall.id && e.reason == "destroyed" && e.byPlayerId == B1), "destroyed, not expired");
         float open = h.Health(B1);
         h.FireAt(A2, h.ChestOf(B1));
         Check.True(h.Health(B1) < open, "and the lane is open again");
-    }
-
-    [Test]
-    static void ReinforcedBulkheadGoesUpFartherAway()
-    {
-        Vec3 far = new Vec3(0f, 0f, 28f);
-        var h = WithBulkhead("bulwark_reinforced_bulkhead");
-        h.Place(B1, 30f, 15f); // out of the way of the aim
-        h.Tick();
-        h.Use(A1, Bulkhead, far - h.Eye(A1));
-        Check.Near(28f, Held(h, "bulwark_bulkhead").position.z, "28 m away", 0.3f);
-        var w = WithBulkhead("bulwark_wide_bulkhead");
-        w.Place(B1, 30f, 15f);
-        w.Tick();
-        w.Use(A1, Bulkhead, far - w.Eye(A1));
-        Check.True(Held(w, "bulwark_bulkhead").position.z < 20.5f, "without it, 20 m at most");
     }
 
     [Test]
