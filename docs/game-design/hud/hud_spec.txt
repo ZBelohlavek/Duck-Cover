@@ -1,0 +1,214 @@
+Claude implementation brief
+DUCK AND COVER  /  01  /  SHARED VISOR HUD  /  LANCER
+Design basis: 1920 × 1080 on PC. UI binding specification for the existing game.
+
+Keep the projection inside the helmet. The thin perimeter changes with the hero; the clock, level, abilities and weapon readouts stay in the same places. The player reads the middle of a fight by silhouette: a white icon is available, a large number means wait, a lit rim means in use and the diagonal lock means blocked. Nothing runs across the point of aim.
+
+FILES AND AUTHORITY
+hud_lancer.png = A, 1920 × 1080, a first-person still, not a background to ship.
+hud_states.png = B, 3840 × 2160, magnified independent examples of the same controls. Its headings, grid, logo, captions, marker magnification, sample circles and dividers are presentation only. Do NOT derive runtime coordinates from the strip. Use the numbers below if a picture is ambiguous. Implement only the shared HUD and its Lancer bindings now. No roster reticle sheet, per-hero aim art or hero ability panels in this step. The sight and ability notes below are integration contracts for this one HUD, not a gameplay rewrite.
+
+01  /  SCREEN SPACE AND STYLE
+All coordinates are logical pixels measured FROM BOTTOM LEFT, positive X right, positive Y up. Rect = [left,bottom,width,height]; center = (x,y); text positions specify anchor at BASELINE, not a top-left text box. Base = [0,0,1920,1080]. For top-left APIs, yTop = 1080 - bottom - height; textY = 1080 - baseline. Reticle offsets are relative to (960,540) with the same axes. For any other resolution, scale distances uniformly by min(width/1920,height/1080); pin the outer clusters to their corner of the safe area, center groups to physical screen center or its vertical axis. Preserve the exact projection center even with safe zones. Align odd-pixel strokes to pixel centers. Sizing for a 16:9 PC window, not mobile. Retain subpixels for circles and arcs.
+
+Palette: sRGB, straight alpha 0..1, normal source-over. Values below use semantic references; omitted alpha = 1.00. Apply opacity once per named layer, not repeatedly through a parent. Text W by default; supporting text D. K is a dark tint, not a fully opaque window.
+  V visor   #9EEDFF   W text      #EBF5FA   D secondary #ADCCDB
+  G health  #66F28C   Y warning   #FAC740   R danger    #FF5247
+  B blue    #3D99F2   O orange    #F28C33   K tint      #071421
+  H Lancer  #739EFF   ink         #04101C   type edge   #021122
+Changing hero changes H on both edges, all three slot frames, and the level badge:
+  Lancer #739EFF | Bulwark #FF5C4D | Mender #4DF2B3 | Rigger #BD80FF
+  Gashrak #FFC733 | Skulk #A8F042 | Bolete #FF85B8 | Nocturne #DB1A38
+Team colors use server team IDs, never which side the viewer is on. Green/red above heads use friendly/hostile relationship, NOT those IDs. Hit confirmation is white, gold or cyan. Never add armor, shields to hero HP, another weapon slot, or a fourth ability.
+
+Type: Barlow Condensed Bold 700, real Bold Italic 700 for keycaps, player name and slanted numerals; Inter 700 for small labels; Inter 400 for descriptions. Sizes in px (not points), tabular digits; use a 2 px edge in #021122 at .75, increasing to 3–4 px for major figures, behind the fill. Line joins and caps round. Keep letterspacing 0 on numbers, 0.45 on ability names, 1.5 on other uppercase labels unless noted. Pre-measure localized titles, compress tracking then font to 17 px, then wrap at a word boundary; do not shrink the ability well or change its relative size. Use clean vector paths at runtime. Glow: duplicate selected bright line behind itself, Gaussian sigma 3.1 px, source alpha × .30 for icons, × .6 for rules, × .82 for corner strokes. No bloom on digits, center aim or overhead bars.
+
+Layer order: world + viewmodel, visor feather, projected level/HP, match + peripheral HUD, temporary statuses, reticle/sight, one confirmed marker. Keep center area x=760..1160,y=390..690 free of fixed text. Hide the upgrade panel if no choice is pending. Draw only one layout, never a strip of states during play.
+
+02  /  A — SCREENSHOT INPUTS
+Local Lancer. Level 5, progress 1030 / 1110. HP 150 / 200 = six full 25-HP cells and two unlit cells. Magazine 20 / 28; not reloading, not sprinting. E ready; F 4.9 seconds remaining out of 14; X ready. No mark, silence, damage direction, hit marker, charge pips, or trait panel. Hip-fire on_enemy at the center. Enemy level 5, HP 250/300. Friendly level 4, HP 150/200. No name or secondary stat over either. Sample score blue 312 vs orange 268, clock 09:42. Capture and Hold to 1000. A blue, B neutral and 58% captured by orange, C orange. One earlier elimination: blue Skulk took down orange Rigger.
+
+VISOR
+• No opaque full-panel boxes. Foot fade [0,0,1920,269] K, alpha .84 at bottom, .60 at 22%, .28 at 62%, 0 at top. Top fade [0,837,1920,243] K 0 at bottom, .33 at 55%, .59 at top. Side feather 162 wide at each edge, K .304 outside to 0 inside. No central wash.
+• Left outer edge H/.72 at 1.7 px: (313,1055)→(114,1010)→(34,902)→(34,734); (34,356)→(34,210)→(69,138); (185,39)→(259,24)→(580,24). Mirror about x=960. Secondary V/.56 at 1.05 px: (268,1038)→(123,1005)→(42,898)→(42,846); (42,305)→(42,214)→(52,192); (266,31)→(475,31). Tint outside corners H/.05. Nine ticks per side from x=34 inward, y=692-38*i (i=0..8). Length 14 even, 7 odd, 24 at i=4. V/.46 1.25 px; middle V/.70 2 px and small inward chevron. Accent strokes only, not a range scale.
+• Faint glass means a vertical blend: #101D35/.82 at top, #0B2031/.56 halfway, #071520/.80 at bottom. A 1–2 px cyan edge and restrained color highlight communicate selection without adding full opaque boxes.
+
+MATCH, TOP CENTER
+• Clock hex center (960,1014), bounding [916,966,88,96]; pointed top/bottom, vertical sides from one-quarter to three-quarters. Glass, V/1 stroke 1.7; inner 78×85 V/.45 stroke .95. MM:SS centered (960,1003) 31 W.
+• West rail [675,999,228,30], slant 15 right as it descends. East [1017,999,228,30], mirrored. Glass and B or O/.14, matching rim at 1.6 px. Slashed end caps outermost x=650/1270. Score progress 205×6 at y=1003, grows outward from x=897 left or 1023 right. Ratio = own score / target. Scores 39 italic centered (867,964) B and (1053,964) O. Preserve blue left, orange right, even for an orange player.
+• Capture goal [802,925,316,35], glass horizontal #03101F .15/.42/.15. Baseline (960,935), 20 W. Objective diamonds centered at (902,902),(960,902),(1018,902), each 42×42 K/.73, V/.73 border. Filled inset 38×38 team/.88 or D/.26 neutral, letters 20 W baseline y=895. Capture arc radius 25.5, 3.5 px, start at 12 o'clock, clockwise from top by 360*progress; capturing team color. No player ability charge displayed here.
+• Lane variant (B): replace goal and diamonds, keep clock and team score. Goal centered (960,935) 20 W “DESTROY THE ENEMY CORE” as example; bind actual goal. Core, Forward, Forward, Core centers x=707,875,1045,1213. Bottom 867, size 154×51, top offset +11. Glass/.94 with 1.2 px team edge. Label y=898 17 W. Team HP on upper 122×7 slanted rail (cx-62,885); shield on lower rail (cx-63.5,874), V. Empty K/.95 rim V/.95 .7 px. Examples from left: HP/shield ratios 1/1, .74/.50, .53/.20, 1/1. Both bars are allowed ONLY on structures. Do not give heroes this second bar. Destroyed structure: keep its card anchored, dim to .35, replace tracks by a break slash when destroyed. These cards replace the point indicators rather than stacking with them.
+
+FEED AND FLOATING BARS
+• Elimination feed upper right: entry [1492,964,367,32], tapered ends. Tint K left→right 0/.62/.48. Attacker right anchored (1679,972), victim left anchored (1731,972), 21 italic in their actual team B or O. Knockout glyph centered (1705,980), 28×20 W. Repeat newest at top, step 38 down, pool of 4; cut oldest before covering traits. Ellipsize names individually. No extra weapon inventory.
+• For head anchors use camera-projected hero bounds, not their feet. A: enemy center (949,750), friend (587,670). Relative rects: level [-101,-14,31,28], slant 4, K/.95 and relation tint/.18; outline 2 px relationship color. Level 21 W centered (-85.5,-7). Health rail [-69,-10,166,20] slant 3 K/.88, 1.8 px outline, inner [-66,-7,160,14] filled left to right proportionally G or R/1. Relation only: green friendly, red hostile. No character name, shields, armor, distance or additional bar. Put the bottom of the tag about 18 px above projected head bounds, slide up for tall gear; clamp or cull to avoid the aim point. Cull invisible targets; follow game visibility/replication rules for an active mark.
+
+LOWER LEFT / PROGRESSION AND VITALS
+• XP ring center (117,117), radius 59, D/.35 stroke 3.5; V/.97 stroke 4.75 clockwise from 12 using current progress / required progress. Clamp 0..1 and draw full circle at 1. Outer H/.70 r64 arcs 6..73 and 186..255°. Pointed hex 86×99 centered on same point; glass, H/1 2.25 px, V/.77 upper facets. LEVEL centered (117,131), Inter 11.5 D. Level value (117,89) 51 italic W. XP label (199,75) 15 V; actual progress text from (237,75) 19 D. Use the real in-level XP numerator and denominator, not lifetime totals. At cap show MAX rather than 0/0. Never offer level 21.
+• LANCER left baseline (199,160) 26 italic W. Three H slashes from x=293 at pitch 8, bottom 136, 8×13 slant 3, alpha 1/.76/.52. V/.58 1.4 px hairline from (325,166) to (200+barW,166).
+• HP uses only health. N=ceil(maxHP/25). barW=28*N+4. Cell i=0..N−1: left=199+28*i, bottom=108, outer 27×26, vertices local (0,0),(20,0),(27,26),(7,26). K/.90, D/.90 rim 1.3 px, D/.17 inner. Fill fraction clamp((hp−25*i)/min(25,maxHP−25*i),0,1); crop along slant, preserve a partly filled cell. G/1 except danger. At 200 max use 8 cells between x=199 and 422. At 275 use 11, at 300 use 12; do not stretch 8 cells. Support temporary extra max health by extending cells in the same row, never inventing shields.
+• Let q=199+barW+17. HEALTH Inter 13 D starts (q+1,160); current HP starts (q-4,107) 61 bold italic G; slash and maximum start (q+6+29.1*digitCount,109) 26 italic W. For A these X positions are 445, 440, 537.3 respectively. Allow up to 340 max HP (250 + 90) without touching the E well; measure widest string with the real font before locking.
+• B examples: full 200, low 29, healing 135, just hit 100 (from 150). Low at or below 25%: number and live cells R/1, 20×20 Y warning triangle centered at (186,127). Healing: grow fill from current replicated HP only; 3 green pluses 10×10 at x=343,374,405 and y=146,153,146, moving up 10 px over .36 s and fading. G/.86 underline y=103 from x=203 to x=205+28*hp/25. Stop when heal ends. Damage: preserve removed cell span R/.66 for .20 s then fade to zero by .46 s. Thin red underline x=205..199+barW−6 at y=103, 3 px. Direction cue anchored (621,121) for the 200 HP example, attached just outside current/max; local base points (-34,-1),(0,19),(34,-1),(0,6), R/.97 with 1.4 px K keyline. Point the tip in the direction of the source relative to view. The unrotated template points up. The sample tip faces left: +90° in bottom-left coordinates (−90° in a Y-down drawing API). Move center to the edge of the current/max text +30 px for variable HP. Show .12 s, fade .28 s. Last valid incoming direction wins. Do not create a second red permanent bar.
+
+LOWER MIDDLE / THREE IDENTICAL SLOTS
+• Centers (802,106), (960,106), (1118,106); pitch 158, gap 28 between bounding edges. Each is 130×68, bottom 72. Local vertices (-65,-34),(53,-34),(65,34),(-53,34). All actions are equal, including X. Keys E, F, X in that order; no ultimate, charge % or special-ready banner. Names: SLIP, TRACER MARK, INCENDIARY GRENADE. Backplate: glass with K/.62 outer separation 4 px. Second layer tinted midnight #0F2342/.57 at top, #172C4D/.45 at 77% down, #1E3657/.68 at bottom, H/.145 wash (.025 unavailable). H/1 1.7 px outline, 2.6 px opposing elbow brackets at upper left and lower right, 28 px on horizontal portions. V or hero hairline .8–1 px at .37–.56 alpha, inset 2–4 px. Ready lower rim H/.96 2.5 px.
+• For slot center cx, keycap [cx−55,139,32,27], slant 5. K/.97, H/.30 tint and 1.5 px H outline. E/F/X at (cx−39,145), 22 W italic. Names centered at (cx,46), 20.5 W bold, up to 166 px natural line width. Keep hero number, count or duration in exactly the same well. No clutching, key-hold or hotkey information duplicated elsewhere.
+• Status default hidden: center (960,199), [855,183,210,32] angled, K/.15→.42→.15 horizontally with short 18 px V end lines. Tracer symbol (894,199) 27×22 V. MARKED text starts (917,192) 20 W, number right anchored (1027,192) 22 italic V. State example 2.1 remaining. For SILENCED use a slashed cross 13×13 D center (902,199) and label (972,192) 21 W in [876,182,168,34], D/1 rim 1.1 px. If both effects matter, silence occupies the nearer row, shift mark up by 40 px; never overwrite one timer with the other. Hide each at expiration. Hide authoring labels.
+• Read authoritative (key, title, glyph, enabled, active, held, remaining, duration, passive, charges, maxCharges, block reason) from the hero data. Never assign charges just because this control can display them. Keep remaining duration separate from recast availability. If a simultaneous effect and cooldown need to be shown, the control shows the blocking reason or cooldown; send ongoing effects to the status line. Do not pause a cooldown during silence.
+• Ready: white glyph at well center, two opposed 13 px V/.83 corner dashes and lit rim. Slip is two swept chevrons, F a tagged diamond, X a canister with cutout flame. Every shape differs without its tint.
+• Cooldown: remove glyph and show remaining seconds in 39 W bold italic centered on (cx,94) baseline. Show one decimal with ceil(remaining*10−epsilon)/10 for positive times, never 0.0 while unavailable. Clear the number and restore ready immediately on the actual readiness event. Lower fill H/.39 occupies 68*remaining/duration px from bottom, clipped to slanted edges. Top of fill V/.85, 1.55 px; break it within 32 px of the center horizontally if the sweep line intersects the digits. F in A: 4.9 / 14 = .35; height 23.8, y=95.8. No extra displayed capacity or charge meter.
+• Held: same footprint; top and bottom V 2.5 px. Glyph at (cx,112) scale .72, HELD at (cx,79) 16 V, full 113×2.4 V strip from (cx−62,76). B shows Bulwark E Rampart held, not a Lancer ability. Use shield-object strength data when needed, not a second hero-health track. 
+• Active: shrink glyph to .72 at (cx,112); duration at (cx,79), 20 V italic, rail at y=76, 113*remaining/duration V, rest hero/.53. B: Bulwark F Patch Drone 6.8 s of its 10 s life, not its 14 s recast. If active and cooling together, apply the separate-status rule above, do not change either server timer.
+• Two charges: upper-right diamonds centered (cx+32,125) and (cx+46,125), radius 5 V lit, hollow D 1.3 px empty. One filled still shows the usable icon. Zero uses cooldown until first return. B's “STATE SAMPLE” uses a demonstration icon; this grants nothing and adds no button.
+• Passive: same size and position. No keycap, no input binding and no fake countdown. Hero-colored leaf at (cx,113), scale .75 with small slash pairs; PASSIVE 17 W at (cx,80). B is Skulk's F, Jungle Stalker.
+• Silence: keep the name and key, glyph D at .37 scaled .86. Hatch D/.18 pitched 7 px and angled 32° from vertical, bright D line from (cx−25,85) to (cx+25,127) width 4.4. Lock hex at (cx+34,92), 27×31, K and D 1.5 px. Silenced X cannot activate. No red ready fill. Use a state flag, not a hard-coded new spell. Show while the engine says silence is blocking. On unblocking, restore live remaining time, never reset it.
+• Shared state priority: passive stays unbound and follows gameplay suppression flags; for inputs, blocked > held > timed active when usable/ongoing > remaining cooldown > ready. A second charge being restored does not block the surviving charge. Use the one-line status for any effect that must remain visible during cooldown. Render “two charges” as a modifier only on definitions with multiple charges.
+
+LOWER RIGHT / AUTO RIFLE
+• Anchor (1752,109). Current value right-aligned at (1753,109), size 77 bold italic W; capacity right-aligned at (1830,111) 32 italic D, text “/ 28”. RIFLE right (1834,54), 21 italic W. V/.83 1.65 px rail (1446,73)→(1626,73)→(1638,85)→(1836,85) with V diamond radius 3.2 at (1632,79).
+• Exactly 28 circles. Center i = (1829−10*i,185), i=0..27; background K/.69 radius 4.15. Loaded = radius 3.7 V; expended = hollow radius 3.1 D/.79 stroke 1.35. Light right to left. A is 20 cyan + 8 hollow. Caption and weapon count never move to another weapon.
+• At 1..7 left (B: 4), value and filled circles become Y; 20×17 dark warning sign with Y rim and exclamation centered near (1634,151). Zero is R, no dots lit. R initiates the existing 1.7 s reload. While reloading show RELOADING, 21 W right anchored (1650,125) and sloped rail [1490,103,158,6] K/.75 with D outline. V progress = elapsed/1.7; B uses .58 (~0.986 s), 0 / 28. Show the true count until the game commits the refill; on abort, discard the preview without refilling. No separate weapon picker or alternate firearm. For a non-gun replace content inside [1446,47,390,150] rather than moving other clusters.
+
+TRAIT CHOICE / RIGHT SIDE
+• Only visible for a pending choice at even levels 2,4,...,20. No automatic menu on odd levels, no overlay in A. Pictured B is the earlier level 2 choice, not a level 5 offer. Use the actual unresolved offer from the game, not a second progression system.
+• Origin (1420,724); content region [1385,458,500,266], alpha feather at left extends to x=1311. Glass surface K horizontal 0/.62/.48, V .86 1.4 px upper/lower rails x=1406..1882 y=724 and x=1385..1851 y=458. Divider y=681, x=1424..1878. Header LEVEL 2 from (1430,696) 24 italic V. CHOOSE A TRAIT from (1530,696) 20 W. Lower chevron stripe H/.68. Preserve two vertically stacked choices (first = left branch of the tree).
+• For i=0,1 define origin (x,y)=(1420−13*i,661−103*i). Slanted key [x−3,y−39,45,39], slant 8, glass H/.25, H/1 outline 1.7. Key centered (x+19,y−29) 26 italic W: Z then V. HOLD Inter 12.5 D at (x−3,y−63). Title (x+60,y−25), 26 W. Body at (x+60,y−55), Inter Regular 17 D. Horizontal rule x−3..x+440 at y−77 V/.40. Hold progress at key baseline edge y−39 from x−3 to x−3+37*p in V/1 3.5 px, p=clamp(serverHeldTime/requiredHoldTime,0,1). B shows Z held to 25/37, V idle. Release early resets that fill. Submit only one confirmed choice for this offer ID, then dismiss on authoritative selection. No simulated upgrade changes here.
+• B copy: Z — Steady Aim / “Your weapons deal 5% more damage.” V — Lingering Heat / “Your burns and slows last 15% longer.” Bind titles and descriptions to the existing choice table, not the sample HUD.
+
+03  /  CENTER, IMPACT RESPONSE AND SIGHT
+A uses the on_enemy shape list. The fixed aim origin is (960,540), never the muzzle. Draw rounded antialiased primitives, not sprites. For each line/arc first draw the same path in #04101C with width+2.70 and alpha .96 times the shape alpha. Then draw its actual stroke. For filled polygons use a 1.35 px #04101C rim. Width is full stroke. Angles in degrees COUNTERCLOCKWISE from screen-right, X right, Y up. Do not fill the center. Never use spread or movement to scale the rifle crosshair.
+The block below is a single valid JSON array. The first, second and sixth entries are complete alternatives, not layers to add repeatedly. The last entry is the sight's own internal mark. The remaining three are transient confirmations; draw only one over the current aim. In B the three confirmations are isolated and enlarged, not three different normal crosshairs. No auxiliary dot, damage numbers, or big kill caption.
+
+BEGIN_RETICLE_JSON
+
+[
+  {"hero":"lancer","state":"normal","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"on_enemy","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"lancer","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"marked","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-11,"y1":18,"x2":-18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":18,"x2":18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-18,"x2":-18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":-18,"x2":18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":17,"from":205,"to":335,"width":1.6,"color":"#9EEDFF","alpha":0.78},
+    {"type":"line","x1":-22,"y1":0,"x2":-9,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-18,"x2":0,"y2":-9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,10],[0,6],[4,10]],"filled":true,"color":"#739EFF","alpha":1}
+  ]}
+]
+
+END_RETICLE_JSON
+
+RENDER RULES
+• Select by state string, not array index. Add the physical aim origin to both endpoints, the arc center or each polygon point. Arc sweep = positive (to − from) modulo 360. Width and radius are logical pixels. Use round endcaps. Alpha numbers apply once. The ink edge protects white against sandstone, blossom and sky. Do not add a central dot. Leave confirmation ticks visible during transitions; their central gap must remain open.
+• Hip: normal for empty space/friendlies, on_enemy for an eligible visible opponent, marked instead only when aiming at a valid marked opponent. Do not derive relationship from uniform color. No independent wall query or new target assistance; use the game's existing aim and reveal signals. A's small blue wedge indicates on_enemy, NOT a live damage debuff. These marks do not expand during automatic fire.
+• hit, head_hit, kill are transparent overlays. Confirmed hit: show all four ticks for .06 s, fade out over .08 s. Head: .09 s hold + .09 s fade with a gold peaked cap. Kill: .14 s hold + .14 s fade with cyan arrowheads. Show immediately, fade alpha only. Per event prioritize kill > head_hit > hit. Coalesce duplicate event IDs; a later body hit must not cut a kill short. No hit marker just for aiming at a target. The inspection rings on B are not drawn in-game.
+• On leaving the marked target, return to the appropriate base immediately; the status line can persist for the live mark without pinning the reticle to the target. In ADS, use sight instead of the hip primitives. Apply the same confirmed-hit layers; retain the mark via the status line and existing highlighted target, not a second crosshair.
+
+04  /  FIRST-PERSON RIFLE AND AIM TRANSITION — IMPLEMENTATION ONLY
+• A is the resting pose. Worn blue finish, tan metal collars, dark gloves and rail, blue rear glass. Use the existing mesh, hands and animations. Rear lens center approximately (1598,380), outer radius 99, visible glass radius about 60. Front of optic near (1360,465); front post near (1205,484); support-hand contact near (1195,354). The left forearm comes up from the lower edge; right hand wraps the grip behind the receiver, mostly cropped by the frame. Drive both wrists from the rifle sockets; no duplicate hands. Keep the optic and receiver to the lower right and the view between the two heroes clear. No black rectangle behind the ammo area.
+• Right mouse down: propose .16 s to enter, .13 s to exit on release. Smoothstep each transition, reversible from the current pose. Bring the weapon up and inward so the rear optic moves about (−638,+160) px, and rotate the weapon to align rear and front optic axes with the camera ray through (960,540). Use a 3D sight socket/eye relief target, not a 2D translation of the PNG. Recess the support arm below the aperture. Keep a clear circular aperture r=164 and slim physical rim out to r=188 centered at (960,540); the world remains visible outside it. Never black out the periphery or draw the rear lens twice.
+• Visual magnification 1.6×. For the same projection axis use FOVaim = 2*atan(tan(FOVhip/2)/1.6). Use one zoom, not a second 1.6× lens on top. Blend the hip mark down over aim fraction .30–.50 and sight up over .50–.70. Sight origin always projects to the center; reverse on release. Dim visor edge and score accents to .85 of their normal alpha at full aim. Keep critical values, markers and warning text at authored opacity. Aim is visual only: no change to damage, fire interval, reach, accuracy or hit volumes.
+• Shift: play the current across-body carry pose. Fire input must end sprint before the first shot; never decrement ammo or spawn tracers while sprint is still active. During sprint suppress targeting feedback until fire is legal, restore the same center gap once the weapon is available. Do not add another hotkey, alternate firearm or new action delay.
+• Left mouse: automatic, 28-round magazine, about 9 rounds/s (~.111 s apart); existing falloff, best within 30 m and weaker past 60 m. Render one short orange streak #FF9C3D/.95 and a #FFE4A0/.88 core on actual shot events. A .04 s muzzle glow and .06 s tracer tail are presentation, not travel-time, fire-rate or damage calculations. R: 1.7 s reload. Use live reload progress; let the support hand return to its original socket before resuming the resting pose.
+
+05  /  LANCER ABILITY FEEDBACK — SHARE THE SAME E, F AND X WELLS
+Times marked “visual” are proposals for animation only. Always use live activation, effect, impact and cooldown events. Do not script a second projectile, damage transaction, cooldown or movement controller in the UI. The current gameplay takes precedence if a cosmetic animation is interrupted.
+
+E  /  SLIP  /  13 s cooldown
+Player: on accepted input the chevrons wink V for .06 s (visual); move the camera with the existing 6 m dash in the aim direction. Keep the center fixed. At the edges only, stretch two 110×2 px V/.65 trails on each side at x=42..152 and 1768..1878, y=455 and 625. Drive the motion by normalized gameplay dash progress. Fade the trails over .10 s after the actual stop. Return the icon when the 13 s cooldown ends.
+Teammate: twin #9EEDFF/.64, .07 m wide boot streaks follow the actual displacement; show only the most recent 1.2 m of each. Enemy: same moving body and two short strips, with #EBF5FA/.75 leading tips; no destination preview, false double or wall reveal. Dissolve both trails .10 s after the stop. Neither trail is a persistent area.
+
+F  /  TRACER MARK  /  14 s cooldown
+Player: on accepted fire, the diamond gives a brief white flash (.06 s visual) and one amber tracer (#FFA446/1, .035 m core) travels along the actual shot, up to 60 m. On confirmed contact with ONE enemy, the shot deals 35 damage. Use the proper hit confirmation. The 5 s effect starts with the authoritative application, not on key-down. That target takes 15% more damage and is visible through walls to the whole team for those 5 s. The F well displays cooldown seconds, not effect time. Display MARKED with tenths on the status line and use marked when aligned. On miss there is no mark timer, reveal or damage confirmation.
+Teammates: show that same target via a 2.25 px #9EEDFF/.95 silhouette rim and restrained #739EFF/.16 interior when occluded. Keep a visible enemy's level/HP red, with no added card or third track. Only show reveal information the existing effect grants. Share its remaining time with relevant allied HUDs. Drop the through-wall pass at expiry, dispel or death, even if an impact flash is still playing.
+Enemy: visible amber shot and a short four-corner impact glint (.12 s visual, .32 m across). The affected player's status line carries the mark and true remaining time. Do not give their team the caster's tracking vision. Once expired, clear the timer; do not infer a fresh mark from F cooling down. A has 4.9 s of 14 s left: a mark applied immediately on firing would have ended 4.1 s ago. The separate 2.1 sample in B is not concurrent with A.
+
+X  /  INCENDIARY GRENADE  /  18 s cooldown
+Player: show the canister leaving the throw hand on the launch event; keep the center free and follow the actual throw up to 30 m. No artificial flight time or extra targeting guide. On detonation give a .10 s visual warm flash at ground level, 25 damage within 3 m, followed by the 4 m fire area burning for 5 s. Distinguish the initial burst and the later fire. Emit only confirmed hits. The slot counts the 18 s cooldown, not the burn duration.
+Teammates: show a dark metal canister, #FFD485/1 spark trail, brief #FFE6B0/.92 impact rim, and irregular orange #FF842F/.86 flame tips over a #AD391F/.42 ground decal. Keep the center of the patch translucent so legs remain readable. Enemy: same timing and world footprint, with inward broken danger teeth #FF5247/.95 around the live boundary and pale hot tips; direction of received damage uses actual damage events. Do not obscure enemy or ally names in the feed. At t=5 s from detonation remove the playable fire boundary; cosmetic embers may fade for .18 s. Use the existing area query and tick data. Do not invent burn DPS, slow, friendly damage or added range.
+
+06  /  REUSABLE SLOT ART
+These are original editable path strings, not raster icon dependencies. The slot coordinates above are still bottom-left. Only the glyph authoring grid uses SVG convention: transform local (u,v) to (cx + scale*u, cy − scale*v). M move, L line, H/V axis strokes, Q quadratic, Z close. Use even-odd fill W, no stroke, unless specified. At ready scale Slip .94; the F design is an unfilled path, round stroke 3.3 W plus solid diamond of radius 3.7 W at origin. Cut the flame inside X with K. Held/active examples use W; passive uses its hero tint. “Two” is a control test only. Use translated labels from the project's ability definitions.
+
+BEGIN_ICON_JSON
+
+{
+  "Slip": "M-16 -19L-6 -19L9 -1L-12 19L-23 19L-2 -1ZM2 -19L12 -19L27 -1L6 19L-5 19L16 -1Z M-24 -7H-13L-9 -2H-29Z M-31 3H-12L-17 8H-36Z",
+  "Tracer": "M-20 -7V-17H-10 M10 -17H20V-7 M20 7V17H10 M-10 17H-20V7 M0 -11L11 0L0 11L-11 0Z M0 -15V-22 M0 15V22 M-27 0H-15 M15 0H27",
+  "Incendiary": "M-8 -14H4L8 -9H-7Z M-9 -6H7L10 -2V14L5 20H-7L-12 14V-2Z M-9 -18H5L15 -13L18 -2H14L11 -10 4 -14H-9Z M-4 -24H1V-20H-4Z M-15 -14L-23 -18L-18 -11Z M-17 -8L-26 -6L-17 -4Z",
+  "Rampart": "M0 -22L22 -13L19 6L12 16 0 23 -12 16 -19 6 -22 -13Z M0 -15L-15 -9 -13 5 -8 12 0 17 8 12 13 5 15 -9Z M-3 -11L3 -11 3 9 0 12 -3 9Z",
+  "Patch": "M-11 -11H11L15 -6V8L8 14H-8L-15 8V-6Z M-3 -7H3V-2H9V4H3V10H-3V4H-9V-2H-3Z M-17 -9H-26L-29 -5 -25 4 -18 5Z M17 -9H26L29 -5 25 4 18 5Z M-11 -19H11L15 -15H-15Z M-7 16H7L4 20H-4Z",
+  "Passive": "M-20 3L-14 -12 -1 -19 20 -21 17 -7 12 -6 15 -3 6 6 -9 11 -15 9 7 -12 -17 5 -24 17 -27 16Z M-6 11L9 -2 19 13 8 13 2 9 2 18 -7 20Z",
+  "Two": "M-1 -23L14 -14 14 -3 0 8 -14 -3 -14 -14Z M0 -16L-7 -10V-6L0 -1 7 -6V-10Z M-22 2L0 17 22 2V10L0 25 -22 10Z",
+  "cutout": "M-3 16Q-12 12 -3 2 L-2 7 3 -3 Q11 11 1 16 L0 10Z"
+}
+
+END_ICON_JSON
+
+07  /  IMPLEMENTATION CHECKS
+1. Turn off the upgrade panel. Bind the A snapshot. At 1920 × 1080 check 6 of 8 live HP cells, exactly 20 live magazine marks and 8 empty ones, E and X icons, F 4.9, and an empty center pixel at (960,540). The long X name must clear F and the bottom edge.
+2. Inspect B states individually. Trigger silence partway through a cooldown, then remove it and compare the displayed seconds with the live clock. Leave a second ability held while an unrelated slot is cooling. No fourth slot, percentage or combined ability charge appears.
+3. Test on sunlit stone, a tree canopy and violet shade. Swap the viewer from one team to the other. Team score positions must not swap. A level and a single relationship-colored health strip are the only overhead stats.
+4. Swap the objective mode in place. The three point diamonds disappear before four structure cards are rendered. A structure can show its shield even though the hero cannot. Test all level choices, holding one input and releasing before confirmation. When none is available the right edge returns to the world, with no placeholder panel.
+5. Verify there are no accumulating subscriptions after a respawn. Clear local transients on possession change, and obtain the new hero's current timers, team, color, magazine and health from the live model. Match the three slots and XP badge to the new tint without recoloring the team score. Confirm that resizing and interrupted aim transitions preserve the exact center.
+6. To extract geometry in a build script, take only the substring between a BEGIN line and its matching END line. Parse as UTF-8 JSON. Each reticle entry is keyed by hero + state. Key markers and editorial notes are not part of the data.
+
+What I guessed
+I used the existing capture mode for A. The scoreboard, feed, ally and opponent levels/HP, point possession, XP, held-trait progress and structure fill percentages are example data. The B examples are not simultaneous. The charge icon is a control test, not an added ability. Choice copy is illustrative of the reference's choices; keep production text, hold thresholds, keys, names and stat values from game data. The lane goal and card captions are display samples; map them to the actual structure definitions. Use real match prompts. The light and glass treatments, type pairing, 25% health and magazine warning thresholds, feed depth, hit timings, mark treatment, reload progress example, directional cue, ADS easing and ring size, and all cosmetic VFX sizes, thicknesses and durations not set in the design brief are proposed visual defaults. Rifle anchors are estimates from the approved art; test against the actual first-person camera. No engine build, playtest or balance test is represented by these stills.
+
+Ideas, not in the mockup
+None. No gameplay changes are proposed.

@@ -1,0 +1,333 @@
+{
+  "game": "DUCK AND COVER",
+  "map": "Splitroot Basin",
+  "mapVersion": 2,
+  "stage": "design proposal • not live balance",
+  "camps": [
+    {
+      "id": "boss",
+      "centerXZ": [
+        0,
+        35
+      ],
+      "reward": "Juggernaut",
+      "leashM": 14,
+      "count": 1,
+      "members": [
+        {
+          "unit": "Rootjaw",
+          "atXZ": [
+            0,
+            35
+          ],
+          "attack": "Tusk Hook",
+          "initialDelayMs": 0
+        }
+      ]
+    },
+    {
+      "id": "speed",
+      "centerXZ": [
+        0,
+        -41
+      ],
+      "reward": "speed",
+      "leashM": 8,
+      "count": 2,
+      "members": [
+        {
+          "unit": "Reedrunner",
+          "atXZ": [
+            -2,
+            -41
+          ],
+          "attack": "Needle Rush",
+          "initialDelayMs": 0
+        },
+        {
+          "unit": "Reedrunner",
+          "atXZ": [
+            2,
+            -41
+          ],
+          "attack": "Needle Rush",
+          "initialDelayMs": 200
+        }
+      ]
+    },
+    {
+      "id": "xp_west",
+      "centerXZ": [
+        -45,
+        32
+      ],
+      "reward": "XP",
+      "leashM": 8,
+      "count": 3,
+      "members": [
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            -43,
+            32
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 0
+        },
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            -45,
+            33
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 200
+        },
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            -47,
+            32
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 400
+        }
+      ]
+    },
+    {
+      "id": "damage_west",
+      "centerXZ": [
+        -38,
+        -30
+      ],
+      "reward": "damage",
+      "leashM": 8,
+      "count": 3,
+      "members": [
+        {
+          "unit": "Mossback",
+          "atXZ": [
+            -38,
+            -29
+          ],
+          "attack": "Stone Hook",
+          "initialDelayMs": 0
+        },
+        {
+          "unit": "Thornback",
+          "atXZ": [
+            -35.5,
+            -31
+          ],
+          "attack": "Spine Flick",
+          "initialDelayMs": 200
+        },
+        {
+          "unit": "Thornback",
+          "atXZ": [
+            -40.5,
+            -31
+          ],
+          "attack": "Spine Flick",
+          "initialDelayMs": 400
+        }
+      ]
+    },
+    {
+      "id": "xp_east",
+      "centerXZ": [
+        45,
+        32
+      ],
+      "reward": "XP",
+      "leashM": 8,
+      "count": 3,
+      "members": [
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            43,
+            32
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 0
+        },
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            45,
+            33
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 200
+        },
+        {
+          "unit": "Corrupted Scrapper",
+          "atXZ": [
+            47,
+            32
+          ],
+          "attack": "Scrapshot",
+          "initialDelayMs": 400
+        }
+      ]
+    },
+    {
+      "id": "damage_east",
+      "centerXZ": [
+        38,
+        -30
+      ],
+      "reward": "damage",
+      "leashM": 8,
+      "count": 3,
+      "members": [
+        {
+          "unit": "Mossback",
+          "atXZ": [
+            38,
+            -29
+          ],
+          "attack": "Stone Hook",
+          "initialDelayMs": 0
+        },
+        {
+          "unit": "Thornback",
+          "atXZ": [
+            35.5,
+            -31
+          ],
+          "attack": "Spine Flick",
+          "initialDelayMs": 200
+        },
+        {
+          "unit": "Thornback",
+          "atXZ": [
+            40.5,
+            -31
+          ],
+          "attack": "Spine Flick",
+          "initialDelayMs": 400
+        }
+      ]
+    }
+  ],
+  "aggro": {
+    "scope": "camp instance",
+    "source": "existing authoritative threat; if absent, applied hero damage to any guard in this camp",
+    "fallbackThreatPerHP": 1,
+    "requirePositive": false,
+    "order": [
+      "threat descending",
+      "keep previous if tied",
+      "camp-center distance ascending",
+      "stable entity id ascending"
+    ],
+    "partyOffsetMs": 200,
+    "cancelledWindupRetryMs": 250,
+    "returnDelayMs": 2500,
+    "fallbackAtZero": "engaged camp: retain a tied eligible leader, else nearest eligible hero to pad, then player id"
+  },
+  "basics": [
+    {
+      "unit": "Corrupted Scrapper",
+      "name": "Scrapshot",
+      "damage": 6,
+      "windupMs": 300,
+      "periodMs": 1500,
+      "reachM": 7,
+      "flightMps": 24,
+      "role": "XP",
+      "warning": "The visor flattens to a bright slit.",
+      "action": "A single pulse snaps out of the rusted arm cannon.",
+      "dodge": "Sidestep after the muzzle flash.",
+      "sound": "Capacitor click, then a dry electric pop.",
+      "mode": "bolt"
+    },
+    {
+      "unit": "Thornback",
+      "name": "Spine Flick",
+      "damage": 18,
+      "windupMs": 500,
+      "periodMs": 1500,
+      "reachM": 7,
+      "flightMps": 18,
+      "role": "DAMAGE",
+      "warning": "One crystal tilts up and flashes white.",
+      "action": "A hooked quill arcs off its back toward the hero.",
+      "dodge": "Break the line once the quill leaves the spine.",
+      "sound": "One rising glass note, then a short whistle.",
+      "mode": "bolt"
+    },
+    {
+      "unit": "Reedrunner",
+      "name": "Needle Rush",
+      "damage": 5,
+      "windupMs": 350,
+      "periodMs": 1200,
+      "reachM": 3.5,
+      "flightMps": 0,
+      "role": "SPEED",
+      "warning": "The bird folds its neck and plants one foot.",
+      "action": "It skims across the shallows for one sharp peck.",
+      "dodge": "Step across the beak line as the water kicks up.",
+      "sound": "Two clipped chirps, a splash and a hard snap.",
+      "mode": "lunge",
+      "stepM": 1.5,
+      "contactM": 2,
+      "stepMs": 150
+    },
+    {
+      "unit": "Mossback",
+      "name": "Stone Hook",
+      "damage": 24,
+      "windupMs": 650,
+      "periodMs": 2000,
+      "reachM": 2.5,
+      "flightMps": 0,
+      "role": "DAMAGE",
+      "warning": "Crystal knuckles scrape the paving.",
+      "action": "One heavy hook lands at chest height.",
+      "dodge": "Back out before the arm swings through.",
+      "sound": "Stone scrape followed by a low, padded thud.",
+      "mode": "melee"
+    },
+    {
+      "unit": "Rootjaw",
+      "name": "Tusk Hook",
+      "damage": 32,
+      "windupMs": 600,
+      "periodMs": 1600,
+      "reachM": 4,
+      "flightMps": 0,
+      "role": "BOSS   /   BASIC",
+      "warning": "The head dips and one tusk draws back.",
+      "action": "A short upward tusk strike singles out the threat leader.",
+      "dodge": "Move across the dipped tusk or leave its reach.",
+      "sound": "A single ivory clack and a sharp grunt.",
+      "mode": "melee"
+    }
+  ],
+  "arena": {
+    "name": "Heartroot Rupture",
+    "unit": "Rootjaw",
+    "centerXZ": [
+      0,
+      35
+    ],
+    "radiusM": 16,
+    "actorLeashM": 14,
+    "firstWarningMs": 8000,
+    "intervalMs": 12000,
+    "warningMs": 2000,
+    "recoveryMs": 800,
+    "damage": 60,
+    "boundaryInclusive": true,
+    "requiresSight": false,
+    "affects": "all living player heroes of both teams inside the pit at impact",
+    "maxHitsPerHeroPerCast": 1,
+    "trigger": "engaged encounter age; starts at 8s then every 12s, hits after 2s",
+    "centerRule": "Splitroot only. On other maps use the local pit volume, not these coordinates."
+  },
+  "rosterRevision": 2
+}

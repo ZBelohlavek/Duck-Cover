@@ -1,0 +1,332 @@
+Claude implementation brief
+DUCK AND COVER  /  PART 04  /  BULWARK  /  REVISION 02
+4 vs 4  •  Tank  •  1920 × 1080 PC  •  HUD accent #FF5C4D
+
+The cannon frames the left side of the lane and the shield frames the right. The center answers one question: can I fire? Nine fixed pellet positions mean yes; a hollow shield means the barrier is up instead. A small readout over E shows what the barrier can still take. A separate drone clock tells the player how much longer repair lasts, even when the ability itself is still cooling down.
+
+REVISION 02  /  BULKHEAD  •  PANEL E, KEY X
+Bulkhead is solid metal cover that pops up from the ground. It blocks vision, bullets and movement from either side, including the caster and allies. This replaces the previous transparent wall and its friendly-fire exception. Apply this change to Bulkhead only; keep the handheld RAMPART shield unchanged. Use section 04 below for visuals, physics and deployment.
+
+01  /  USE THE SHEET
+Keep the original visor layout. Implement the new physical wall in the existing ability and collision code, not in the HUD. If an earlier collision or visibility rule for Bulkhead conflicts with this revision, this revision wins. Use the original game definitions and existing animation, collision, combat and replication events. Do not create another player controller or resolve an attack inside the HUD. The JSON is for drawing, not a new shot generator. The stills are art direction, not a replacement for runtime mesh, animation, depth tests or gameplay data.
+
+• bulwark.png: one 6400 × 4000 landscape illustration. A and B compare the same frame at rest and braced. C, D and E are third-person reference cameras, NOT camera switches. The lower edge of C compares two independent owner HUD states; D shows one owner HUD detail. F is a review strip, not another action.
+• To isolate the two large frames, crop [102.4,1907.2,3072,1728] and [3225.6,1907.2,3072,1728] in the exported image, origin bottom left. C, D and E are [102.4,603.2,2022.4,1137.6], [2188.8,603.2,2022.4,1137.6], [4275.2,603.2,2022.4,1137.6]. Round final crop edges only. Divide the top-panel dimensions by 1.6 before comparing to logical coordinates. Do not draw the poster headings, process arrows, third-person insets, swatch, scale ticks or inspection glyphs during play.
+• Use the text when an illustrative detail differs. If the live game already defines a pose, duration, field size or unrelated collision result, bind the presentation to that value rather than changing gameplay to match a picture. No fourth slot, ultimate, bonus HP track or alternate weapon.
+
+A  /  HIP FIRE   •   FIRST PERSON
+Read-only test fixture, not spawn values. Level 5, XP 1,030 / 1,110. HP 250 / 300. Four shells loaded of six. E ready, shield lowered at 900 / 900. F has 10.8 s until recast, while its current drone has 6.8 s left. X ready. A blue-and-tan enemy is under aim, level 5 with 160/200 HP. The white and teal ally is level 4 with 150/200. No reload, sprint, hit flash, damage direction or pending trait. B preserves all these values. Both frames are the same instant for comparison.
+Sample score blue 312 vs orange 268, clock 09:42. Capture and Hold to 1000. A blue, B neutral and 58% captured by orange, C orange. One earlier elimination: blue Skulk took down orange Rigger.
+
+02  /  SHARED VISOR GEOMETRY
+All coordinates are logical pixels measured FROM BOTTOM LEFT, positive X right, positive Y up. Rect = [left,bottom,width,height]; center = (x,y); text positions specify anchor at BASELINE, not a top-left text box. Base = [0,0,1920,1080]. For top-left APIs, yTop = 1080 - bottom - height; textY = 1080 - baseline. Reticle offsets are relative to (960,540) with the same axes. For any other resolution, scale distances uniformly by min(width/1920,height/1080); pin the outer clusters to their corner of the safe area, center groups to physical screen center or its vertical axis. Preserve the exact projection center even with safe zones. Align odd-pixel strokes to pixel centers. Sizing for a 16:9 PC window, not mobile. Retain subpixels for circles and arcs.
+
+Palette: sRGB, straight alpha 0..1, normal source-over. Values below use semantic references; omitted alpha = 1.00. Apply opacity once per named layer, not repeatedly through a parent. Text W by default; supporting text D. K is a dark tint, not a fully opaque window.
+  V visor   #9EEDFF   W text      #EBF5FA   D secondary #ADCCDB
+  G health  #66F28C   Y warning   #FAC740   R danger    #FF5247
+  B blue    #3D99F2   O orange    #F28C33   K tint      #071421
+  H Bulwark  #FF5C4D   ink #04101C   type edge #021122
+Team colors use server team IDs, never which side the viewer is on. Green/red above heads use friendly/hostile relationship, NOT those IDs. Hit confirmation is white, gold or cyan. Never add armor, shields to hero HP, another weapon slot, or a fourth ability.
+
+Type: Barlow Condensed Bold 700, real Bold Italic 700 for keycaps, player name and slanted numerals; Inter 700 for small labels; Inter 400 for descriptions. Sizes in px (not points), tabular digits; use a 2 px edge in #021122 at .75, increasing to 3–4 px for major figures, behind the fill. Line joins and caps round. Keep letterspacing 0 on numbers, 0.45 on ability names, 1.5 on other uppercase labels unless noted. Pre-measure localized titles, compress tracking then font to 17 px, then wrap at a word boundary; do not shrink the ability well or change its relative size. Use clean vector paths at runtime. Glow: duplicate selected bright line behind itself, Gaussian sigma 3.1 px, source alpha × .30 for icons, × .6 for rules, × .82 for corner strokes. No bloom on digits, center aim or overhead bars.
+
+Layer order: world + viewmodel, visor feather, projected level/HP, match + peripheral HUD, temporary statuses, reticle/sight, one confirmed marker. Keep center area x=760..1160,y=390..690 free of fixed text. Hide the upgrade panel if no choice is pending. Draw only one layout, never a strip of states during play.
+Set H on the perimeter, level badge and E/F/X frames. The mech is red on either team. Do not change B or O to match the hero. Shield energy uses light cyan; broken equipment adds an X and a word. Neither state turns a friendly overhead bar red. Hero tags never carry shield strength, timings or abilities.
+
+VISOR
+• No opaque full-panel boxes. Foot fade [0,0,1920,269] K, alpha .84 at bottom, .60 at 22%, .28 at 62%, 0 at top. Top fade [0,837,1920,243] K 0 at bottom, .33 at 55%, .59 at top. Side feather 162 wide at each edge, K .304 outside to 0 inside. No central wash.
+• Left outer edge H/.72 at 1.7 px: (313,1055)→(114,1010)→(34,902)→(34,734); (34,356)→(34,210)→(69,138); (185,39)→(259,24)→(580,24). Mirror about x=960. Secondary V/.56 at 1.05 px: (268,1038)→(123,1005)→(42,898)→(42,846); (42,305)→(42,214)→(52,192); (266,31)→(475,31). Tint outside corners H/.05. Nine ticks per side from x=34 inward, y=692-38*i (i=0..8). Length 14 even, 7 odd, 24 at i=4. V/.46 1.25 px; middle V/.70 2 px and small inward chevron. Accent strokes only, not a range scale.
+• Faint glass means a vertical blend: #101D35/.82 at top, #0B2031/.56 halfway, #071520/.80 at bottom. A 1–2 px cyan edge and restrained color highlight communicate selection without adding full opaque boxes.
+
+MATCH, TOP CENTER
+• Clock hex center (960,1014), bounding [916,966,88,96]; pointed top/bottom, vertical sides from one-quarter to three-quarters. Glass, V/1 stroke 1.7; inner 78×85 V/.45 stroke .95. MM:SS centered (960,1003) 31 W.
+• West rail [675,999,228,30], slant 15 right as it descends. East [1017,999,228,30], mirrored. Glass and B or O/.14, matching rim at 1.6 px. Slashed end caps outermost x=650/1270. Score progress 205×6 at y=1003, grows outward from x=897 left or 1023 right. Ratio = own score / target. Scores 39 italic centered (867,964) B and (1053,964) O. Preserve blue left, orange right, even for an orange player.
+• Capture goal [802,925,316,35], glass horizontal #03101F .15/.42/.15. Baseline (960,935), 20 W. Objective diamonds centered at (902,902),(960,902),(1018,902), each 42×42 K/.73, V/.73 border. Filled inset 38×38 team/.88 or D/.26 neutral, letters 20 W baseline y=895. Capture arc radius 25.5, 3.5 px, start at 12 o'clock, clockwise from top by 360*progress; capturing team color. No player ability charge displayed here.
+• Lane variant (not shown): replace goal and diamonds, keep clock and team score. Goal centered (960,935) 20 W “DESTROY THE ENEMY CORE” as example; bind actual goal. Core, Forward, Forward, Core centers x=707,875,1045,1213. Bottom 867, size 154×51, top offset +11. Glass/.94 with 1.2 px team edge. Label y=898 17 W. Team HP on upper 122×7 slanted rail (cx-62,885); shield on lower rail (cx-63.5,874), V. Empty K/.95 rim V/.95 .7 px. Both bars are allowed ONLY on structures. Do not give heroes this second bar. Destroyed structure: keep its card anchored, dim to .35, replace tracks by a break slash when destroyed. These cards replace the point indicators rather than stacking with them.
+
+FEED AND FLOATING BARS
+• Elimination feed upper right: entry [1492,964,367,32], tapered ends. Tint K left→right 0/.62/.48. Attacker right anchored (1679,972), victim left anchored (1731,972), 21 italic in their actual team B or O. Knockout glyph centered (1705,980), 28×20 W. Repeat newest at top, step 38 down, pool of 4; cut oldest before covering traits. Ellipsize names individually. No extra weapon inventory.
+• For head anchors use camera-projected hero bounds, not their feet. Relative rects: level [-101,-14,31,28], slant 4, K/.95 and relation tint/.18; outline 2 px relationship color. Level 21 W centered (-85.5,-7). Health rail [-69,-10,166,20] slant 3 K/.88, 1.8 px outline, inner [-66,-7,160,14] filled left to right proportionally G or R/1. Relation only: green friendly, red hostile. No character name, shields, armor, distance or additional bar. Put the bottom of the tag about 18 px above projected head bounds, slide up for tall gear; clamp or cull to avoid the aim point. Cull invisible targets; honor visibility rules.
+• Tag reference centers for A: hostile (961.32,697.44), friendly (546.84,618.24). B: hostile (961.584,721.728), friendly (464.208,626.688). In both views the projected head is 36 px below the tag center, measured before visibility clamping. Position from the actor, not a hard-coded zoom transform. Tags, their outlines and level type retain their size through the brace.
+
+LOWER LEFT / PROGRESSION AND VITALS
+• XP ring center (117,117), radius 59, D/.35 stroke 3.5; V/.97 stroke 4.75 clockwise from 12 using current progress / required progress. Clamp 0..1 and draw full circle at 1. Outer H/.70 r64 arcs 6..73 and 186..255°. Pointed hex 86×99 centered on same point; glass, H/1 2.25 px, V/.77 upper facets. LEVEL centered (117,131), Inter 11.5 D. Level value (117,89) 51 italic W. XP label (199,75) 15 V; actual progress text from (237,75) 19 D. Use the real in-level XP numerator and denominator, not lifetime totals. At cap show MAX rather than 0/0. Never offer level 21.
+• BULWARK left baseline (199,160) 26 italic W. Three H slashes from x=319 at pitch 8, bottom 136, 8×13 slant 3, alpha 1/.76/.52. V/.58 1.4 px hairline from (352,166) to (200+barW,166).
+• HP uses only health. N=ceil(maxHP/25). barW=28*N+4. Cell i=0..N−1: left=199+28*i, bottom=108, outer 27×26, vertices local (0,0),(20,0),(27,26),(7,26). K/.90, D/.90 rim 1.3 px, D/.17 inner. Fill fraction clamp((hp−25*i)/min(25,maxHP−25*i),0,1); crop along slant, preserve a partly filled cell. G/1 except danger. Use 12 cells for the 300 HP maximum, first left x=199, last left x=507, rightmost corner x=534. At 250 HP, light exactly 10 of 12. Do not convert a raised E into another HP row.
+• Let q=199+barW+17. HEALTH Inter 13 D starts (q+1,160); current HP starts (q-4,107) 61 bold italic G; slash and maximum start (q+6+29.1*digitCount,109) 26 italic W. For A and B: barW=340, q=556, X values 557, 552, 649.3 respectively.
+• Low at or below 25%: number and live cells R/1, 20×20 Y warning triangle centered at (186,127). Healing: grow fill from current replicated HP only; 3 green pluses 10×10 at x=343,374,405 and y=146,153,146, moving up 10 px over .36 s and fading. G/.86 underline y=103 from x=203 to x=205+28*hp/25. Stop when heal ends. Damage: preserve removed cell span R/.66 for .20 s then fade to zero by .46 s. Thin red underline x=205..199+barW−6 at y=103, 3 px. Direction cue anchored (733,121) for the 300 HP example, attached just outside current/max; local base points (-34,-1),(0,19),(34,-1),(0,6), R/.97 with 1.4 px K keyline. Point the tip in the direction of the source relative to view. The unrotated template points up. Rotate +90° for a left source in Y-up. Move center to the edge of the current/max text +30 px for variable HP. Show .12 s, fade .28 s. Last valid incoming direction wins. Do not create a second red permanent bar.
+
+LOWER MIDDLE / THREE IDENTICAL SLOTS
+• Centers (802,106), (960,106), (1118,106); pitch 158, gap 28 between bounding edges. Each is 130×68, bottom 72. Local vertices (-65,-34),(53,-34),(65,34),(-53,34). All actions are equal, including X. Keys E, F, X in that order; no ultimate, charge % or special-ready banner. Names: RAMPART, PATCH DRONE, BULKHEAD. Backplate: glass with K/.62 outer separation 4 px. Second layer tinted midnight #0F2342/.57 at top, #172C4D/.45 at 77% down, #1E3657/.68 at bottom, H/.145 wash (.025 unavailable). H/1 1.7 px outline, 2.6 px opposing elbow brackets at upper left and lower right, 28 px on horizontal portions. V or hero hairline .8–1 px at .37–.56 alpha, inset 2–4 px. Ready lower rim H/.96 2.5 px.
+• For slot center cx, keycap [cx−55,139,32,27], slant 5. K/.97, H/.30 tint and 1.5 px H outline. E/F/X at (cx−39,145), 22 W italic. Names centered at (cx,46), 20.5 W bold, up to 166 px natural line width. Keep hero number, count or duration in exactly the same well. No clutching, key-hold or hotkey information duplicated elsewhere.
+• Read authoritative (key, title, glyph, enabled, active, held, remaining, duration, passive, charges, maxCharges, block reason) from the hero data. Never assign charges just because this control can display them. Keep remaining duration separate from recast availability. If a simultaneous effect and cooldown need to be shown, the control shows the blocking reason or cooldown; send ongoing effects to the status line. Do not pause a cooldown during silence.
+• Ready: ready glyph W/1 at (cx,106) scale 1; mirrored V/.83 13 px dashes, lower H rim. E silhouette: shield with inner spine. F: medical cross cut through a flying pod. X: one solid armored slab with two chevron cutouts over a ground rail. No ultimate meter, charge count or passive label.
+• Cooldown: remove glyph and show remaining seconds in 39 W bold italic centered on (cx,94) baseline. Show one decimal with ceil(remaining*10−epsilon)/10 for positive times, never 0.0 while unavailable. Clear the number and restore ready immediately on the actual readiness event. Lower fill H/.39 occupies 68*remaining/duration px from bottom, clipped to slanted edges. Top of fill V/.85, 1.55 px; break it within 32 px of the center horizontally if the sweep line intersects the digits. F in A/B: 10.8/14 × 68 = 52.46 px from the bottom, edge at y=124.46. For E broken with 3.2 left, height = 43.52 px, y=115.52.
+• Held: same footprint; top and bottom V 2.5 px. Glyph at (cx,112) scale .72, HELD at (cx,79) 16 V, full 113×2.4 V strip from (cx−62,76).
+• Silence: keep the name and key, glyph D at .37 scaled .86. Hatch D/.18 pitched 7 px and angled 32° from vertical, bright D line from (cx−25,85) to (cx+25,127) width 4.4. Lock hex at (cx+34,92), 27×31, K and D 1.5 px. Silenced X cannot activate. No red ready fill. Use a state flag, not a hard-coded new spell. Show while the engine says silence is blocking. On unblocking, restore live remaining time, never reset it.
+• Keep all titles and keys visible. Choose the real blocked state before held, cooldown or ready. A lowered or broken E does not by itself prevent firing. A raised E always suppresses the shot pattern. Keep the live strength and ongoing effect timer independent of this priority. The icons are optical-center paths in the first JSON block below.
+
+HERO-SPECIFIC STATUS / ABOVE THE THREE WELLS
+• E durability: center (802,199), [736,184,132,30], slant 7, K/.74. Shield symbol centered (755,199), authored glyph ×.43 V. Strength left (774,192), 23 bold italic W; “/ 900” right (847,193), 18 italic V. Thin baseline (740,184)→(856,184) D/.65, 1.6 px. Draw V/1 at 2.5 px over 116×clamp(current/900,0,1) px. Authoritative durability can fall while held and refill when lowered. Do not synthesize rates or convert HP healed into E strength. Never attach this readout to the hero overhead or personal green HP cells.
+• E broken: keep this exact chip. Replace all strength digits with BROKEN centered (808,192) 20 Y, tracking 1.6, and crossed strokes x=748..761 y=191..208 Y/1 2.7 px. Empty line Y; E well itself shows time left out of 5. Remove the held glyph and the private shield mark in the same state update. Clear BROKEN only on authoritative recovery; restore current strength, not a locally assumed full value. This is not an ultimate, a charge or a second shield bar.
+• Drone live: center (983,199), [893,184,180,30] slant 6, K/.77. F glyph ×.53 G at (917,199), DRONE (940,192) 20 W, time right (1051,192) 24 italic G. Rail (898,184)→(1057,184), D/.7 width 1.6; G/1 width 2.75 over 159×clamp(lifeLeft/10,0,1). For 6.8 shown, fill 108.12 px. Hide the complete chip immediately at zero or when the drone vanishes. F’s normal recast remains in the slot; never mirror 10.8 into both fields. Present the timer only to its owner. A and B both show an already deployed drone, intentionally behind the camera.
+• At rest with no drone, retain the E chip, remove the drone chip. Reserve the shared suppression line [876,182,168,34] centered at (960,199); if it is needed, put it nearest the keys and move the pair of status chips up 40 px for as long as it competes. Stroked cross at (902,199), 13×13 D; label at (972,192), 21 W. Never hide a broken E or reset either clock. Do not add a wall meter to the health area.
+
+LOWER RIGHT / FOUR-BARREL CANNON
+• Origin (1752,109), current shells (1753,109) right 77 W bold italic. Capacity “/ 6” at (1830,111) right 32 D italic. CANNON (1834,54), right 21 W italic. Hairline (1446,73) → (1626,73) → (1638,85) → (1836,85), 1.65 V/.83; diamond (1632,79) radius 3.2 V.
+• Six shell marks centered at (1826−25*i,185), i=0..5. Dark disk K/.83 r8.1, K edge 1.4. Loaded r6.6 V/1, spent hollow r5.9 D/.9 stroke 1.8. Light right to left; sample 4 full + 2 empty. They count shells, not barrels or individual pellet hits. At 1 or 2 left, current value and filled circles Y and a 20×17 Y/1 warning triangle with ! near (1634,151). With zero, numeral R and none filled. R is the reload key as well as the palette's danger shorthand.
+• Reload uses RELOADING, (1650,125) right-aligned 21 W, progress rail [1490,103,158,6] K/.75 with D outline and V fill using the live normalized reload. An authoritative reload takes 2.2 s. Never predict six new shells on a canceled reload; use the game’s committed shell count. No weapon-selection or switch prompt.
+
+TRAIT CHOICE / RIGHT SIDE
+• Only while a choice is pending at even levels 2 to 20. Use the existing hold action, Z left, V right, bound to the two live definitions. Neither A nor B has a pending choice.
+• Origin (1420,724); content region [1385,458,500,266], alpha feather at left extends to x=1311. Glass surface K horizontal 0/.62/.48, V .86 1.4 px upper/lower rails x=1406..1882 y=724 and x=1385..1851 y=458. Divider y=681, x=1424..1878. Header LEVEL <n> from (1430,696) 24 italic V. CHOOSE A TRAIT from (1530,696) 20 W. Lower chevron stripe H/.68. Preserve two vertically stacked choices (first = left branch of the tree).
+• For i=0,1 define origin (x,y)=(1420−13*i,661−103*i). Slanted key [x−3,y−39,45,39], slant 8, glass H/.25, H/1 outline 1.7. Key centered (x+19,y−29) 26 italic W: Z then V. HOLD Inter 12.5 D at (x−3,y−63). Title (x+60,y−25), 26 W. Body at (x+60,y−55), Inter Regular 17 D. Horizontal rule x−3..x+440 at y−77 V/.40. Hold progress at key baseline edge y−39 from x−3 to x−3+37*p in V/1 3.5 px, p=clamp(serverHeldTime/requiredHoldTime,0,1). Release early resets that fill. Submit only one confirmed choice for this offer ID, then dismiss on authoritative selection. No simulated upgrade changes here.
+
+03  /  B • BRACED AIM  /  HOLD RIGHT MOUSE
+The important difference is the left arm. Pull the cannon up and inward without sweeping across the hostile. Keep the right plate at the edge; it is still stowed. Keep the open center aligned to the gameplay ray (960,540). No tube, black vignette, extra central dot, simulated magnifier, alternate fire mode or automatic target motion. The mech arm is the cannon mount; there are no exposed hands. Keep both sides attached at the shoulders.
+• A: receiver enters from the bottom left. Projected forward collar near (696,639); orange rear indicator near (300,617). Left assembly fits roughly [0,0,722,545]. The back face of the folded right plate fills the strip from about x=1586 to x=1920 with its top at y≈1043. Show charcoal backing, worn metal rails and a red return edge; the two white chevrons belong on the outward face, as in C.
+• B: forward collar near (762,694), indicator (322,666). Projected left silhouette about [0,0,790,605]; right plate begins near x=1576 with top around y=1040. These are reference projections for a 3D pose, not a request to paste the art into a viewmodel. The barrel points toward center but never replaces the actual aim ray. Keep the circle unobstructed.
+• Zoom 1.20×, aim in 0.18 s, out 0.16 s. Use u=t²(3−2t), t normalized along transition. Blend FOV to 2×atan(tan(FOVhip/2)/1.2) about the unchanged camera center. For this review pair, world pixel B = (960,540) + 1.2×(world pixel A − (960,540)). No additional aim correction. Do not scale the weapon layer as part of the world projection. Drive the two arm poses from their own rig anchors. Reverse from current progress on release. No second input delay or hard-coded stat modification.
+• Fade the chosen hip base out over u=.30–.50, bring sight in over .50–.70. Keep the eight dots and center ring at full opacity throughout by sharing their identical geometry, animating only the extra target or brace lines. At full brace set visor periphery and top match art to .85 of their authored alpha; keep vital readouts, overhead tags, slots and hit feedback at full authored opacity. Slot keys do not move. Draw sight only once. Split the viewmodel from the UI so movement and recoil cannot displace the ring.
+
+CANNON INPUT
+• Left mouse: a single heavy four-barrel cannon on Bulwark’s left arm. One accepted shot per 0.8 s, 6 shells, 2.2 s reload on R. One confirmed shot consumes one shell, not four or nine. Best up close, strong within 7 m and weak past 18 m. Keep existing pellet damage, range curve and authority; do not infer a distance from the reticle. The pattern is fixed. Only the rendered view changes while braced.
+• On a real firing event, all nine samples reference the shot once. Let the existing viewmodel kick up and return. Do not inflate the ring. Proposal: 0.045 s warm #FFBE61/.90 muzzle light, 0.08 s soot dissipation; tests must not add an animation lock. Show no shot while E is held. Shift uses the live sprint carry, cannon drawn across the lower frame, shield to the right. Fire must first leave sprint. Preserve gameplay restrictions including reload, interruption and shield handling. No damage confirmation for a blocked request.
+
+04  /  ABILITY FEEDBACK • C, D AND E
+Ability numbers here describe the supplied rules; animation holds, particle sizes and colors are rendering proposals. Drive timestamps from accepted casts, hit, heal, end and break events. Do not add a movement, damage, healing, interception, timer or placement system to the HUD. The revised Bulkhead collision rule belongs in gameplay and is required, not a HUD effect.
+
+C     /     E   RAMPART     /     THIRD PERSON, FRONT THREE-QUARTER
+• Hold E. Show a clear mobile screen across the front, 5 m wide, taking up to 900 damage. Lower it to recover strength. While raised he moves more slowly and cannot fire. Break recovery is 5 s. Neither E nor right mouse grants a second pool of hero health. Damage to the barrier is NOT damage to the wearer.
+• Owner, first person: at accepted raise, lower the cannon and pivot the right plate inward. The plate's inner lip and energy rim should remain at the edges, never a solid slab at center. The field unfurls from the right projector; proposed 0.12 s visual sweep. On the actual raised event replace all pellet cues with shield_up at (960,540), show HELD in the E well and keep the live 0…900 strength chip. Suppress weapon-ready feedback immediately. Use a clear field, #53DFFA/.08 face, #9EEDFF/.92 outline about 0.035 m, and a localized #FFE4AB/.95 spark plus two cyan rings growing out to 0.35 m for 0.14 s on an incoming blocked impact. No persistent blue wash across the aim gap.
+• While lowered, retract the mesh, drop the held mark, restore the appropriate firing base and read the actual strength. On breaking, stop the world barrier with gameplay, blink a split edge for 0.12 s, show the crossed BROKEN label and E recovery countdown immediately. Do not wait for fragments to finish. If the lockout ends while E is still held, follow the game's new raised flag; do not issue a second cast. No assumed regen delay or strength per second.
+• Teammates see the red plate with twin white chevrons and a transparent cyan plane tied to the shield, moving with its owner. Keep valid allied fire visible through it. Enemies see the same physical boundary, with warm impacts stopping on the incoming face. Preserve the existing hit filter. No allied shoot-through FX for a blocked enemy ray, no damage cross on a mere block. World identification uses server team tint on mounting lights, not a second hero bar.
+• C is a third-person defense study. The small inset is an enlarged player-only before/after comparison. Left: 630/900 strength while held (81.2 of 116 px rail), open shield replaces the firing reticle. Right: a later, different snapshot after a break, E 3.2 s of 5 remaining. The shield does not stay visible while broken and the two E wells never coexist in the HUD. The new shot reticle then depends on actual fire availability.
+
+D     /     F   PATCH DRONE     /     THIRD PERSON, REAR THREE-QUARTER
+• 14 s recast, 10 s of self-repair. On activation, the small pod leaves the pack and hovers behind a shoulder. The green tether ends only at Bulwark’s back. During active healing, the 3D stream uses #8CFFC0/.84 with a #E8FFF4/.94 narrow core, short plus particles and a mint cross. This is self-healing, never a new targeting beam or health increase for other heroes.
+• Owner: the drone is usually out of sight. Show the drone icon and duration at y=199; F keeps its normal recast clock. On a confirmed heal, add small G plus signs to the HP cells near x=343,374,405 at y=146,153,146. Float 10 px and fade over 0.36 s; update green HP only when health changes. At full health keep the timer if live, suppress false healing. At expiration drop the life readout and break the tether immediately, then allow 0.15 s of cosmetic exhaust fade. Do not cancel or complete the recast from the FX.
+• Teammates see a green plus, a short tether and the real HP increase, without a duration above the mech. Enemies see the same silhouette with its medical cross, readable pulses and the normal hostile level/HP tag if visible. Never draw it through cover. Do not give it an extra health tag, targeting benefit or new hit volume.
+• The F inset and both first-person panels show 3.2 s since the example deploy and recast began: 10−3.2=6.8 s of repair; 14−3.2=10.8 s of cooldown. After 10 s the drone vanishes and the F well alone still says 4.0 if both clocks began together. Resolve delayed spawns and early removals from independent data. The drone is shoulder-sized, about 0.45 m across with a roughly 0.75 m link in the study. These dimensions are cosmetic, not an area heal.
+
+E     /     X   BULKHEAD     /     THIRD PERSON, HIGH ANGLE
+RISE  →  BLOCK  →  RETRACT
+• Placement: keep the 20 m maximum range to the placement point, 9 m width, 3.5 m height, 8 s lifetime and 20 s cooldown. The base is fixed in the world. If P is the ground center and T the unit vector along the lane-spanning width, the two ends are P ± 4.5 m × T. Keep the kit’s existing orientation, placement checks and cast validation. Do not give the wall a health pool, a break state or a damage bonus.
+
+• Construction: build both faces from interlocking, fully opaque red steel plates (#B4312B, highlights #F05243) with the same beveled corners, heavy bolts, exposed gunmetal frame (#302F38), chipped edges (#A59A97) and two white downward chevrons (#F3E6D8) as Bulwark’s right-arm shield. Use the same red armor on either team. Recess the pistons into the side rails. Seal the seams and bottom with solid backing plates. Use an opaque, depth-writing material on every face, including the top and ends. No windows, see-through material, energy curtain, glowing perimeter, projector grid or fading plates. Hide the old wall prefab and its effects. The personal RAMPART shield keeps its existing appearance and rules.
+
+• Owner: on confirmed placement the X key flashes for 0.08 s. A narrow steel sill breaks the paving. The armored slab shoots straight up from that line on its rails, kicks dust and small stone chips out at ground level, then locks with a heavy metal clunk. Suggested rise: 0.20 s, quick start and slow finish. The wall does not drop from above or unfold from Bulwark’s arm. Keep the regular cooldown number in the X slot. No additional bar, charge, camera cut or wall reticle.
+
+• Owner, allies and enemies: exactly the same opaque cover on both faces. A person behind it is hidden wherever steel obstructs the line of sight. Use the existing world-cover visibility test for overhead tags and target selection; do not show an enemy health tag or highlight through the plates. Targets visible over the top or around either end still use normal visibility and aiming rules.
+
+• Physical collision: use one continuous solid blocker anchored to the ground, with finite thickness matching the armor. Decorative joints are not openings. Stop player movement from either direction, including the owner, teammates and enemies. Apply the same obstruction to moving lane units and jungle creatures. Treat the occupied segment as blocked in navigation so units can route around its ends. Check occupancy before the rise; apply existing invalid-placement handling to avoid trapping a unit inside the volume. No damage, launch or knockback on emergence.
+
+• Fire: block bullets, hitscan rays and projectile bodies from either team on the first surface they strike, including shells fired by Bulwark. Do not filter out the owner or friendly fire in the wall collision mask. End the tracer at contact. Show a small chip, a few orange sparks (#FFBC67 at .96, 0.10 s) and a metallic impact on the struck side, with no damage or hit confirmation for a target behind solid metal. A projectile that clears the actual top or side continues normally. Use the game's standard solid-cover rules for everything else.
+
+• Synchronization: replicate the accepted ground pose, start and expiry times. Drive the opaque surface, collision volume and sight tests from the same exposed height. Never let the animation leave invisible collision above the top rail or passable space below it. Use the full 9 m span, seal to uneven ground and test seams. The 0.20 s example rise is inside the 8 s lifetime, not extra cast time. At expiry disable blocking and remove the above-ground slab together. Use a quick mechanical retraction into the paving, not a dissolve. Dust can settle for another 0.25 s without collision. Remove any temporary navigation obstacle. If cooldown began at spawn, 12 s remain on the slot at expiry. Use actual replicated times after a late join.
+
+05  /  F • GLYPHS, RETICLE STATES AND IDENTITY
+At left the three wells show ready artwork, not the A/B snapshot. The identity swatch is #FF5C4D at 100%. Red on the hero and red on a hostile bar have distinct roles. Keep the crosshair's main strokes pale and its silhouette independent of tint.
+
+BEGIN_ICON_JSON
+[
+  {
+    "key": "E",
+    "title": "RAMPART",
+    "center": [
+      802,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M0 -22L22 -13L19 6L12 16 0 23 -12 16 -19 6 -22 -13Z M0 -15L-15 -9 -13 5 -8 12 0 17 8 12 13 5 15 -9Z M-3 -11L3 -11 3 9 0 12 -3 9Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  },
+  {
+    "key": "F",
+    "title": "PATCH DRONE",
+    "center": [
+      960,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M-11 -11H11L15 -6V8L8 14H-8L-15 8V-6Z M-3 -7H3V-2H9V4H3V10H-3V4H-9V-2H-3Z M-17 -9H-26L-29 -5 -25 4 -18 5Z M17 -9H26L29 -5 25 4 18 5Z M-11 -19H11L15 -15H-15Z M-7 16H7L4 20H-4Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  },
+  {
+    "key": "X",
+    "title": "BULKHEAD",
+    "center": [
+      1118,
+      106
+    ],
+    "width": 130,
+    "height": 68,
+    "scale": 1,
+    "path": "M-30 -12L-24 -18H24L30 -12V15H-30Z M-14 -13L0 -7L14 -13V-7L0 -1L-14 -7Z M-14 -3L0 3L14 -3V3L0 9L-14 3Z M-34 18H34V23H-34Z",
+    "fill": "#EBF5FA",
+    "alpha": 1,
+    "fillRule": "evenodd",
+    "stroke": "none"
+  }
+]
+END_ICON_JSON
+Slot centers and sizes are logical HUD pixels. Only local icon path coordinates follow SVG, with y down. Convert local (u,v) to (cx+scale*u,cy−scale*v) for this HUD. M moves, H/V are axial lines, L lines, Z closes. Use even-odd for the punched details. E uses the raised outline and spine, F the cross cut free of a repair pod, X a raised steel slab with twin inset chevrons and a ground rail. Do not rebind a key from the icon. Use artwork from E and F in Part 1; use this updated X path in every well and reference strip.
+
+RETICLE AND BRACED SIGHT
+• World view: full [left=0, bottom=0, width=1920, height=1080]. Logical center (960,540) in pixels from the BOTTOM LEFT. All shape coordinates are local to that center, positive X to the right, positive Y up. All angles are degrees counterclockwise from the right. Never use the muzzle or the point on a moving enemy as the reticle anchor.
+• For an arbitrary viewport [L,B,W,H], let cx=L+W/2, cy=B+H/2 and s=min(W/1920,H/1080). Project (x,y) → (cx+s*x,cy+s*y). Scale radii, widths and edge thickness by s once. A canvas with Y down uses (cx+s*x,top+H/2−s*y) and negated arc angles with reversed sweep. Do not change QHD/UHD geometry a second time for UI scale, lens magnification, movement, recoil or automatic fire. Use the view center, not the safe-area center. Keep subpixel values to the rasterizer.
+• Allocate a transparent [896,476,128,128] reference region. A minimum clear center radius of 4 logical px includes the edge and stroke. Never add a central dot. Circle centers in dot are shape anchors, NOT extra target points. The arc rows do not have visible construction guides. Use signed floats, linear sizes, sRGB hex, straight alpha on input, source-over compositing, round joins and round line ends.
+• Primitives: line (x1,y1) → (x2,y2), width = full stroke. Dot = closed filled disk at (x,y), radius. Arc center (x,y), radius along the stroke centerline; from..to increasing CCW, sweep = to−from. Do NOT normalize the ends separately before computing sweep. For example 150..390 crosses the angle seam. Polygon points in listed order; close the last edge, fill once, never connect it to (0,0). Reticle construction uses only those four primitives.
+• For each layer draw ALL its outlines first in #04101C at .96 × shape alpha, then ALL colored primitives in list order at their stated alpha. Outer path width = width+2.70, dot radius = radius+1.35, polygon edge = round 2.70 px centered stroke behind its fill. No dark disc across the empty core. Composite the confirmation layer over the base, including a fresh outline for the overlay. Apply event fade once to the complete overlay, ink included. Antialias the edge. Do not use the world depth buffer, post-process blur, bloom, or a translucent full-screen panel.
+Nine samples: one center pellet at the aim origin, represented by the OPEN 6.95 px radius annulus rather than a filled dot, plus eight filled marks. For i=0..7 the outer centers are (52 cos θ,52 sin θ), θ=i×45°. Eight broken arcs join the spaces visually, not additional impacts. Neither enemy acquisition nor hit impulses shift ANY pellet. Do not sample random spread, perform one attack per UI dot or use a growing circle. Use shield_up only while E is actually raised: completely replace the firing pattern with the open shield and blocking bars. The local player sees that firing is blocked; allies and enemies see the gameplay shield, not this private icon. On release or break, return to the live weapon state if fireable. The broken timer is a HUD state, not another pellet pattern. Use the existing 5 s break recovery. Right mouse is a brace, not a scope. The dots never move to imply a tighter group.
+• Aim mark bounds [896,476,128,128]. At the base resolution draw at (960,540). Scale by min(W/1920,H/1080), never by field of view. The physical rim is an open center reference, not a ninth filled dot. Keep all ink outside a 4 px central radius. Anchor to the projection, never to a muzzle, hit point or wall. Colored treatment is not an extra match-side marker.
+• The enlarged inspection row reads left to right: normal, on_enemy, shield_up, on_enemy + hit, on_enemy + head_hit, on_enemy + kill, sight. Select one complete base by name. Normal for ground, empty space and allies. On_enemy only for valid opponents on the current ray. Shield_up replaces hip and sight while the barrier is physically up. On a release or break, restore live availability, not a made-up broken reticle. Sight at full brace replaces the prior hip mark. A uses on_enemy; B uses sight. F’s examples are drawn at 1.26× on the 4000-wide sheet before export, not runtime size.
+• Suppress ordinary targeting in non-game states and clear stale transients on respawn. At most one confirmed overlay. Show only confirmed damage or defeat. A multi-pellet fire event is one presentation group; do not queue nine flashes. Preserve delayed confirmed hits as independent overlays. Do not award a head hit or kill unless gameplay actually reports it. An enemy just aiming at the clear shield has not earned a hero hit.
+hit          hold 0.06 s  +  fade 0.08 s  =  0.14 s
+head_hit     hold 0.09 s  +  fade 0.09 s  =  0.18 s
+kill         hold 0.14 s  +  fade 0.14 s  =  0.28 s
+Relative to the confirmed event, alpha is 1 through hold, then clamp(1−(elapsed−hold)/fade,0,1). The head peak and arrow-tipped kill X work even in grayscale. These are straight visual timings from the shared visor, not cooldown modifications.
+• Overlay priority kill > head_hit > hit. A blocked input, a drone repair tick or an absorbed shot is not a hit. No glow, fill disk or random-size pulse at center. The following array is copied from the Part 2 data by hero ID and state; sight is included as its own full entry. Consume it once. Shapes are offset in pixels, x right, y up, positive arc angles counterclockwise from the right.
+
+BEGIN_RETICLE_JSON
+[
+  {"hero":"bulwark","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":0,"x2":-20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-20,"y1":0,"x2":-20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":13,"y1":0,"x2":20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":20,"y1":0,"x2":20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,19],[6,19],[0,12]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":-6,"x2":-20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1},
+    {"type":"line","x1":13,"y1":-6,"x2":20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"shield_up","shapes":[
+    {"type":"line","x1":0,"y1":34,"x2":-29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-29,"y1":23,"x2":-25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-25,"y1":-11,"x2":-17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":34,"x2":29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":29,"y1":23,"x2":25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":25,"y1":-11,"x2":17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":-21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-21,"y1":17,"x2":-20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":21,"y1":17,"x2":20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-10,"x2":11,"y2":-10,"width":3.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-16,"x2":6,"y2":-16,"width":2.5,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-40,"y1":2,"x2":-30,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":30,"y1":2,"x2":40,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-19,"y1":0,"x2":-11,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":11,"y1":0,"x2":19,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1}
+  ]}
+]
+END_RETICLE_JSON
+
+06  /  INTEGRATION CHECKS
+1. Freeze the same frame in A and B. In both, test center (960,540), eight equally spaced marks at 52 px, a completely clear aim point, six shell marks with four lit, ten filled HP cells of twelve, and E plus X available. The projected enemy grows by 20%; the reticle, tags, HP numbers and slots do not.
+2. Confirm release and re-press mid-brace without a camera jump, no dark scope, shield on the right, cannon on the left. Enter E while braced: no firing ring or mixed sight shapes, no loss of health cells when shield strength is reduced. Confirm the broken display counts down from the real recovery event and a normal lower does not simulate a break.
+3. Kill the repair visual or let it expire using the actual game event. The owner timer disappears without resetting the F well. Check valid repair at low and full HP; the drone must not add a second bar or overflow above maximum.
+4. Check Bulkhead in a match as caster, teammate and enemy, from both faces. Walk and sprint into the middle, seams and ends. Fire friendly and hostile hitscan and projectiles at those points. Confirm no passage, no sight through metal and no hits on a hidden target. Verify that an unobstructed shot around an end or over the top still works. Check stairs, occupied placement, AI detours, late join, rise and expiry. At expiry confirm that sight, movement, shots and routing reopen without an invisible blocker. Test RAMPART separately: it retains its own strength and original hit filter.
+5. Test on bright stairs, shaded purple stone, leaves and the metal at the edge of the field. Run at 1080p and 4K; 52 px becomes 104 px once, not 124.8 in brace. Check ready, held, blocked, recast, timed effect, silence, near empty and reload. Use the exact current ammo on abort.
+
+What I guessed
+• The two frames are an illustrative fight, not engine captures. I chose the sample scores, shell count, HP, levels, camera anchors, timer snapshots, alert at two shells, viewmodel movement, hit sparks, relative drone size, contact lights and ability inset placement. The 1.20× brace with 0.18 s in and 0.16 s out follows the Part 2 proposal. Test the timing and framing with the actual rig.
+• Bulkhead being opaque, mechanical, ground-rising and solid to movement and gunfire is a design requirement. I interpreted this as two-sided cover with no owner or ally exemption. The hydraulic rails, dust, exact paint wear, rise curve and mechanical retraction are visual choices. A shoulder repair link is a cue, not a new target, rate or range. Use the current game values for details not specified here.
+• Keep the existing names, dimensions, range, duration, cooldown and bindings. Validate placement, collision and navigation in the engine. No changes to the other abilities, the cannon or the pellet pattern.
+
+Ideas, not in the mockup
+None.
