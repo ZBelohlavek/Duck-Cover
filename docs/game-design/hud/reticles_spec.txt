@@ -1,0 +1,726 @@
+Claude implementation brief
+DUCK AND COVER   /   STEP 02   /   RETICLES
+PC • 4v4 • 1920 × 1080 • one common visor • eight hero silhouettes
+
+The player can tell which weapon is equipped before reading a label. Aiming at an enemy changes the shape; a confirmed hit adds four ticks; a head hit adds a gold peak. The center stays open. The cannon's large ring describes a fixed pattern, while the axe and thrown bombs use a sweep and drop marks rather than a rifle crosshair.
+
+01   WHAT TO BUILD
+Read this first. Implement only the runtime reticle layer in the existing HUD, not a new game or a painted PNG stretched over the viewport. Keep Part 1's layout, health, weapon readouts, three equal slots, E/F/X bindings, and gameplay data. Names in the game data are authoritative; the lowercase hero strings here are lookup IDs.
+
+reticles.png is one landscape comparison. Read down each hero column. The normal, enemy, hit and head-hit samples are enlarged for inspection. The last two rows show special cues and jungle examples. Portraits, column rules, labels, tinted backgrounds and hero-name stripes do not ship in the middle of play. The top-left kill symbol is the common final-blow overlay in isolation.
+reticles.json is the standalone data to import. Its reticles array is duplicated between the two markers at the end of this file. Read the file OR extract that array, not both. Each entry has a hero, state and shapes. No sprite pack or extra engine dependency is needed.
+This document and the JSON take precedence over the illustration. No new hits, damage, target acquisition, reveal, healing, reach, upgrades or accuracy conditions are created by this drawing code. Do not dispatch gameplay events from the reticle.
+
+02   POSITION, UNITS AND DRAW ORDER
+• World view: full [left=0, bottom=0, width=1920, height=1080]. Logical center (960,540) in pixels from the BOTTOM LEFT. All shape coordinates are local to that center, positive X to the right, positive Y up. All angles are degrees counterclockwise from the right. Never use the muzzle or the point on a moving enemy as the reticle anchor.
+• For an arbitrary viewport [L,B,W,H], let cx=L+W/2, cy=B+H/2 and s=min(W/1920,H/1080). Project (x,y) → (cx+s*x,cy+s*y). Scale radii, widths and edge thickness by s once. A canvas with Y down uses (cx+s*x,top+H/2−s*y) and negated arc angles with reversed sweep. Do not change QHD/UHD geometry a second time for UI scale, lens magnification, movement, recoil or automatic fire. Use the view center, not the safe-area center. Keep subpixel values to the rasterizer.
+• Allocate a transparent [896,476,128,128] reference region. The largest ink footprint is the fixed cannon pattern. A minimum clear center radius of 4 logical px includes the edge and stroke. Never add a central dot. Circle centers in dot are shape anchors, NOT extra target points. The arc rows do not have visible construction guides. Use signed floats, linear sizes, sRGB hex, straight alpha on input, source-over compositing, round joins and round line ends.
+• Primitives: line (x1,y1) → (x2,y2), width = full stroke. Dot = closed filled disk at (x,y), radius. Arc center (x,y), radius along the stroke centerline; from..to increasing CCW, sweep = to−from. Do NOT normalize the ends separately before computing sweep. For example 150..390 crosses the angle seam. Polygon points in listed order; close the last edge, fill once, never connect it to (0,0). Reticle construction uses only those four primitives.
+• For each layer draw ALL its outlines first in #04101C at .96 × shape alpha, then ALL colored primitives in list order at their stated alpha. Outer path width = width+2.70, dot radius = radius+1.35, polygon edge = round 2.70 px centered stroke behind its fill. No dark disc across the empty core. Composite the confirmation layer over the base, including a fresh outline for the overlay. Apply event fade once to the complete overlay, ink included. Antialias the edge. Do not use the world depth buffer, post-process blur, bloom, or a translucent full-screen panel.
+• Body strokes #EBF5FA/1; structural glints #9EEDFF/1; head confirmation #FAC740/1. The small individual accents are listed below. A hero tint must never replace the light body. Enemy red belongs to world health, not the main reticle. Outline, stroke, cutouts and silhouette must still read in grayscale. Never draw score, team-color, level or HP text under the center.
+
+03   HOW THE STATES COMPOSE
+Key: (hero,state). Do not rely on array order. Every complete base, special and sight replaces the previous base. Only hit, head_hit and kill are additive transparent confirmation drawings over the selected base. Never draw normal plus on_enemy, normal plus a complete special, or hip plus a second sight.
+  Normal     = normal. Empty ground, neutral surfaces and ordinary friendly targets.
+  On enemy   = on_enemy. Existing visibility and target logic identify an enemy under aim. No hit has been awarded.
+  Hit        = on_enemy + hit in the poster.
+  Head hit   = on_enemy + head_hit in the poster.
+  Special    = the individually named state for that hero. Two subcells each for Mender and Rigger.
+  In play    = on_enemy for Lancer, normal for the other seven, each at a common 1080p drawing scale.
+The PNG is 5760 × 3240. For the bottom strip, 2 output pixels = 1 logical 1080p game pixel. Display the full sheet at 2880 × 1620 to inspect that strip at 1:1. The upper rows use independent magnification per column; NEVER import those magnifications or infer dimensions from those rows.
+
+Runtime selection, in order:
+1. If the current mode normally hides aim (menu, dead, cutscene), hide reticle and local events. On a hero change, clear the old binding and transients. Keep gameplay state on the hero, not on the UI object.
+2. Select ONE base from the list below. Use replicated effects and existing valid target results, not team colors, an extra collider scan or an enlarged aim volume. Special replaces standard enemy feedback while the specific condition holds. Do not show range through a wall without the game's permission.
+3. If right mouse is active, use the internal sight/focus rule in section 05. Never obscure a healing-mode plus, a blocked weapon or a valid close-range cue. Suppress stale fireable imagery while a blocking shield is up. Starting a sprint enters the existing across-body pose; a fire input must end the sprint before shooting. Suppress live targeting cues during that lockout.
+4. Draw ONE confirmation on the resulting base if an authoritative event is alive. A delayed hit follows the current reticle, not the old target's screen position. Do not freeze a target lock or moving hero to present feedback.
+5. Fade the overlay, not the base. Clear invalid range/eligibility indicators on the next state update. Use fractional frame time; no per-frame string parsing or sprite loads.
+
+Reference pseudocode:
+  index = dictionary keyed by (row.hero, row.state) from data.reticles
+  draw(hero, frame):
+      if hidden(frame): return
+      state = resolveBase(hero, frame)                 // section 04
+      if aiming(frame): state = resolveSight(hero, state)
+      drawLayer(index[hero, state].shapes, opacity=1)
+      if currentConfirmation.valid:
+          drawLayer(index[hero, currentConfirmation.state].shapes, opacity=eventAlpha)
+  drawLayer(shapes, opacity):
+      beginIsolatedGroup()
+      for shape in shapes: drawOutline(shape)
+      for shape in shapes: drawFace(shape)
+      endGroup(opacity)
+The sheet property in the JSON gives the exact ordered layers for each printed example. In that property, a special is an array of alternatives, not two simultaneous overlays. sheetSharedKill is an isolated legend sample. The events object is keyed by state. Neither map changes the actual ability data.
+
+04   HERO BINDINGS
+Lancer      #739EFF   lancer       marked
+Bulwark     #FF5C4D   bulwark      shield_up
+Mender      #4DF2B3   mender       healing_rounds / wounded_ally
+Rigger      #BD80FF   rigger       cloaked / ambush
+Gashrak     #FFC733   gashrak      in_reach
+Skulk       #A8F042   skulk        knife_range
+Bolete      #FF85B8   bolete       frenzy_target
+Nocturne    #DB1A38   nocturne     claw_range
+
+LANCER   /   OPEN RIFLE POSTS
+Keep the original four posts, two short ears and lower shoe from Part 1 exactly. The little triangle means an enemy is under aim, NOT that the enemy has been marked. Use marked only when the player is aligned with the actual F-marked enemy. Four short diagonal bridges close the corners without filling them. F is one shot, one target, at most 60 m, 35 damage; 5 s of team reveal and +15% damage taken, with a separate 14 s cooldown. Only use the team's existing reveal; never snap the reticle to somebody behind cover. Leaving that target removes the bridges, while the existing mark timer may continue. A miss gives no mark. E and X add no persistent crosshair or dynamic spread. All seven prior Lancer entries are reused unchanged.
+
+BULWARK   /   FIXED PELLET RING
+Nine samples: one center pellet at the aim origin, represented by the OPEN 6.95 px radius annulus rather than a filled dot, plus eight filled marks. For i=0..7 the outer centers are (52 cos θ,52 sin θ), θ=i×45°. Eight broken arcs join the spaces visually, not additional impacts. Neither enemy acquisition nor hit impulses shift ANY pellet. Do not sample random spread, perform one attack per UI dot or use a growing circle. Use shield_up only while E is actually raised: completely replace the firing pattern with the open shield and blocking bars. The local player sees that firing is blocked; allies and enemies see the gameplay shield, not this private icon. On release or break, return to the live weapon state if fireable. The broken timer is a HUD state, not another pellet pattern. Use the existing 5 s break recovery. Right mouse is a brace, not a scope. The dots never move to imply a tighter group.
+
+MENDER   /   SPLIT RING AND MEDICAL CROSS
+Normal damage rounds: two side arcs with horizontal tips and a round heel. On a hostile target add the small inward tooth. When X has actually loaded healing rounds, use healing_rounds: replace both tips with a high, solid white plus over an open bowl and a second curved base. The plus stays even on an enemy or empty floor. It means “next round heals”, not “damage shot with a green tint.” No enemy-damage feedback for these rounds.
+With healing rounds AND an eligible injured teammate under aim, use wounded_ally: retain the plus and add inward white chevrons. Lose the chevrons immediately if healed to full, ineligible or off target. An allied heal is NOT a damage hit. On normal reload commit, go back to the damage silhouette. When aiming at a hurt ally with damage rounds still loaded, keep the damage sight and the ordinary green projected HP. Do not falsely promise a heal. Both forms are local to the medic; the teammate sees existing allied health/healing effects, the enemy sees no eligibility prompt.
+
+RIGGER   /   PINCHED CHEVRONS
+Two compact inward elbows with a short lower tab. When E is actually active use cloaked: separated slashes form a broken eye around the smaller elbows. This is a self-state, not a proximity detector. On the existing attack/throw exit, replace it with ambush for the authoritative 2.5 s window: two chevrons per side and an upper point. Do not grant that window on a timeout that does not trigger it, restart it with a hit, or create an extra bonus. Cloak lasts up to 5 s. Cloak and window timers belong on the Part 1 status line. No extra crosshair is projected to the ally or enemy. Nearby enemies' existing shimmer within 5 m is not the player's aim cue.
+
+GASHRAK   /   AXE SWEEP
+The lower arc spans 220° to 320° (100° total), with blade tips on both ends. It indicates swing direction; it is NOT the weapon's actual world footprint. Two small inward hooks mean an enemy is under aim. When the live sweep query includes an eligible enemy within 3.2 m AND inside the forward 100° sector, use in_reach. Add the second curve and raise the tusks even when the target is off the exact centerline. Let the existing query enforce elevation, occlusion and boundary inclusion. Do not make an enemy behind the player count. Keep the shape steady over the .96 s swing. Recovery remains in the weapon area. No gun, ammo indication or shot spread.
+
+SKULK   /   BOUND BOLT
+An off-angle fork, two small lashings, a salvage point and a bent lower stem. On enemy the arrowhead widens, and a second short binding appears. Select knife_range only if the existing X test finds a valid enemy within 2.5 m. The two added blade faces and lower cut are a proximity cue, not a guaranteed hit, a free lock or an automatic attack. Read readiness from X independently, without adding a new key or another slot. Do not move the mark to the nearest enemy.
+
+BOLETE   /   SPORE TRAJECTORY
+An upper mushroom arch, side beads and three drop references centered at y=−9, −18 and −29 px. They show the downward direction, NOT estimated ranges, timers, fuse lengths or a predicted landing position. Left mouse still throws on tap; holding it uses the existing point gesture, flight arc and landing indicator. Draw those projected world elements behind the reticle. For frenzy_target, show a three-petal bud instead of an enemy tick only when X can actually target the teammate in question, at most 30 m away. No healing-round cross. Retain the drop references. Allies and enemies never receive the local eligibility test. Right mouse must not release or auto-throw the bomb.
+
+NOCTURNE   /   FANGS
+Pointed pale fangs, a shallow brow and lower blood diamond. On enemy a second light-framed diamond and two small strokes appear. The crimson is only an inset, never the main aiming color. Use claw_range for the existing E-valid enemy within 12 m. The second outer pair of claws closes toward a deep lower point. This is a range cue, not an automatic grab or a guarantee of impact. Do not drag the crosshair, expose hidden targets or add tracking. A real cast still has its .25 s delay; the owner's mark does not replace the blood tether in the world.
+
+05   HIT FEEDBACK AND AIM MARKS
+Any hero can use the same confirmation vocabulary. Show a body hit only after actual damage confirmation; show a head hit only if the game explicitly credits it. If an attack cannot score head hits, the illustrated gold cell is a UI test, not a change to that attack. Kills override both other confirmations for the same event. Coalesce duplicate IDs. Kill > head_hit > hit. Do not let later lower-priority events prematurely cut off a higher one. Never turn an ally heal, a blocked shot or hover into confirmed enemy damage.
+hit          hold 0.06 s  +  fade 0.08 s  =  0.14 s
+head_hit     hold 0.09 s  +  fade 0.09 s  =  0.18 s
+kill         hold 0.14 s  +  fade 0.14 s  =  0.28 s
+Relative to the confirmed event, alpha is 1 through hold, then clamp(1−(elapsed−hold)/fade,0,1). The head peak and arrow-tipped kill X work even in grayscale. These are straight visual timings from the shared visor, not cooldown modifications.
+
+Right mouse: integration notes for the mark only. No hero action sheets, ability cinematics or scoped-view pictures are requested in this step. All "sight" entries use local (0,0) at the projection center. The same numeric HUD, anchored text and event layer remain. Dim only noncritical framing to .85 of authored opacity. For ordinary guns use the existing proper socket animation and center the optical axis on (960,540) by full aim. Use smoothstep t²(3−2t) on normalized progress. Fade hip alpha from 1 to 0 over .30–.50 progress, internal mark 0 to 1 over .50–.70, reversing on release. Do not render a full dark mask. Use FOVaim=2*atan(tan(FOVhip/2)/zoom), one zoom only. Times are visual proposals, in seconds, and do not add firing locks. Measurements refer to the sight axis; keep actual hand grips.
+Hero         Zoom      In       Out     Pose / sight movement
+Lancer       1.60×     0.16     0.13    Blue rifle up from right; rear lens (1598,380) → (960,540), wide open rim.
+Bulwark      1.20×     0.18     0.16    Brace cannon at left, shield stays right. No scope; retain fixed pellet radius.
+Mender       1.40×     0.14     0.12    Right hand raises the tube to center. Keep the support hand out of view.
+Rigger       1.25×     0.12     0.10    Lift the small ring with its leaf. Project center down the barrel.
+Gashrak      1.00×     0.10     0.10    Keep both hands on the axe. Focus on the sweep with no optical tube.
+Skulk        1.40×     0.15     0.12    Bring the bound ring up; keep the scratched guide below the hole.
+Bolete       1.00×     0.12     0.10    Focus on the arc and ground circle. No sight mesh, no change to the throw.
+Nocturne     1.25×     0.16     0.12    Tighten the orb above the still right palm; draw the thin mark in free space.
+Aim resolution: ordinary rifle, cannon, sidearm, SMG, speargun, axe focus, spore focus or orb focus uses sight. The prior rifle mark persists in the status line/authorized target effect, not in the optic. If a non-rifle special is active during aim, use that complete special IN PLACE of sight, centered on the same projection, with no duplicate hip primitives. A held shield takes precedence over the cannon's sight. Never add a gun scope to axe, spores or blood magic. Do not use the reach form of the axe unless in reach. No aim modifier to damage, spread, distance or effect duration.
+
+06   DATA AND VERIFICATION
+The code block is one valid JSON array. Extract the text strictly between marker lines and parse as UTF-8 JSON. It is the reticles array from the standalone file, with one shape per line for review. The metadata in the standalone file mirrors sections 02–05. The normal and on_enemy alternatives plus the special labels below use the exact strings from the drawing source. Hit layers are intentionally separate to preserve the underlying state. Do not draw the sheet's guide labels as HUD text.
+
+BEGIN_RETICLE_JSON
+[
+  {"hero":"lancer","state":"normal","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"on_enemy","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"marked","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-11,"y1":18,"x2":-18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":18,"x2":18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-18,"x2":-18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":-18,"x2":18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"lancer","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":17,"from":205,"to":335,"width":1.6,"color":"#9EEDFF","alpha":0.78},
+    {"type":"line","x1":-22,"y1":0,"x2":-9,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-18,"x2":0,"y2":-9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,10],[0,6],[4,10]],"filled":true,"color":"#739EFF","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":0,"x2":-20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-20,"y1":0,"x2":-20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":13,"y1":0,"x2":20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":20,"y1":0,"x2":20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,19],[6,19],[0,12]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":-6,"x2":-20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1},
+    {"type":"line","x1":13,"y1":-6,"x2":20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"shield_up","shapes":[
+    {"type":"line","x1":0,"y1":34,"x2":-29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-29,"y1":23,"x2":-25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-25,"y1":-11,"x2":-17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":34,"x2":29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":29,"y1":23,"x2":25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":25,"y1":-11,"x2":17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":-21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-21,"y1":17,"x2":-20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":21,"y1":17,"x2":20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-10,"x2":11,"y2":-10,"width":3.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-16,"x2":6,"y2":-16,"width":2.5,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-40,"y1":2,"x2":-30,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":30,"y1":2,"x2":40,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-19,"y1":0,"x2":-11,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":11,"y1":0,"x2":19,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":-63,"to":63,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":15,"from":117,"to":243,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-24,"y1":0,"x2":-18,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":0,"x2":24,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.35,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":-63,"to":63,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":15,"from":117,"to":243,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-24,"y1":0,"x2":-17,"y2":0,"width":3.2,"color":"#4DF2B3","alpha":1},
+    {"type":"line","x1":17,"y1":0,"x2":24,"y2":0,"width":3.2,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.35,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,15],[4.5,15],[0,9]],"filled":true,"color":"#4DF2B3","alpha":1}
+  ]},
+  {"hero":"mender","state":"healing_rounds","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":150,"to":390,"width":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-2,10],[2,10],[2,14],[6,14],[6,18],[2,18],[2,22],[-2,22],[-2,18],[-6,18],[-6,14],[-2,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":20,"from":242,"to":298,"width":2.7,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.1,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"wounded_ally","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":150,"to":390,"width":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-2,10],[2,10],[2,14],[6,14],[6,18],[2,18],[2,22],[-2,22],[-2,18],[-6,18],[-6,14],[-2,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":20,"from":242,"to":298,"width":2.7,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-28,"y1":7,"x2":-21,"y2":0,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":0,"x2":-28,"y2":-7,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":28,"y1":7,"x2":21,"y2":0,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":21,"y1":0,"x2":28,"y2":-7,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-28,"y1":16,"x2":-17,"y2":23,"width":2.2,"color":"#4DF2B3","alpha":1},
+    {"type":"line","x1":28,"y1":16,"x2":17,"y2":23,"width":2.2,"color":"#4DF2B3","alpha":1}
+  ]},
+  {"hero":"mender","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"mender","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"mender","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":11,"from":-55,"to":55,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":11,"from":125,"to":235,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-11,"radius":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-19,"y1":0,"x2":-15,"y2":0,"width":1.75,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":15,"y1":0,"x2":19,"y2":0,"width":1.75,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"normal","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"on_enemy","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,11.5],[4,11.5],[0,7]],"filled":true,"color":"#BD80FF","alpha":1}
+  ]},
+  {"hero":"rigger","state":"cloaked","shapes":[
+    {"type":"line","x1":-12,"y1":4,"x2":-8,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-12,"y2":-4,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":12,"y1":4,"x2":8,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":12,"y2":-4,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":9,"x2":-4,"y2":13,"width":2.2,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":9,"y1":9,"x2":4,"y2":13,"width":2.2,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-6,"y1":-11,"x2":-2,"y2":-13,"width":2.1,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":6,"y1":-11,"x2":2,"y2":-13,"width":2.1,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-16,"y1":-2,"x2":-17,"y2":2,"width":1.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":16,"y1":-2,"x2":17,"y2":2,"width":1.7,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"ambush","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-15,"y2":0,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-15,"y1":0,"x2":-21,"y2":-6,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":21,"y1":6,"x2":15,"y2":0,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":15,"y1":0,"x2":21,"y2":-6,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"polygon","points":[[-5,13],[5,13],[0,7]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"rigger","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"rigger","state":"sight","shapes":[
+    {"type":"line","x1":-11,"y1":4,"x2":-7,"y2":0,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-7,"y1":0,"x2":-11,"y2":-4,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":11,"y1":4,"x2":7,"y2":0,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":7,"y1":0,"x2":11,"y2":-4,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-10,"x2":0,"y2":-8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":4,"y2":-10,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3,11],[3,11],[0,6]],"filled":true,"color":"#BD80FF","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-28,-14],[-32,-1],[-22,-8],[-26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[28,-14],[32,-1],[22,-8],[26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"line","x1":-5,"y1":-21,"x2":5,"y2":-21,"width":3.4,"color":"#FFC733","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"in_reach","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-28,-14],[-32,-1],[-22,-8],[-26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[28,-14],[32,-1],[22,-8],[26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"line","x1":-5,"y1":-21,"x2":5,"y2":-21,"width":3.4,"color":"#FFC733","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":39,"from":226,"to":314,"width":3.1,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[-22,-24],[-16,-4],[-26,-13],[-24,-15],[-30,-19]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,-24],[16,-4],[26,-13],[24,-15],[30,-19]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-5,"y1":-12,"x2":0,"y2":-8,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":5,"y1":-12,"x2":0,"y2":-8,"width":2.6,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"normal","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,13],[0,21],[5,13],[0,15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"on_enemy","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,12],[0,23],[6,12],[0,15]],"filled":true,"color":"#A8F042","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":1,"x2":-12,"y2":1,"width":2.3,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"skulk","state":"knife_range","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,12],[0,23],[6,12],[0,15]],"filled":true,"color":"#A8F042","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":1,"x2":-12,"y2":1,"width":2.3,"color":"#A8F042","alpha":1},
+    {"type":"polygon","points":[[-19,-3],[-12,-10],[-5,-21],[-15,-16],[-19,-11]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[20,-2],[18,-11],[7,-20],[11,-10]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-23,"x2":4,"y2":-20,"width":2.25,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"skulk","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"skulk","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"skulk","state":"sight","shapes":[
+    {"type":"line","x1":-19,"y1":4,"x2":-9,"y2":1,"width":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":19,"y1":4,"x2":9,"y2":1,"width":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-16,"x2":0,"y2":-8,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-13,"x2":3,"y2":-15,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3.5,14],[3.5,14],[0,7]],"filled":true,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"bolete","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,12],[4,12],[0,7]],"filled":true,"color":"#FF85B8","alpha":1}
+  ]},
+  {"hero":"bolete","state":"frenzy_target","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-14,0],[-21,9],[-28,10],[-25,3],[-16,-3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-20,"y1":-6,"x2":-28,"y2":-2,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"polygon","points":[[14,0],[21,9],[28,10],[25,3],[16,-3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":20,"y1":-6,"x2":28,"y2":-2,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"line","x1":-10,"y1":17,"x2":-4,"y2":22,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"line","x1":10,"y1":17,"x2":4,"y2":22,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"polygon","points":[[0,15],[-4,22],[0,29],[4,22]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"bolete","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"bolete","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":23,"from":33,"to":147,"width":1.5,"color":"#9EEDFF","alpha":0.8}
+  ]},
+  {"hero":"nocturne","state":"normal","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"on_enemy","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,9],[-5,14],[0,20],[5,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,12],[-2.4,15],[0,19],[2.4,15]],"filled":true,"color":"#DB1A38","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":-11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":6,"y1":-17,"x2":11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"claw_range","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,9],[-5,14],[0,20],[5,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,12],[-2.4,15],[0,19],[2.4,15]],"filled":true,"color":"#DB1A38","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":-11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":6,"y1":-17,"x2":11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-30,9],[-28,-6],[-15,-18],[-22,-5],[-25,7]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[30,9],[28,-6],[15,-18],[22,-5],[25,7]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":-18,"x2":0,"y2":-28,"width":2.55,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":-18,"x2":0,"y2":-28,"width":2.55,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-22,"x2":0,"y2":-19,"width":2,"color":"#DB1A38","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":28,"from":27,"to":153,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":28,"from":207,"to":333,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-15,9],[-9,6],[-7,-6],[-12,3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[15,9],[9,6],[7,-6],[12,3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3.5,13],[3.5,13],[0,8]],"filled":true,"color":"#DB1A38","alpha":1}
+  ]}
+]
+END_RETICLE_JSON
+
+07   ACCEPTANCE CHECKS
+• At 1920 × 1080 render with no time dilation. Check that center (960,540) and the inner four-pixel radius remain unpainted across every base, confirmation and sight, even over white walls and dark canopy. For coverage comparisons test each hero without tint. Test at 1280 × 720 and 3840 × 2160 using the uniform scale above. No tightening or bloom driven by a shot.
+• Outer cannon pellet centers must remain 52 px from center at 1080p, 45° apart, including while firing and braced. At 4K that is 104 physical px. Verify the shield removes all pellet cues. Compare the pellet radius, not the outside edge of the ink line.
+• Check mode transitions with color disabled: damage → healing → hurt ally → healing → damage; normal → cloak → ambush → normal. Trigger an ordinary cloak expiry without an attack; no false ambush. Leave melee and ability range with the same target in view; observe reversion to on_enemy, not normal.
+• Verify against hero silhouettes, pale sandstone, dark purple rock and leaves. Compare the physical-size bottom strip, not the enlarged diagram. Confirm that a head-hit overlay does not grant head damage to attacks whose game rules have none. Use gameplay event IDs to make the server the only authority.
+• Asset checks completed: eight unique hero IDs; 58 unique hero/state pairs; ten special states; all seven existing rifle shape arrays match Step 1. Geometry checked against the center exclusion; the medical and stealth variants use different silhouettes. This is a static handoff, not an engine integration or a playtest.
+
+What I guessed
+I treated the two medical examples as loaded healing rounds and those same rounds on an eligible wounded teammate. The stealth hero has separate cloak and ambush cues. For melee and the knife/claw, range is distinct from a cooldown: the underlying game validates the target and the bottom slot reports readiness. Where the brief gives no exact transition time, the proposed timings, inspection magnifications, icon geometry, non-rifle inner marks and visual priority are art decisions. The game's current action and camera rules win. No gameplay numbers, bindings or powers have been added or changed.
+
+Ideas, not in the mockup
+None. Keep the existing mechanics.

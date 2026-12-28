@@ -1,0 +1,1202 @@
+{
+  "name": "Splitroot Basin",
+  "version": 2,
+  "description": "Original single-lane arena. Proposed flat prototype in metres; not a survey of the art. Do not infer collision from pixels.",
+  "frame": {
+    "unit": "m",
+    "point": "[x,z]",
+    "origin": "midfield diamond",
+    "east": "+x",
+    "north": "+z",
+    "up": "+y",
+    "groundY": 0,
+    "bounds": {
+      "x": [
+        -90,
+        90
+      ],
+      "z": [
+        -60,
+        60
+      ]
+    },
+    "mirror": "x -> -x; neutral camps do not belong to a team",
+    "heroRadius": 0.55,
+    "largestMinionRadius": 1.1
+  },
+  "rules": {
+    "floor": "Union of rectangles, disks and sweeps; subtract solid footprints for navigation. Everything outside is blocked to ground units. Shared surface y=0. No automatic extra paths.",
+    "sweep": "For every consecutive point pair use a capsule of radius width/2, including round ends. Join overlapping floors; never stack duplicate coplanar ground colliders.",
+    "rotation": "yawDeg = angle in degrees of local +X width axis toward +Z; centers specified at floor level. Ice-blue team at west, orange at east.",
+    "wave": "Only one bidirectional minion road. Follow ordered points; engage the enemy forward bastion at its stop until destroyed, then stop at the enemy core and attack. No jungle pathfinding. Heroes can use all connected floors.",
+    "scope": "Camp effects, combat, respawn timings and launch mechanics are hooks, not balanced rules. Entity markers, water tint and triggers do not obstruct walking. All solid props are static unless noted."
+  },
+  "floor": {
+    "rectangles": [
+      {
+        "id": "mid_lane",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          146,
+          18
+        ]
+      }
+    ],
+    "disks": [
+      {
+        "id": "mid_court",
+        "at": [
+          0,
+          0
+        ],
+        "r": 11
+      },
+      {
+        "id": "boss_pit",
+        "at": [
+          0,
+          35
+        ],
+        "r": 16
+      },
+      {
+        "id": "speed_shallows",
+        "at": [
+          0,
+          -41
+        ],
+        "r": 10
+      },
+      {
+        "id": "base_west",
+        "at": [
+          -73,
+          0
+        ],
+        "r": 15
+      },
+      {
+        "id": "xp_west",
+        "at": [
+          -45,
+          32
+        ],
+        "r": 9
+      },
+      {
+        "id": "damage_west",
+        "at": [
+          -38,
+          -30
+        ],
+        "r": 9
+      },
+      {
+        "id": "base_east",
+        "at": [
+          73,
+          0
+        ],
+        "r": 15
+      },
+      {
+        "id": "xp_east",
+        "at": [
+          45,
+          32
+        ],
+        "r": 9
+      },
+      {
+        "id": "damage_east",
+        "at": [
+          38,
+          -30
+        ],
+        "r": 9
+      }
+    ],
+    "sweeps": [
+      {
+        "id": "north_mid",
+        "width": 6,
+        "points": [
+          [
+            0,
+            6
+          ],
+          [
+            0,
+            13
+          ]
+        ]
+      },
+      {
+        "id": "temple_west",
+        "width": 6,
+        "points": [
+          [
+            -35,
+            6
+          ],
+          [
+            -35,
+            18
+          ],
+          [
+            -39,
+            25
+          ],
+          [
+            -45,
+            32
+          ]
+        ]
+      },
+      {
+        "id": "pit_entry_west",
+        "width": 7,
+        "points": [
+          [
+            -45,
+            32
+          ],
+          [
+            -39,
+            39
+          ],
+          [
+            -29,
+            36
+          ],
+          [
+            -17,
+            35
+          ],
+          [
+            -13,
+            35
+          ]
+        ]
+      },
+      {
+        "id": "north_flank_west",
+        "width": 6,
+        "points": [
+          [
+            0,
+            13
+          ],
+          [
+            -15,
+            16
+          ],
+          [
+            -25,
+            23
+          ],
+          [
+            -34,
+            25
+          ],
+          [
+            -39,
+            25
+          ],
+          [
+            -31,
+            31
+          ],
+          [
+            -29,
+            36
+          ]
+        ]
+      },
+      {
+        "id": "south_outer_west",
+        "width": 6,
+        "points": [
+          [
+            -38,
+            -6
+          ],
+          [
+            -38,
+            -11
+          ],
+          [
+            -53,
+            -16
+          ],
+          [
+            -59,
+            -24
+          ],
+          [
+            -62,
+            -33
+          ],
+          [
+            -62,
+            -39
+          ],
+          [
+            -53,
+            -42
+          ],
+          [
+            -45,
+            -39
+          ],
+          [
+            -38,
+            -30
+          ]
+        ]
+      },
+      {
+        "id": "south_cut_west",
+        "width": 6,
+        "points": [
+          [
+            -13,
+            -6
+          ],
+          [
+            -13,
+            -15
+          ],
+          [
+            -23,
+            -23
+          ],
+          [
+            -27,
+            -31
+          ],
+          [
+            -38,
+            -30
+          ]
+        ]
+      },
+      {
+        "id": "pond_crossing_west",
+        "width": 6,
+        "points": [
+          [
+            -45,
+            -39
+          ],
+          [
+            -32,
+            -39
+          ],
+          [
+            -22,
+            -38
+          ],
+          [
+            -12,
+            -41
+          ],
+          [
+            0,
+            -41
+          ]
+        ]
+      },
+      {
+        "id": "damage_link_west",
+        "width": 6,
+        "points": [
+          [
+            -27,
+            -31
+          ],
+          [
+            -27,
+            -36
+          ],
+          [
+            -22,
+            -38
+          ]
+        ]
+      },
+      {
+        "id": "temple_east",
+        "width": 6,
+        "points": [
+          [
+            35,
+            6
+          ],
+          [
+            35,
+            18
+          ],
+          [
+            39,
+            25
+          ],
+          [
+            45,
+            32
+          ]
+        ]
+      },
+      {
+        "id": "pit_entry_east",
+        "width": 7,
+        "points": [
+          [
+            45,
+            32
+          ],
+          [
+            39,
+            39
+          ],
+          [
+            29,
+            36
+          ],
+          [
+            17,
+            35
+          ],
+          [
+            13,
+            35
+          ]
+        ]
+      },
+      {
+        "id": "north_flank_east",
+        "width": 6,
+        "points": [
+          [
+            0,
+            13
+          ],
+          [
+            15,
+            16
+          ],
+          [
+            25,
+            23
+          ],
+          [
+            34,
+            25
+          ],
+          [
+            39,
+            25
+          ],
+          [
+            31,
+            31
+          ],
+          [
+            29,
+            36
+          ]
+        ]
+      },
+      {
+        "id": "south_outer_east",
+        "width": 6,
+        "points": [
+          [
+            38,
+            -6
+          ],
+          [
+            38,
+            -11
+          ],
+          [
+            53,
+            -16
+          ],
+          [
+            59,
+            -24
+          ],
+          [
+            62,
+            -33
+          ],
+          [
+            62,
+            -39
+          ],
+          [
+            53,
+            -42
+          ],
+          [
+            45,
+            -39
+          ],
+          [
+            38,
+            -30
+          ]
+        ]
+      },
+      {
+        "id": "south_cut_east",
+        "width": 6,
+        "points": [
+          [
+            13,
+            -6
+          ],
+          [
+            13,
+            -15
+          ],
+          [
+            23,
+            -23
+          ],
+          [
+            27,
+            -31
+          ],
+          [
+            38,
+            -30
+          ]
+        ]
+      },
+      {
+        "id": "pond_crossing_east",
+        "width": 6,
+        "points": [
+          [
+            45,
+            -39
+          ],
+          [
+            32,
+            -39
+          ],
+          [
+            22,
+            -38
+          ],
+          [
+            12,
+            -41
+          ],
+          [
+            0,
+            -41
+          ]
+        ]
+      },
+      {
+        "id": "damage_link_east",
+        "width": 6,
+        "points": [
+          [
+            27,
+            -31
+          ],
+          [
+            27,
+            -36
+          ],
+          [
+            22,
+            -38
+          ]
+        ]
+      }
+    ]
+  },
+  "solids": [
+    {
+      "id": "post_inner_west",
+      "asset": "gate_post",
+      "at": [
+        -31.25,
+        15
+      ],
+      "size": [
+        1.5,
+        2
+      ],
+      "h": 4,
+      "yawDeg": 0
+    },
+    {
+      "id": "post_outer_west",
+      "asset": "gate_post",
+      "at": [
+        -38.75,
+        15
+      ],
+      "size": [
+        1.5,
+        2
+      ],
+      "h": 4,
+      "yawDeg": 0
+    },
+    {
+      "id": "core_blue",
+      "asset": "core_bastion",
+      "at": [
+        -73,
+        0
+      ],
+      "r": 3.8,
+      "h": 7
+    },
+    {
+      "id": "forward_blue",
+      "asset": "forward_bastion",
+      "at": [
+        -37,
+        5
+      ],
+      "r": 2.15,
+      "h": 5
+    },
+    {
+      "id": "crate_west",
+      "asset": "crate",
+      "at": [
+        -52,
+        7.25
+      ],
+      "size": [
+        1.5,
+        1.5
+      ],
+      "h": 1.5,
+      "yawDeg": 0
+    },
+    {
+      "id": "crates_west",
+      "asset": "crate_stack",
+      "at": [
+        -53,
+        -7
+      ],
+      "size": [
+        2,
+        1.6
+      ],
+      "h": 2.6,
+      "yawDeg": 0
+    },
+    {
+      "id": "temple_fragment_west",
+      "asset": "broken_temple_wall",
+      "at": [
+        -25.5,
+        12
+      ],
+      "size": [
+        7,
+        1.5
+      ],
+      "h": 3,
+      "yawDeg": 12
+    },
+    {
+      "id": "rock_west",
+      "asset": "low_rock",
+      "at": [
+        -24,
+        -7.5
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "h": 1.25,
+      "yawDeg": 0
+    },
+    {
+      "id": "post_inner_east",
+      "asset": "gate_post",
+      "at": [
+        31.25,
+        15
+      ],
+      "size": [
+        1.5,
+        2
+      ],
+      "h": 4,
+      "yawDeg": 0
+    },
+    {
+      "id": "post_outer_east",
+      "asset": "gate_post",
+      "at": [
+        38.75,
+        15
+      ],
+      "size": [
+        1.5,
+        2
+      ],
+      "h": 4,
+      "yawDeg": 0
+    },
+    {
+      "id": "core_orange",
+      "asset": "core_bastion",
+      "at": [
+        73,
+        0
+      ],
+      "r": 3.8,
+      "h": 7
+    },
+    {
+      "id": "forward_orange",
+      "asset": "forward_bastion",
+      "at": [
+        37,
+        5
+      ],
+      "r": 2.15,
+      "h": 5
+    },
+    {
+      "id": "crate_east",
+      "asset": "crate",
+      "at": [
+        52,
+        7.25
+      ],
+      "size": [
+        1.5,
+        1.5
+      ],
+      "h": 1.5,
+      "yawDeg": 0
+    },
+    {
+      "id": "crates_east",
+      "asset": "crate_stack",
+      "at": [
+        53,
+        -7
+      ],
+      "size": [
+        2,
+        1.6
+      ],
+      "h": 2.6,
+      "yawDeg": 0
+    },
+    {
+      "id": "temple_fragment_east",
+      "asset": "broken_temple_wall",
+      "at": [
+        25.5,
+        12
+      ],
+      "size": [
+        7,
+        1.5
+      ],
+      "h": 3,
+      "yawDeg": -12
+    },
+    {
+      "id": "rock_east",
+      "asset": "low_rock",
+      "at": [
+        24,
+        -7.5
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "h": 1.25,
+      "yawDeg": 0
+    },
+    {
+      "id": "north_cover",
+      "asset": "low_wall",
+      "at": [
+        -13,
+        5
+      ],
+      "size": [
+        3,
+        0.5
+      ],
+      "h": 1.25,
+      "yawDeg": 15
+    },
+    {
+      "id": "south_cover",
+      "asset": "low_wall",
+      "at": [
+        13,
+        -5
+      ],
+      "size": [
+        3,
+        0.5
+      ],
+      "h": 1.25,
+      "yawDeg": 15
+    }
+  ],
+  "gates": [
+    {
+      "id": "temple_west",
+      "at": [
+        -35,
+        15
+      ],
+      "clearWidth": 6,
+      "clearHeight": 4,
+      "axis": "Z",
+      "postIds": [
+        "post_inner_west",
+        "post_outer_west"
+      ]
+    },
+    {
+      "id": "temple_east",
+      "at": [
+        35,
+        15
+      ],
+      "clearWidth": 6,
+      "clearHeight": 4,
+      "axis": "Z",
+      "postIds": [
+        "post_inner_east",
+        "post_outer_east"
+      ]
+    }
+  ],
+  "camps": [
+    {
+      "id": "boss",
+      "at": [
+        0,
+        35
+      ],
+      "unit": "Rootjaw",
+      "count": 1,
+      "reward": "Juggernaut",
+      "padR": 4,
+      "leashR": 14,
+      "offsets": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "speed",
+      "at": [
+        0,
+        -41
+      ],
+      "unit": "Reedrunner",
+      "count": 2,
+      "reward": "speed",
+      "padR": 4,
+      "leashR": 8,
+      "offsets": [
+        [
+          -2,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "xp_west",
+      "at": [
+        -45,
+        32
+      ],
+      "unit": "Corrupted Scrapper",
+      "count": 3,
+      "reward": "XP",
+      "padR": 4,
+      "leashR": 8,
+      "offsets": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          -2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "damage_west",
+      "at": [
+        -38,
+        -30
+      ],
+      "count": 3,
+      "reward": "damage",
+      "padR": 4,
+      "leashR": 8,
+      "offsets": [
+        [
+          0,
+          1
+        ],
+        [
+          2.5,
+          -1
+        ],
+        [
+          -2.5,
+          -1
+        ]
+      ],
+      "units": [
+        "Mossback",
+        "Thornback",
+        "Thornback"
+      ]
+    },
+    {
+      "id": "xp_east",
+      "at": [
+        45,
+        32
+      ],
+      "unit": "Corrupted Scrapper",
+      "count": 3,
+      "reward": "XP",
+      "padR": 4,
+      "leashR": 8,
+      "offsets": [
+        [
+          -2,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "damage_east",
+      "at": [
+        38,
+        -30
+      ],
+      "count": 3,
+      "reward": "damage",
+      "padR": 4,
+      "leashR": 8,
+      "offsets": [
+        [
+          0,
+          1
+        ],
+        [
+          -2.5,
+          -1
+        ],
+        [
+          2.5,
+          -1
+        ]
+      ],
+      "units": [
+        "Mossback",
+        "Thornback",
+        "Thornback"
+      ]
+    }
+  ],
+  "pads": [
+    {
+      "id": "launch_west",
+      "at": [
+        -62,
+        -39
+      ],
+      "r": 1.5,
+      "land": [
+        -53,
+        -16
+      ],
+      "type": "hero_only_marker"
+    },
+    {
+      "id": "launch_east",
+      "at": [
+        62,
+        -39
+      ],
+      "r": 1.5,
+      "land": [
+        53,
+        -16
+      ],
+      "type": "hero_only_marker"
+    }
+  ],
+  "teams": [
+    {
+      "id": "blue",
+      "core": "core_blue",
+      "forward": "forward_blue",
+      "facing": [
+        1,
+        0
+      ],
+      "heroSpawns": [
+        [
+          -82,
+          -4
+        ],
+        [
+          -82,
+          -2
+        ],
+        [
+          -82,
+          0
+        ],
+        [
+          -82,
+          2
+        ],
+        [
+          -82,
+          4
+        ]
+      ],
+      "waveSpawn": [
+        -62,
+        0
+      ]
+    },
+    {
+      "id": "orange",
+      "core": "core_orange",
+      "forward": "forward_orange",
+      "facing": [
+        -1,
+        0
+      ],
+      "heroSpawns": [
+        [
+          82,
+          -4
+        ],
+        [
+          82,
+          -2
+        ],
+        [
+          82,
+          0
+        ],
+        [
+          82,
+          2
+        ],
+        [
+          82,
+          4
+        ]
+      ],
+      "waveSpawn": [
+        62,
+        0
+      ]
+    }
+  ],
+  "waves": [
+    {
+      "team": "blue",
+      "waypoints": [
+        [
+          -62,
+          0
+        ],
+        [
+          -37,
+          0
+        ],
+        [
+          -18,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          41,
+          0
+        ],
+        [
+          67,
+          0
+        ]
+      ],
+      "holdAt": [
+        {
+          "index": 5,
+          "untilDestroyed": "forward_orange"
+        },
+        {
+          "index": 6,
+          "untilDestroyed": "core_orange"
+        }
+      ],
+      "minRangeToTargetCenter": 7.6,
+      "halfFormationWidth": 1.3
+    },
+    {
+      "team": "orange",
+      "waypoints": [
+        [
+          62,
+          0
+        ],
+        [
+          37,
+          0
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          -18,
+          0
+        ],
+        [
+          -41,
+          0
+        ],
+        [
+          -67,
+          0
+        ]
+      ],
+      "holdAt": [
+        {
+          "index": 5,
+          "untilDestroyed": "forward_blue"
+        },
+        {
+          "index": 6,
+          "untilDestroyed": "core_blue"
+        }
+      ],
+      "minRangeToTargetCenter": 7.6,
+      "halfFormationWidth": 1.3
+    }
+  ],
+  "art": {
+    "minions": [
+      "Scrapper",
+      "Warden",
+      "Juggernaut"
+    ],
+    "surfaces": {
+      "mid_lane": "warm limestone with brass joints",
+      "north": "forest soil, broken temple, purple stone, mint crystals",
+      "south": "mossy jungle trails, stone crossings",
+      "speed_shallows": "flat passable stepping stones; purely visual water"
+    },
+    "rim": "Tree-line walls and rock walls fill the non-walkable complement. Never add a second lane. Keep projected foliage and all extra collision out of openings. Temple arches use separate posts. Fallen Bastion stump replaces forward tower; retain footprint or shrink.",
+    "moduleSizeM": {
+      "treeLineWall": [
+        4,
+        6.5,
+        2
+      ],
+      "rockWall": [
+        4,
+        6.5,
+        2
+      ],
+      "lowWall": [
+        3,
+        1.25,
+        0.5
+      ],
+      "lowRockCover": [
+        2,
+        1.25,
+        2
+      ],
+      "brokenWall": [
+        7,
+        3,
+        1.5
+      ],
+      "crate": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "gateClearance": [
+        6,
+        4
+      ],
+      "campPadDiameter": 8,
+      "launchPadDiameter": 3
+    }
+  },
+  "assetsNote": "Gates: place the overhead lintel above the full 4 m opening; do not duplicate the supplied post colliders. Width, depth in size; height h. Tower heights exclude floating crystal. The 8 m camp pad is a flush visual in its larger clearing.",
+  "tests": [
+    "Exactly 1 continuous lane and 2 cores + 2 forward bastions.",
+    "Both waves stay at z=0 and first meet at [0,0] if unobstructed, with equal speed and simultaneous release.",
+    "A hero of radius 0.55 can walk from either spawn through the gates, both boss entrances, the midfield junction, both south loops, all camps and launch pads without jumping.",
+    "Only the two side openings lead into the boss pit. There is no direct entrance through its south wall.",
+    "No gameplay spawns or walkable terrain outside the floor union. Cover does not touch the centerline. Verify the two lateral temple openings are 6 m clear.",
+    "15 guards across 6 camps. For each mixed camp, units.length = count = offsets.length. West and east have identical compositions mirrored in X."
+  ]
+}
