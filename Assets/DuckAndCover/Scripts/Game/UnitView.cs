@@ -72,13 +72,15 @@ namespace DuckAndCover.Game
             Bind(runner == null ? null : runner.Client);
             if (bodies.Count == 0) return;
             var cam = Camera.main;
-            float k = Blend;
+            float k = Blend, zoom = cam == null ? 1f : OverheadBar.ZoomScale(cam);
             foreach (var b in bodies.Values)
             {
                 if (b.root == null) continue;
                 b.root.transform.position = Vector3.Lerp(b.from, b.to, k);
                 if (b.figure != null) b.figure.localRotation = Quaternion.Euler(0f, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), 0f);
-                if (cam != null && b.bar != null) b.bar.rotation = Quaternion.LookRotation(b.bar.position - cam.transform.position);
+                if (cam == null || b.bar == null) continue;
+                b.bar.rotation = Quaternion.LookRotation(b.bar.position - cam.transform.position);
+                b.bar.localScale = Vector3.one * zoom;
             }
         }
 
@@ -165,6 +167,14 @@ namespace DuckAndCover.Game
                 }
             }
             return any;
+        }
+
+        /// <summary>Add every unit as it is drawn now, for the reticle (<see cref="AimProbe"/>).</summary>
+        public void AddDrawn(List<DrawnBody> into)
+        {
+            float k = Blend;
+            foreach (var b in bodies.Values)
+                if (b.root != null) into.Add(new DrawnBody { playerId = -1, team = b.team, pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), false, true, b.size) });
         }
 
         Body Create(UnitSnapshot u, Ruleset rules, bool bastion)

@@ -1,0 +1,69 @@
+[
+  {"hero": "vampire", "state": "normal", "shapes": [
+    {"type": "polygon", "points": [[-22, 13], [-11, 9], [-9, -8], [-16, 5], [-20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[22, 13], [11, 9], [9, -8], [16, 5], [20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, -11], [-3.5, -15], [0, -21], [3.5, -15]], "filled": true, "color": "#EBF5FA", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "on_enemy", "shapes": [
+    {"type": "polygon", "points": [[-22, 13], [-11, 9], [-9, -8], [-16, 5], [-20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[22, 13], [11, 9], [9, -8], [16, 5], [20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, -11], [-3.5, -15], [0, -21], [3.5, -15]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, 9], [-5, 14], [0, 20], [5, 14]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, 12], [-2.4, 15], [0, 19], [2.4, 15]], "filled": true, "color": "#DB1A38", "alpha": 1},
+    {"type": "line", "x1": -6, "y1": -17, "x2": -11, "y2": -12, "width": 2.4, "color": "#9EEDFF", "alpha": 1},
+    {"type": "line", "x1": 6, "y1": -17, "x2": 11, "y2": -12, "width": 2.4, "color": "#9EEDFF", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "claw_range", "shapes": [
+    {"type": "polygon", "points": [[-22, 13], [-11, 9], [-9, -8], [-16, 5], [-20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[22, 13], [11, 9], [9, -8], [16, 5], [20, 6]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 14, "y1": 17, "x2": 0, "y2": 11, "width": 2.2, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, -11], [-3.5, -15], [0, -21], [3.5, -15]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, 9], [-5, 14], [0, 20], [5, 14]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[0, 12], [-2.4, 15], [0, 19], [2.4, 15]], "filled": true, "color": "#DB1A38", "alpha": 1},
+    {"type": "line", "x1": -6, "y1": -17, "x2": -11, "y2": -12, "width": 2.4, "color": "#9EEDFF", "alpha": 1},
+    {"type": "line", "x1": 6, "y1": -17, "x2": 11, "y2": -12, "width": 2.4, "color": "#9EEDFF", "alpha": 1},
+    {"type": "polygon", "points": [[-30, 9], [-28, -6], [-15, -18], [-22, -5], [-25, 7]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[30, 9], [28, -6], [15, -18], [22, -5], [25, 7]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -14, "y1": -18, "x2": 0, "y2": -28, "width": 2.55, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 14, "y1": -18, "x2": 0, "y2": -28, "width": 2.55, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 0, "y1": -22, "x2": 0, "y2": -19, "width": 2, "color": "#DB1A38", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "hit", "shapes": [
+    {"type": "line", "x1": -8, "y1": 8, "x2": -16, "y2": 16, "width": 3, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": 8, "x2": 16, "y2": 16, "width": 3, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -8, "y1": -8, "x2": -16, "y2": -16, "width": 3, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": -8, "x2": 16, "y2": -16, "width": 3, "color": "#EBF5FA", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "head_hit", "shapes": [
+    {"type": "line", "x1": -8, "y1": 8, "x2": -16, "y2": 16, "width": 3.2, "color": "#FAC740", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": 8, "x2": 16, "y2": 16, "width": 3.2, "color": "#FAC740", "alpha": 1},
+    {"type": "line", "x1": -8, "y1": -8, "x2": -16, "y2": -16, "width": 3.2, "color": "#FAC740", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": -8, "x2": 16, "y2": -16, "width": 3.2, "color": "#FAC740", "alpha": 1},
+    {"type": "line", "x1": -13, "y1": 20, "x2": 0, "y2": 25, "width": 2.5, "color": "#FAC740", "alpha": 1},
+    {"type": "line", "x1": 0, "y1": 25, "x2": 13, "y2": 20, "width": 2.5, "color": "#FAC740", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "kill", "shapes": [
+    {"type": "line", "x1": -8, "y1": 8, "x2": -19, "y2": 19, "width": 3.5, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": 8, "x2": 19, "y2": 19, "width": 3.5, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": -8, "y1": -8, "x2": -19, "y2": -19, "width": 3.5, "color": "#EBF5FA", "alpha": 1},
+    {"type": "line", "x1": 8, "y1": -8, "x2": 19, "y2": -19, "width": 3.5, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[-20, 16], [-16, 20], [-23, 23]], "filled": true, "color": "#9EEDFF", "alpha": 1},
+    {"type": "polygon", "points": [[20, 16], [16, 20], [23, 23]], "filled": true, "color": "#9EEDFF", "alpha": 1},
+    {"type": "polygon", "points": [[-20, -16], [-16, -20], [-23, -23]], "filled": true, "color": "#9EEDFF", "alpha": 1},
+    {"type": "polygon", "points": [[20, -16], [16, -20], [23, -23]], "filled": true, "color": "#9EEDFF", "alpha": 1},
+    {"type": "line", "x1": -8, "y1": 21, "x2": 0, "y2": 15, "width": 3, "color": "#9EEDFF", "alpha": 1},
+    {"type": "line", "x1": 0, "y1": 15, "x2": 8, "y2": 21, "width": 3, "color": "#9EEDFF", "alpha": 1}
+  ]},
+  {"hero": "vampire", "state": "sight", "shapes": [
+    {"type": "arc", "x": 0, "y": 0, "radius": 28, "from": 27, "to": 153, "width": 1.8, "color": "#EBF5FA", "alpha": 1},
+    {"type": "arc", "x": 0, "y": 0, "radius": 28, "from": 207, "to": 333, "width": 1.8, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[-15, 9], [-9, 6], [-7, -6], [-12, 3]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[15, 9], [9, 6], [7, -6], [12, 3]], "filled": true, "color": "#EBF5FA", "alpha": 1},
+    {"type": "polygon", "points": [[-3.5, 13], [3.5, 13], [0, 8]], "filled": true, "color": "#DB1A38", "alpha": 1}
+  ]}
+]

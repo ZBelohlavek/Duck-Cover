@@ -75,7 +75,7 @@ namespace DuckAndCover.Game
             if (cam != null)
             {
                 cam.orthographic = false;
-                cam.fieldOfView = 78f;
+                cam.fieldOfView = OverheadBar.HipFieldOfView;
                 cam.nearClipPlane = 0.05f;
                 cam.farClipPlane = 400f;
                 cam.transform.SetPositionAndRotation(OverviewPosition, OverviewRotation);

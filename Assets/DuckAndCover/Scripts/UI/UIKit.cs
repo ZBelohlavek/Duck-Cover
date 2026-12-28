@@ -1,3 +1,4 @@
+using DuckAndCover.Game;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,8 +12,8 @@ namespace DuckAndCover.UI
     public static class UIKit
     {
         const int UILayer = 5;
-        /// <summary>The display font (<see cref="DuckAndCover.Game.DisplayFont"/>), shared with the bars over heads.</summary>
-        public static Font Font => DuckAndCover.Game.DisplayFont.Font;
+        /// <summary>The display font (<see cref="DisplayFont"/>), shared with the bars over heads.</summary>
+        public static Font Font => DisplayFont.Font;
 
         /// <summary>
         /// A canvas drawn by the main camera (so screenshots taken from that camera include it),
@@ -130,24 +131,74 @@ namespace DuckAndCover.UI
 
         /// <summary>
         /// Text centred on <paramref name="centre"/> in a <see cref="Layer"/>'s pixels, with a soft dark
-        /// edge so it reads over a bright sky without a box behind it.
+        /// edge so it reads over a bright sky without a box behind it. For running text and other screens; the
+        /// HUD places its type by baseline with <see cref="Type"/>.
         /// </summary>
-        /// <summary>Text smaller than this is never bold, so small labels stay sharp.</summary>
-        const int BoldFromSize = 24;
-
         public static Text Readout(Transform layer, string name, Vector2 centre, Vector2 size, string text, int fontSize, Color color, TextAnchor align, bool bold = false)
         {
             var label = Label(layer, name, Vector2.zero, Vector2.zero, size, text, fontSize, color, align);
+            label.font = DisplayFont.Get(bold ? Face.Display : Face.Plain);
             var rect = label.rectTransform;
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = centre;
-            // Bold is drawn by thickening the glyphs, which runs small letters together; keep it for big text.
-            if (bold && fontSize >= BoldFromSize) label.fontStyle = FontStyle.Bold;
-            // One crisp drop shadow, not an outline: four smeared copies made small text look blurry.
-            var edge = label.gameObject.AddComponent<Shadow>();
-            edge.effectColor = new Color(0f, 0.02f, 0.04f, 0.85f);
-            edge.effectDistance = new Vector2(1f, -1f);
+            Edge(label, fontSize);
             return label;
+        }
+
+        /// <summary>From this size up letters get a dark outline; smaller ones a single crisp shadow, because smeared copies blur them.</summary>
+        const int OutlineFromSize = 30;
+
+        static void Edge(Text label, int fontSize)
+        {
+            if (fontSize >= OutlineFromSize)
+            {
+                var outline = label.gameObject.AddComponent<Outline>();
+                outline.effectColor = UITheme.WithAlpha(UITheme.TypeEdge, 0.5f);
+                outline.effectDistance = new Vector2(1.5f, 1.5f);
+                return;
+            }
+            var edge = label.gameObject.AddComponent<Shadow>();
+            edge.effectColor = UITheme.TypeEdge;
+            edge.effectDistance = new Vector2(1f, -1f);
+        }
+
+        /// <summary>
+        /// One line of HUD type whose baseline sits at <paramref name="y"/> in a <see cref="Layer"/>'s pixels.
+        /// <paramref name="x"/> is its left edge, middle or right edge by <paramref name="side"/> (-1, 0, 1), and
+        /// <paramref name="tracking"/> the pixels added between letters.
+        /// </summary>
+        public static Text Type(Transform layer, string name, float x, float y, int side, Face face, int fontSize, Color color, float tracking = 0f, string text = "")
+        {
+            var label = Label(layer, name, Vector2.zero, Vector2.zero, new Vector2(600f, fontSize * 1.3f), text, fontSize, color,
+                              side < 0 ? TextAnchor.UpperLeft : side > 0 ? TextAnchor.UpperRight : TextAnchor.UpperCenter);
+            label.font = DisplayFont.Get(face);
+            label.rectTransform.pivot = new Vector2(side < 0 ? 0f : side > 0 ? 1f : 0.5f, 1f);
+            if (tracking != 0f) label.gameObject.AddComponent<Tracking>().spacing = tracking;
+            Edge(label, fontSize);
+            Place(label, face, x, y);
+            return label;
+        }
+
+        /// <summary>Move a line made by <see cref="Type"/> to another x and baseline.</summary>
+        public static void Place(Text label, Face face, float x, float y) =>
+            label.rectTransform.anchoredPosition = new Vector2(x, y + label.fontSize * DisplayFont.Ascent(face));
+
+        /// <summary>How wide a line is drawn, with its <see cref="Tracking"/>.</summary>
+        public static float WidthOf(Text label)
+        {
+            if (string.IsNullOrEmpty(label.text)) return 0f;
+            var tracking = label.GetComponent<Tracking>();
+            return label.preferredWidth + (tracking == null ? 0f : tracking.spacing * (label.text.Length - 1));
+        }
+
+        /// <summary>Set a line's text at <paramref name="fontSize"/>, or as much smaller (down to <paramref name="smallest"/>) as it takes to fit <paramref name="width"/>.</summary>
+        public static void Fit(Text label, Face face, string text, float x, float y, float width, int fontSize, int smallest)
+        {
+            if (label.text == text) return;
+            label.text = text;
+            label.fontSize = fontSize;
+            while (label.fontSize > smallest && WidthOf(label) > width) label.fontSize--;
+            Place(label, face, x, y);
         }
     }
 }

@@ -1,35 +1,33 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace DuckAndCover.Game
 {
     /// <summary>
-    /// The bar over a hero's head, in the helmet display's style: a thin dark glass strip with the health
-    /// fill, green for this player's team and red for the other, and the hero's level in a framed chip at
-    /// its left in the same colour. Health only: heroes carry no shields (taken out Nov 19, 2026). Drawn
-    /// on a small world-space canvas that turns to face the camera; colours are UI vertex colours, not
-    /// material colours, so the <see cref="Paint"/> rule doesn't apply.
+    /// The bar over a hero's head, in the helmet display's style: the hero's level in a slanted chip and a slanted
+    /// health strip on dark glass, green for this player's team and red for the other. Health only: heroes carry no
+    /// shields (taken out Nov 19, 2026). Drawn on a small world-space canvas that turns to face the camera; colours
+    /// are UI vertex colours, not material colours, so the <see cref="Paint"/> rule doesn't apply.
     /// </summary>
     public class OverheadBar : MonoBehaviour
     {
         /// <summary>Health for this player's team and for the other (the HUD's own health green and danger red).</summary>
         public static readonly Color Ally = new Color(0.40f, 0.95f, 0.55f);
         public static readonly Color Enemy = new Color(1.00f, 0.32f, 0.28f);
-        static readonly Color Glass = new Color(0.01f, 0.04f, 0.07f, 0.72f);
-        static readonly Color Missing = new Color(1f, 1f, 1f, 0.10f);
+        static readonly Color Glass = new Color(0.027f, 0.078f, 0.129f);
+        static readonly Color Ink = new Color(0.92f, 0.96f, 0.98f);
 
-        // Layout in canvas pixels; the canvas is scaled so PixelsPerMetre of them make one metre.
-        const float PixelsPerMetre = 400f;
-        const float Height = 44f;
-        const float Chip = 60f;
-        const float Gap = 8f;
-        const float Edge = 3f;
+        // The whole bar in canvas pixels, twice the size it is designed at on a 1080p screen so its number stays sharp.
+        const float Whole = 396f, ChipWidth = 62f, ChipHeight = 56f, StripX = 66f, StripWidth = 326f, StripHeight = 40f, Lean = 6f;
 
-        Image fill, chipFrame, barFrame;
+        /// <summary>The player camera's field of view from the hip, in degrees from top to bottom.</summary>
+        public const float HipFieldOfView = 78f;
+
+        float size;
+        VisorGraphic frame, fill;
         Text level;
-        float fillWidth;
-        int shownLevel = -1;
-        int shownSide = -1;
+        int shownLevel = -1, shownSide = -1, shownHealth = -1;
 
         /// <summary>A bar <paramref name="width"/> metres long (with the level chip), centred over <paramref name="parent"/> at <paramref name="localPosition"/>.</summary>
         public static OverheadBar Create(Transform parent, Vector3 localPosition, float width, int layer)
@@ -39,78 +37,49 @@ namespace DuckAndCover.Game
             var root = go.GetComponent<RectTransform>();
             root.SetParent(parent, false);
             root.localPosition = localPosition;
-            root.localScale = Vector3.one * (1f / PixelsPerMetre);
-            float total = width * PixelsPerMetre;
-            root.sizeDelta = new Vector2(total, Chip);
+            root.localScale = Vector3.one * (width / Whole);
+            root.sizeDelta = new Vector2(Whole, ChipHeight);
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var bar = go.AddComponent<OverheadBar>();
-            bar.Build(root, total, layer);
+            bar.size = width / Whole;
+            bar.frame = Lines(root, "Frame", layer);
+            bar.fill = Lines(root, "Health", layer);
+            bar.level = Label(root, "Level", layer);
             return bar;
         }
 
-        void Build(RectTransform root, float total, int layer)
-        {
-            float barWidth = total - Chip - Gap;
-            float barX = -total * 0.5f + Chip + Gap;
-
-            // Level chip: a frame in the side's colour around dark glass, the number in that colour.
-            chipFrame = Box(root, "LevelFrame", new Vector2(-total * 0.5f, 0f), new Vector2(Chip, Chip), Ally, layer);
-            Box(chipFrame.rectTransform, "LevelGlass", new Vector2(Edge, 0f), new Vector2(Chip - Edge * 2f, Chip - Edge * 2f), Glass, layer);
-            level = Label(chipFrame.rectTransform, "Level", layer);
-
-            // Health: a frame, dark glass, what's missing faintly, and the fill from the left.
-            barFrame = Box(root, "BarFrame", new Vector2(barX, 0f), new Vector2(barWidth, Height), Ally, layer);
-            var glass = Box(barFrame.rectTransform, "BarGlass", new Vector2(Edge, 0f), new Vector2(barWidth - Edge * 2f, Height - Edge * 2f), Glass, layer);
-            fillWidth = barWidth - Edge * 4f;
-            Box(glass.rectTransform, "Missing", new Vector2(Edge, 0f), new Vector2(fillWidth, Height - Edge * 4f), Missing, layer);
-            fill = Box(glass.rectTransform, "Health", new Vector2(Edge, 0f), new Vector2(fillWidth, Height - Edge * 4f), Ally, layer);
-            barFrame.color = WithAlpha(Ally, 0.55f);
-        }
-
-        /// <summary>A box whose left edge sits at <paramref name="at"/>.x, centred on its parent's middle at .y.</summary>
-        static Image Box(RectTransform parent, string name, Vector2 at, Vector2 size, Color color, int layer)
+        /// <summary>Line work measured from the middle of the bar.</summary>
+        static VisorGraphic Lines(RectTransform root, string name, int layer)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.layer = layer;
             var rect = go.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            bool root = parent.GetComponent<Canvas>() != null;
-            // Children of the root hang from its centre; children of a box from the box's left edge.
-            var anchor = root ? new Vector2(0.5f, 0.5f) : new Vector2(0f, 0.5f);
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = at;
-            rect.sizeDelta = size;
-            go.AddComponent<CanvasRenderer>();
-            var image = go.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
+            rect.SetParent(root, false);
+            rect.sizeDelta = new Vector2(Whole, ChipHeight);
+            go.AddComponent<CanvasRenderer>().cullTransparentMesh = false;
+            var graphic = go.AddComponent<VisorGraphic>();
+            graphic.raycastTarget = false;
+            return graphic;
         }
 
-        static Text Label(RectTransform parent, string name, int layer)
+        static Text Label(RectTransform root, string name, int layer)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.layer = layer;
             var rect = go.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = Vector2.zero;
+            rect.SetParent(root, false);
+            rect.anchoredPosition = new Vector2(-Whole * 0.5f + ChipWidth * 0.5f + 2f, 1f);
+            rect.sizeDelta = new Vector2(ChipWidth, ChipHeight);
             go.AddComponent<CanvasRenderer>();
             var text = go.AddComponent<Text>();
-            text.font = DisplayFont.Font;
-            text.fontSize = 44;
-            text.fontStyle = FontStyle.Bold;
+            text.font = DisplayFont.Get(Face.Display);
+            text.fontSize = 42;
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;
-            text.color = Ally;
+            text.color = Ink;
             return text;
         }
 
@@ -122,25 +91,42 @@ namespace DuckAndCover.Game
         /// </summary>
         public void Show(float health, bool friendly, int heroLevel, Camera viewer)
         {
-            int side = friendly ? 1 : 0;
+            int side = friendly ? 1 : 0, cells = Mathf.RoundToInt(Mathf.Clamp01(health) * 640f);
+            Color c = friendly ? Ally : Enemy;
+            const float left = -Whole * 0.5f, inner = StripX + 6f;
             if (side != shownSide)
             {
-                shownSide = side;
-                Color c = friendly ? Ally : Enemy;
-                fill.color = c;
-                chipFrame.color = c;
-                level.color = c;
-                barFrame.color = WithAlpha(c, 0.55f);
+                var chip = VisorGraphic.Slanted(left, -ChipHeight * 0.5f, ChipWidth - 8f, ChipHeight, 8f);
+                var strip = VisorGraphic.Slanted(left + StripX, -StripHeight * 0.5f, StripWidth - Lean, StripHeight, Lean);
+                frame.Clear();
+                frame.Fill(chip, WithAlpha(Glass, 0.95f));
+                frame.Fill(chip, WithAlpha(c, 0.18f));
+                frame.Line(chip, 4f, c, true, 0f);
+                frame.Fill(strip, WithAlpha(Glass, 0.88f));
+                frame.Line(strip, 3.6f, c, true, 0f);
+                frame.Commit();
             }
+            if (side != shownSide || cells != shownHealth)
+            {
+                fill.Clear();
+                if (cells > 0) fill.Fill(VisorGraphic.Slanted(left + inner, -StripHeight * 0.5f + 6f, (StripWidth - Lean - 12f) * cells / 640f, StripHeight - 12f, Lean * 0.7f), c);
+                fill.Commit();
+            }
+            shownSide = side;
+            shownHealth = cells;
             if (heroLevel != shownLevel)
             {
                 shownLevel = heroLevel;
-                level.text = heroLevel > 0 ? heroLevel.ToString() : "";
+                level.text = heroLevel > 0 ? heroLevel.ToString(CultureInfo.InvariantCulture) : "";
             }
-            var rect = fill.rectTransform;
-            rect.sizeDelta = new Vector2(Mathf.Max(0f, fillWidth * Mathf.Clamp01(health)), rect.sizeDelta.y);
             // Face the camera the way a sign does: the canvas's front looks back at the viewer.
-            if (viewer != null) transform.rotation = Quaternion.LookRotation(transform.position - viewer.transform.position);
+            if (viewer == null) return;
+            transform.rotation = Quaternion.LookRotation(transform.position - viewer.transform.position);
+            transform.localScale = Vector3.one * (size * ZoomScale(viewer));
         }
+
+        /// <summary>What to scale a bar by so it stays the size it has from the hip while a sight narrows the view.</summary>
+        public static float ZoomScale(Camera viewer) =>
+            Mathf.Min(1f, Mathf.Tan(viewer.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(HipFieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 }

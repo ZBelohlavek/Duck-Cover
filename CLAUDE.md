@@ -25,7 +25,7 @@ Assets/DuckAndCover/
                   carries the session's bytes, by direct address or Unity Relay join code
   Scripts/Game/   Player, weapons, surfaces, devices, objective, map components; GameBootstrap,
                   ScreenshotDirector, CaptureRequest (asmdef DuckAndCover.Game)
-  Scripts/UI/     HUD, scoreboard, pick and prep screens, Backline view, built in code (DuckAndCover.UI)
+  Scripts/UI/     HUD (Hud fills a HudModel from the state, HudView draws it), scoreboard, pick and prep screens, Backline view, built in code (DuckAndCover.UI)
   Editor/         "Duck and Cover" menu, automation, scene setup, map validator (DuckAndCover.Editor)
   Data/           Ruleset, loadouts, abilities, map definitions. Heroes and abilities sit in
                   Data/Resources (Heroes/*.json, Abilities/*.json) so builds carry them; Game/HeroData loads them
@@ -33,6 +33,7 @@ Assets/DuckAndCover/
 Tests/CoreSim/            Rule tests ([Test] methods, one file per module under Tests/) and reports
 Tests/UnityCompileCheck/  Compiles all Unity scripts against stubs of the Unity, Editor and Netcode APIs
 Tools/unity.ps1, unity.sh Runs real Unity from the command line: check, capture, scenes, netsmoke
+Tools/hudpreview/         Draws the real HudView to PNGs without Unity, one per hero and state
 Tools/netsmoke/           The network smoke test without Unity: host and client processes over TCP
 docs/ROADMAP.md           Work packages and their status
 docs/game-design/         Design sheets and specs; handoff/TO_CLAUDE.md for requests, handoff/TO_CHATGPT.md for replies
@@ -84,6 +85,12 @@ nothing. If Game needs something from UI, raise an event instead of adding a ref
 - **UI is code.** No prefabs for screens. Build with `UIKit` (canvas, boxes, labels) and `UITheme`
   colours. Team colours follow the team, not the
   side, because sides swap every round.
+  HUD parts sit at 1920 x 1080 pixels from the bottom left and are drawn with `VisorGraphic` and `UIKit.Type`:
+  add a field to `HudModel`, fill it in `Hud`, draw it in `HudView`. The view never reads the match. Icons are data
+  in `Data/Resources/Hud/icons.json` (by ability id, every ability needs one); reticles are one file per hero in
+  `Data/Resources/Hud/Reticles` (by state, see `ReticleStates` in `HudArt.cs`; a missing one falls back to `shared.json`).
+  `Hud.PickReticle` chooses the state from `AimProbe` (only what is drawn on this screen) and `Core/Combat/AimCues`
+  (would this swing or ability land?); `AimCueTests` checks those answers against the rules, so extend both together.
 - **Unity pitfalls:**
   - Don't use `??` or `?.` on UnityEngine objects (destroyed objects aren't really null); use `== null`.
   - Don't name a method `Start(...)` or `Update(...)` with parameters.
@@ -112,6 +119,8 @@ Run these in order and fix failures before reporting.
    join-code code). It uses stubs, so if you call a Unity, Editor or Netcode API
    that isn't stubbed yet, add it to `UnityStubs.cs` with the real signature. Don't invent APIs to make
    the build pass. The stubs don't enforce asmdef boundaries, so check references by hand.
+   For HUD changes also run `dotnet run --project Tools/hudpreview -- outFolder` and look at the PNGs. It runs the
+   game's own HUD code on a small stand-in for Unity's UI, so it shows layout and art, not the live match.
 4. Real Unity (needs the editor **closed**, runs on the owner's Windows PC):
    - `Tools/unity.ps1 check` (Windows) or `Tools/unity.sh check`: a real compile. It lists any
      `error CS` lines.
