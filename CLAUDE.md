@@ -35,6 +35,7 @@ Tests/UnityCompileCheck/  Compiles all Unity scripts against stubs of the Unity,
 Tools/unity.ps1, unity.sh Runs real Unity from the command line: check, capture, scenes, netsmoke
 Tools/netsmoke/           The network smoke test without Unity: host and client processes over TCP
 docs/ROADMAP.md           Work packages and their status
+docs/game-design/         Design sheets and specs; handoff/TO_CLAUDE.md for requests, handoff/TO_CHATGPT.md for replies
 ```
 
 Assembly references go one way: Core <- Net <- Game <- UI, and Editor sees them all. Core references

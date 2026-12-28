@@ -1,0 +1,1016 @@
+{
+  "project": "DUCK AND COVER",
+  "reference": {
+    "width": 1920,
+    "height": 1080,
+    "origin": [
+      960,
+      540
+    ],
+    "axes": "x right, y up",
+    "unit": "px",
+    "angles": "degrees CCW from +X; increasing sweep",
+    "strokeCap": "round",
+    "strokeJoin": "round",
+    "outline": {
+      "color": "#04101C",
+      "width": 1.35,
+      "alphaFactor": 0.96
+    },
+    "fovScaling": false,
+    "shotExpansion": false
+  },
+  "heroes": [
+    {
+      "name": "Lancer",
+      "id": "lancer",
+      "color": "#739EFF",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "marked"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Bulwark",
+      "id": "bulwark",
+      "color": "#FF5C4D",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "shield_up"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Mender",
+      "id": "mender",
+      "color": "#4DF2B3",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "healing_rounds",
+        "wounded_ally"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Rigger",
+      "id": "rigger",
+      "color": "#BD80FF",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "cloaked",
+        "ambush"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Gashrak",
+      "id": "gashrak",
+      "color": "#FFC733",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "in_reach"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Skulk",
+      "id": "skulk",
+      "color": "#A8F042",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "knife_range"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Bolete",
+      "id": "bolete",
+      "color": "#FF85B8",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "frenzy_target"
+      ],
+      "aim": "sight"
+    },
+    {
+      "name": "Nocturne",
+      "id": "nocturne",
+      "color": "#DB1A38",
+      "normal": "normal",
+      "enemy": "on_enemy",
+      "unique": [
+        "claw_range"
+      ],
+      "aim": "sight"
+    }
+  ],
+  "events": {
+    "hit": {
+      "priority": 1,
+      "hold": 0.06,
+      "fade": 0.08
+    },
+    "head_hit": {
+      "priority": 2,
+      "hold": 0.09,
+      "fade": 0.09
+    },
+    "kill": {
+      "priority": 3,
+      "hold": 0.14,
+      "fade": 0.14
+    }
+  },
+  "sheet": [
+    {
+      "hero": "lancer",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "marked"
+        ]
+      ],
+      "in_play": [
+        "on_enemy"
+      ]
+    },
+    {
+      "hero": "bulwark",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "shield_up"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "mender",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "healing_rounds"
+        ],
+        [
+          "wounded_ally"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "rigger",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "cloaked"
+        ],
+        [
+          "ambush"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "gashrak",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "in_reach"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "skulk",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "knife_range"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "bolete",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "frenzy_target"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    },
+    {
+      "hero": "nocturne",
+      "normal": [
+        "normal"
+      ],
+      "on_enemy": [
+        "on_enemy"
+      ],
+      "hit": [
+        "on_enemy",
+        "hit"
+      ],
+      "head_hit": [
+        "on_enemy",
+        "head_hit"
+      ],
+      "special": [
+        [
+          "claw_range"
+        ]
+      ],
+      "in_play": [
+        "normal"
+      ]
+    }
+  ],
+  "sheetSharedKill": [
+    "kill"
+  ],
+  "render": {
+    "referenceBox": [
+      0,
+      0,
+      1920,
+      1080
+    ],
+    "perLayerOrder": [
+      "outline all",
+      "paint all"
+    ],
+    "overlayOnly": [
+      "hit",
+      "head_hit",
+      "kill"
+    ],
+    "caps": "round",
+    "unfilledCenterRadiusMin": 4,
+    "outlineAdditionalStrokeWidth": 2.7,
+    "showOneEvent": true,
+    "outerScale": "min(screenWidth/1920,screenHeight/1080)",
+    "center": "current view center",
+    "aimTimesSeconds": [
+      {
+        "hero": "lancer",
+        "zoom": 1.6,
+        "enter": 0.16,
+        "exit": 0.13
+      },
+      {
+        "hero": "bulwark",
+        "zoom": 1.2,
+        "enter": 0.18,
+        "exit": 0.16
+      },
+      {
+        "hero": "mender",
+        "zoom": 1.4,
+        "enter": 0.14,
+        "exit": 0.12
+      },
+      {
+        "hero": "rigger",
+        "zoom": 1.25,
+        "enter": 0.12,
+        "exit": 0.1
+      },
+      {
+        "hero": "gashrak",
+        "zoom": 1,
+        "enter": 0.1,
+        "exit": 0.1
+      },
+      {
+        "hero": "skulk",
+        "zoom": 1.4,
+        "enter": 0.15,
+        "exit": 0.12
+      },
+      {
+        "hero": "bolete",
+        "zoom": 1,
+        "enter": 0.12,
+        "exit": 0.1
+      },
+      {
+        "hero": "nocturne",
+        "zoom": 1.25,
+        "enter": 0.16,
+        "exit": 0.12
+      }
+    ]
+  },
+  "reticles": [
+  {"hero":"lancer","state":"normal","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":7,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"on_enemy","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"marked","shapes":[
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":0,"x2":-22,"y2":0,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":9,"x2":0,"y2":16,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":4,"x2":-21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":21,"y1":4,"x2":21,"y2":9,"width":2.2,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-6,"y1":-19,"x2":6,"y2":-19,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,23],[4.5,23],[0,18]],"filled":true,"color":"#739EFF","alpha":1},
+    {"type":"line","x1":-11,"y1":18,"x2":-18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":18,"x2":18,"y2":11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-18,"x2":-18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":11,"y1":-18,"x2":18,"y2":-11,"width":2,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"lancer","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"lancer","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"lancer","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":17,"from":205,"to":335,"width":1.6,"color":"#9EEDFF","alpha":0.78},
+    {"type":"line","x1":-22,"y1":0,"x2":-9,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":9,"y1":0,"x2":22,"y2":0,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-18,"x2":0,"y2":-9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,10],[0,6],[4,10]],"filled":true,"color":"#739EFF","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":0,"x2":-20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-20,"y1":0,"x2":-20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":13,"y1":0,"x2":20,"y2":0,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":20,"y1":0,"x2":20,"y2":6,"width":2.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,19],[6,19],[0,12]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-13,"y1":-6,"x2":-20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1},
+    {"type":"line","x1":13,"y1":-6,"x2":20,"y2":-6,"width":2.4,"color":"#FF5C4D","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"shield_up","shapes":[
+    {"type":"line","x1":0,"y1":34,"x2":-29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-29,"y1":23,"x2":-25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-25,"y1":-11,"x2":-17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":34,"x2":29,"y2":23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":29,"y1":23,"x2":25,"y2":-11,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":25,"y1":-11,"x2":17,"y2":-23,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":17,"y1":-23,"x2":0,"y2":-34,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":-21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-21,"y1":17,"x2":-20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":26,"x2":21,"y2":17,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":21,"y1":17,"x2":20,"y2":5,"width":2.6,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-11,"y1":-10,"x2":11,"y2":-10,"width":3.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-16,"x2":6,"y2":-16,"width":2.5,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-40,"y1":2,"x2":-30,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":30,"y1":2,"x2":40,"y2":2,"width":2.6,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"bulwark","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":52,"from":9,"to":36,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":54,"to":81,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":99,"to":126,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":144,"to":171,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":189,"to":216,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":234,"to":261,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":279,"to":306,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"arc","x":0,"y":0,"radius":52,"from":324,"to":351,"width":1.82,"color":"#EBF5FA","alpha":0.83},
+    {"type":"dot","x":52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-52,"y":0,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-52,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":36.769553,"y":-36.769553,"radius":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":0,"to":180,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":6.95,"from":180,"to":360,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-19,"y1":0,"x2":-11,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":11,"y1":0,"x2":19,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":-63,"to":63,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":15,"from":117,"to":243,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-24,"y1":0,"x2":-18,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":0,"x2":24,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.35,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":-63,"to":63,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":15,"from":117,"to":243,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-24,"y1":0,"x2":-17,"y2":0,"width":3.2,"color":"#4DF2B3","alpha":1},
+    {"type":"line","x1":17,"y1":0,"x2":24,"y2":0,"width":3.2,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.35,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,15],[4.5,15],[0,9]],"filled":true,"color":"#4DF2B3","alpha":1}
+  ]},
+  {"hero":"mender","state":"healing_rounds","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":150,"to":390,"width":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-2,10],[2,10],[2,14],[6,14],[6,18],[2,18],[2,22],[-2,22],[-2,18],[-6,18],[-6,14],[-2,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":20,"from":242,"to":298,"width":2.7,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.1,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"wounded_ally","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":150,"to":390,"width":2.65,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-2,10],[2,10],[2,14],[6,14],[6,18],[2,18],[2,22],[-2,22],[-2,18],[-6,18],[-6,14],[-2,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":20,"from":242,"to":298,"width":2.7,"color":"#4DF2B3","alpha":1},
+    {"type":"dot","x":0,"y":-15,"radius":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-28,"y1":7,"x2":-21,"y2":0,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":0,"x2":-28,"y2":-7,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":28,"y1":7,"x2":21,"y2":0,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":21,"y1":0,"x2":28,"y2":-7,"width":2.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-28,"y1":16,"x2":-17,"y2":23,"width":2.2,"color":"#4DF2B3","alpha":1},
+    {"type":"line","x1":28,"y1":16,"x2":17,"y2":23,"width":2.2,"color":"#4DF2B3","alpha":1}
+  ]},
+  {"hero":"mender","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"mender","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"mender","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"mender","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":11,"from":-55,"to":55,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":11,"from":125,"to":235,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-11,"radius":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-19,"y1":0,"x2":-15,"y2":0,"width":1.75,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":15,"y1":0,"x2":19,"y2":0,"width":1.75,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"normal","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"on_enemy","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,11.5],[4,11.5],[0,7]],"filled":true,"color":"#BD80FF","alpha":1}
+  ]},
+  {"hero":"rigger","state":"cloaked","shapes":[
+    {"type":"line","x1":-12,"y1":4,"x2":-8,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-12,"y2":-4,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":12,"y1":4,"x2":8,"y2":0,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":12,"y2":-4,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-9,"y1":9,"x2":-4,"y2":13,"width":2.2,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":9,"y1":9,"x2":4,"y2":13,"width":2.2,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-6,"y1":-11,"x2":-2,"y2":-13,"width":2.1,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":6,"y1":-11,"x2":2,"y2":-13,"width":2.1,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-16,"y1":-2,"x2":-17,"y2":2,"width":1.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":16,"y1":-2,"x2":17,"y2":2,"width":1.7,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"ambush","shapes":[
+    {"type":"line","x1":-14,"y1":6,"x2":-8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":0,"x2":-14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":6,"x2":8,"y2":0,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":0,"x2":14,"y2":-6,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":0,"y2":-12,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-15,"y2":0,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":-15,"y1":0,"x2":-21,"y2":-6,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":21,"y1":6,"x2":15,"y2":0,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"line","x1":15,"y1":0,"x2":21,"y2":-6,"width":2.5,"color":"#BD80FF","alpha":1},
+    {"type":"polygon","points":[[-5,13],[5,13],[0,7]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"rigger","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"rigger","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"rigger","state":"sight","shapes":[
+    {"type":"line","x1":-11,"y1":4,"x2":-7,"y2":0,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-7,"y1":0,"x2":-11,"y2":-4,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":11,"y1":4,"x2":7,"y2":0,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":7,"y1":0,"x2":11,"y2":-4,"width":2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-10,"x2":0,"y2":-8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-8,"x2":4,"y2":-10,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3,11],[3,11],[0,6]],"filled":true,"color":"#BD80FF","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-28,-14],[-32,-1],[-22,-8],[-26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[28,-14],[32,-1],[22,-8],[26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"line","x1":-5,"y1":-21,"x2":5,"y2":-21,"width":3.4,"color":"#FFC733","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"in_reach","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-28,-14],[-32,-1],[-22,-8],[-26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[28,-14],[32,-1],[22,-8],[26,-9]],"filled":true,"color":"#FFC733","alpha":1},
+    {"type":"line","x1":-5,"y1":-21,"x2":5,"y2":-21,"width":3.4,"color":"#FFC733","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":39,"from":226,"to":314,"width":3.1,"color":"#FFC733","alpha":1},
+    {"type":"polygon","points":[[-22,-24],[-16,-4],[-26,-13],[-24,-15],[-30,-19]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,-24],[16,-4],[26,-13],[24,-15],[30,-19]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-5,"y1":-12,"x2":0,"y2":-8,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":5,"y1":-12,"x2":0,"y2":-8,"width":2.6,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"gashrak","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":32,"from":220,"to":320,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-25,-22],[-35,-9],[-34,-25],[-30,-21],[-24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-38,"y1":-9,"x2":-39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[25,-22],[35,-9],[34,-25],[30,-21],[24,-26]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":38,"y1":-9,"x2":39,"y2":-17,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-9,"x2":0,"y2":-20,"width":3.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-21,"x2":4,"y2":-21,"width":2.5,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"normal","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4.5,13],[0,21],[5,13],[0,15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"on_enemy","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,12],[0,23],[6,12],[0,15]],"filled":true,"color":"#A8F042","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":1,"x2":-12,"y2":1,"width":2.3,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"skulk","state":"knife_range","shapes":[
+    {"type":"line","x1":-23,"y1":7,"x2":-10,"y2":6,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-10,"y1":6,"x2":-8,"y2":-1,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-21,"y1":6,"x2":-18,"y2":10,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":1,"x2":22,"y2":5,"width":2.7,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":5,"x2":14,"y2":8,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":18,"y1":6,"x2":18,"y2":9,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-6,12],[0,23],[6,12],[0,15]],"filled":true,"color":"#A8F042","alpha":1},
+    {"type":"line","x1":0,"y1":14,"x2":0,"y2":8,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-1,"y1":-8,"x2":-3,"y2":-20,"width":2.6,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":2,"y2":-14,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-17,"y1":1,"x2":-12,"y2":1,"width":2.3,"color":"#A8F042","alpha":1},
+    {"type":"polygon","points":[[-19,-3],[-12,-10],[-5,-21],[-15,-16],[-19,-11]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[20,-2],[18,-11],[7,-20],[11,-10]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-6,"y1":-23,"x2":4,"y2":-20,"width":2.25,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"skulk","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"skulk","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"skulk","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"skulk","state":"sight","shapes":[
+    {"type":"line","x1":-19,"y1":4,"x2":-9,"y2":1,"width":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":19,"y1":4,"x2":9,"y2":1,"width":2.1,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-16,"x2":0,"y2":-8,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-13,"x2":3,"y2":-15,"width":1.9,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3.5,14],[3.5,14],[0,7]],"filled":true,"color":"#A8F042","alpha":1}
+  ]},
+  {"hero":"bolete","state":"normal","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"on_enemy","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-4,12],[4,12],[0,7]],"filled":true,"color":"#FF85B8","alpha":1}
+  ]},
+  {"hero":"bolete","state":"frenzy_target","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.4,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-14,0],[-21,9],[-28,10],[-25,3],[-16,-3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-20,"y1":-6,"x2":-28,"y2":-2,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"polygon","points":[[14,0],[21,9],[28,10],[25,3],[16,-3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":20,"y1":-6,"x2":28,"y2":-2,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"line","x1":-10,"y1":17,"x2":-4,"y2":22,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"line","x1":10,"y1":17,"x2":4,"y2":22,"width":2.4,"color":"#FF85B8","alpha":1},
+    {"type":"polygon","points":[[0,15],[-4,22],[0,29],[4,22]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"bolete","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"bolete","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"bolete","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":15,"from":22,"to":158,"width":2.5,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":-18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":18,"y":0,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-4,"y1":-9,"x2":4,"y2":-9,"width":2.15,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-2.5,"y1":-18,"x2":2.5,"y2":-18,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"dot","x":0,"y":-29,"radius":2.3,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":23,"from":33,"to":147,"width":1.5,"color":"#9EEDFF","alpha":0.8}
+  ]},
+  {"hero":"nocturne","state":"normal","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"on_enemy","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,9],[-5,14],[0,20],[5,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,12],[-2.4,15],[0,19],[2.4,15]],"filled":true,"color":"#DB1A38","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":-11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":6,"y1":-17,"x2":11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"claw_range","shapes":[
+    {"type":"polygon","points":[[-22,13],[-11,9],[-9,-8],[-16,5],[-20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[22,13],[11,9],[9,-8],[16,5],[20,6]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":17,"x2":0,"y2":11,"width":2.2,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,-11],[-3.5,-15],[0,-21],[3.5,-15]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,9],[-5,14],[0,20],[5,14]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[0,12],[-2.4,15],[0,19],[2.4,15]],"filled":true,"color":"#DB1A38","alpha":1},
+    {"type":"line","x1":-6,"y1":-17,"x2":-11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":6,"y1":-17,"x2":11,"y2":-12,"width":2.4,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-30,9],[-28,-6],[-15,-18],[-22,-5],[-25,7]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[30,9],[28,-6],[15,-18],[22,-5],[25,7]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-14,"y1":-18,"x2":0,"y2":-28,"width":2.55,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":14,"y1":-18,"x2":0,"y2":-28,"width":2.55,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":0,"y1":-22,"x2":0,"y2":-19,"width":2,"color":"#DB1A38","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3,"color":"#EBF5FA","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"head_hit","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":16,"y2":16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":16,"y2":-16,"width":3.2,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":-13,"y1":20,"x2":0,"y2":25,"width":2.5,"color":"#FAC740","alpha":1},
+    {"type":"line","x1":0,"y1":25,"x2":13,"y2":20,"width":2.5,"color":"#FAC740","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"kill","shapes":[
+    {"type":"line","x1":-8,"y1":8,"x2":-19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":8,"x2":19,"y2":19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":-8,"y1":-8,"x2":-19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"line","x1":8,"y1":-8,"x2":19,"y2":-19,"width":3.5,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-20,16],[-16,20],[-23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,16],[16,20],[23,23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[-20,-16],[-16,-20],[-23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"polygon","points":[[20,-16],[16,-20],[23,-23]],"filled":true,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":-8,"y1":21,"x2":0,"y2":15,"width":3,"color":"#9EEDFF","alpha":1},
+    {"type":"line","x1":0,"y1":15,"x2":8,"y2":21,"width":3,"color":"#9EEDFF","alpha":1}
+  ]},
+  {"hero":"nocturne","state":"sight","shapes":[
+    {"type":"arc","x":0,"y":0,"radius":28,"from":27,"to":153,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"arc","x":0,"y":0,"radius":28,"from":207,"to":333,"width":1.8,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-15,9],[-9,6],[-7,-6],[-12,3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[15,9],[9,6],[7,-6],[12,3]],"filled":true,"color":"#EBF5FA","alpha":1},
+    {"type":"polygon","points":[[-3.5,13],[3.5,13],[0,8]],"filled":true,"color":"#DB1A38","alpha":1}
+  ]}
+]
+}
