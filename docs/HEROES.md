@@ -26,7 +26,7 @@ Health 300. Weapons: Shotgun and pistol.
 
 - **E (hold): Rampart.** Hold E to raise a wide shield in front of you; let go to lower it. It opens out from your arm to 5 m across over a third of a second, moves and turns with you, and stops enemy shots and abilities while your team shoots through it (it doesn't stop feet). It holds 900 damage and keeps what is left between raises, regaining 180 a second once it has been down for 1.5 seconds. If it breaks, it needs 5 seconds before it can go up again. While it is up you move 35% slower and can't fire. A stun or going down drops it.
 - **F: Patch Drone.** Launch a repair drone that hovers behind your shoulder for 10 seconds and heals you 20 a second. Enemies can shoot it down (100 health); your team's shots pass it. Cooldown 14 s.
-- **X: Bulkhead.** Drop a 9 m wide, 3.5 m high wall where you aim, up to 20 m away, for 8 seconds (2000 health). Nobody walks through it and enemy shots stop on it, but your team shoots through: cover for your team, or a cut-off route for the enemy. Cooldown 20 s.
+- **X: Bulkhead.** Raise a 9 m wide, 3.5 m high steel wall where you aim, up to 20 m away, for 8 seconds. It is solid to both teams, Bulwark included: nobody walks, shoots or sees through it, and it has no health, so it stands until its time runs out. Cover for your team, or a cut-off route for the enemy; it also stops your own team's fire, so place it with care. Cooldown 20 s.
 
 Left (Z) is the **Guardian** path: a stronger, wider, faster Rampart that sends damage back. Right (V) is the **Brawler** path: up close, with a better Patch Drone, bigger and more frequent Bulkheads and a shotgun that fires faster and knocks back enemies at point-blank range.
 
@@ -35,7 +35,7 @@ Left (Z) is the **Guardian** path: a stronger, wider, faster Rampart that sends 
 | 2 trait | **Thick Plating**: +25 max health. | **Close Quarters**: Your weapons deal 6% more damage. |
 | 4 talent | **Dense Field**: Rampart holds 20% more damage and regains its strength 30% faster. | **Spare Parts**: Patch Drone heals 30% more. |
 | 6 trait | **Anchor**: Take 8% less damage on a point your team holds, or beside your own minions. | **Quick Build**: Your abilities recharge 10% faster (never quicker than 13 seconds). |
-| 8 ultimate | **Reinforced Bulkhead**: Bulkhead holds twice as much damage and stands 4 seconds longer. | **Wide Bulkhead**: Bulkhead is 4 m wider and 1 m taller. |
+| 8 ultimate | **Reinforced Bulkhead**: Bulkhead can go up 10 m farther away (30 m) and stands 4 seconds longer. | **Wide Bulkhead**: Bulkhead is 4 m wider and 1 m taller. |
 | 10 passive | **Braced**: Take 15% less damage while standing on a point, or beside your own minions. | **Second Wind**: Regain 8 health a second when you haven't been hit for a while. |
 | 12 talent | **Deflector**: Rampart sends 25% of the damage it blocks back at whoever dealt it. | **Armoured Drone**: Patch Drone has twice the health and stays 4 seconds longer. |
 | 14 trait | **Steady Guard**: Abilities recover 15% faster, so a broken Rampart comes back sooner. | **Pump Action**: Your shotgun fires 10% faster. |
@@ -274,7 +274,8 @@ Every ability and weapon hits minions, Bastions and camp guards as it hits heroe
 as `Tests/CoreSim/Tests/WaveKitTests.cs` checks it:
 
 - **Bulwark** protects: Rampart stops minion fire at him and the teammates behind it, and Bulkhead stops a wave's fire
-  and feet (`UnitRules.LineOfFire`, `UnitRules.Walk`) while his team shoots through. His shotgun clears a wave from close up.
+  and feet (`UnitRules.LineOfFire`, `UnitRules.Walk`) from either side: his own wave and team can't shoot through it.
+  His shotgun clears a wave from close up.
 - **Lancer** clears: Incendiary Grenade catches a whole wave; Thermite destroys Scrappers outright.
 - **Mender** protects his own wave: Mending Canister regenerates minions, Purge frees them from slows, and Mending Rounds heal the minion he shoots.
 - **Bolete** clears with his bombs' bursts, which catch a clump of minions, while Rot Spore wilts a wave's fire and

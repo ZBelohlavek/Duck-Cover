@@ -339,6 +339,11 @@ namespace DuckAndCover.Core
         /// <summary>Stops shots and rays (the Game layer gives it a collider).</summary>
         public bool blocksShots;
         /// <summary>
+        /// Solid cover: stops its own team's shots, ability rays and sight as well as the enemy's (Bulkhead).
+        /// Off, its team shoots and sees through it (Rampart).
+        /// </summary>
+        public bool blocksBothTeams;
+        /// <summary>
         /// Size of a solid object (a barrier or gate): a wall this wide and high, <see cref="SolidDepth"/>
         /// thick, standing on its spot and facing the caster's aim. Shots and ability rays stop on it
         /// when <see cref="blocksShots"/> is set. 0 = no solid shape.
@@ -371,6 +376,8 @@ namespace DuckAndCover.Core
         /// </summary>
         public float expandFrom;
         public float expandTime;
+        /// <summary>A wall that comes up out of the ground: seconds until it stands at its full <see cref="height"/>. 0 = at once.</summary>
+        public float riseTime;
         /// <summary>Share of the damage it takes that goes back to whoever dealt it (0.25 = a quarter).</summary>
         public float reflect;
         /// <summary>Held abilities' objects: health regained per second while lowered, after <see cref="regenDelay"/> seconds down.</summary>

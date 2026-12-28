@@ -143,7 +143,7 @@ namespace DuckAndCover.Core
         /// rays and block line of sight like walls, and report a Device hit with the object's id.
         /// </summary>
         public IReadOnlyList<ObjectState> Objects;
-        /// <summary>Whether a shooter's ray passes through an object (their own team's, with friendly fire off).</summary>
+        /// <summary>Whether a shooter's ray passes through an object (<see cref="SolidObjects.LetsThrough"/>).</summary>
         public Func<int, ObjectState, bool> PassesObject;
 
         /// <param name="geometry">Answers Raycast for map geometry (players are ignored) and PlayersInZone.</param>
@@ -213,7 +213,7 @@ namespace DuckAndCover.Core
         /// <summary>Nothing of the map between the point and the player's chest.</summary>
         public bool HasLineOfSight(Vec3 from, int playerId, int tick) => HasLineOfSightFor(-1, from, playerId, tick);
 
-        /// <summary>Line of sight for something a player owns (a sentry): their own team's barriers don't block it.</summary>
+        /// <summary>Line of sight for something a player owns (a sentry): their own team's barriers don't block it, solid cover does.</summary>
         public bool HasLineOfSightFor(int viewerId, Vec3 from, int playerId, int tick)
         {
             if (!History.PoseAt(playerId, tick, out var pose)) return false;

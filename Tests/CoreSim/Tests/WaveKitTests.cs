@@ -85,6 +85,25 @@ static class WaveKitTests
     }
 
     [Test]
+    static void BulkheadStopsHisOwnMinionsFireAndTrapsNone()
+    {
+        var h = OnGround("bulwark");
+        int ours = U(h).Spawn(WaveHarness.Scrapper, TeamId.A, new Vec3(2f, 0f, 4f));
+        int theirs = U(h).Spawn(WaveHarness.Scrapper, TeamId.B, new Vec3(2f, 0f, 9f));
+        int near = U(h).Spawn(WaveHarness.Scrapper, TeamId.A, new Vec3(-2f, 0f, 5.95f));
+        int far = U(h).Spawn(WaveHarness.Scrapper, TeamId.B, new Vec3(-3f, 0f, 6.1f));
+        h.Tick();
+        Check.True(U(h).LineOfFire(ours, theirs), "a clear shot before the wall");
+        Check.True(h.Use(A1, 2, new Vec3(0f, 0f, 6f) - h.Eye(A1)).IsAccepted, "Bulkhead 6 m ahead");
+        h.Run(0.3f);
+        var wall = h.Abilities.State.objects.First(o => o.defId == "bulwark_bulkhead");
+        Check.False(U(h).LineOfFire(ours, theirs) || U(h).LineOfFire(theirs, ours), "neither side's minion shoots through it");
+        float clear = ObjectDef.SolidDepth * 0.5f + h.R.torsoRadius * U(h).Unit(near).size;
+        Check.True(U(h).Unit(near).position.z <= wall.position.z - clear, "a minion standing there is put out on its own side");
+        Check.True(U(h).Unit(far).position.z >= wall.position.z + clear, "and one just past it on the other");
+    }
+
+    [Test]
     static void MenderKeepsHerWaveAlive()
     {
         var h = OnGround("mender");

@@ -144,7 +144,7 @@ namespace DuckAndCover.Core
         /// <summary>
         /// Whether a unit's shot at a target would reach it now: a ray from the unit's chest to the
         /// target's chest that no map geometry and no enemy barrier or gate stops. The unit's own
-        /// team's barriers let its shots through, as they do for heroes; other bodies don't block.
+        /// team's barriers let its shots through, as they do for heroes, but cover solid to both teams (Bulkhead) doesn't; other bodies don't block.
         /// Range is the caller's to check. Minion attacks call this before
         /// <see cref="DamageRules.Damage"/>, so Rampart and Bulkhead shelter heroes from a wave.
         /// </summary>
@@ -165,8 +165,29 @@ namespace DuckAndCover.Core
             return hit.kind == HitKind.Player && hit.playerId == targetId;
         }
 
+        /// <summary>
+        /// A wall came up where units stand: put each one out on the side it was already on, so none is
+        /// stuck in it (where nothing could hit it).
+        /// </summary>
+        void ClearFrom(ObjectSpawnedEvent wall)
+        {
+            Vec3 right = Vec3.Cross(Vec3.Up, wall.facing);
+            foreach (var u in Roster.Living())
+            {
+                if (u.anchored) continue;
+                Vec3 rel = u.position - wall.position;
+                if (Math.Abs(rel.y) > wall.height || Math.Abs(Vec3.Dot(rel, right)) > wall.width * 0.5f) continue;
+                float through = Vec3.Dot(rel, wall.facing);
+                float need = ObjectDef.SolidDepth * 0.5f + Rules.torsoRadius * u.size + 0.01f - Math.Abs(through);
+                if (need <= 0f) continue;
+                u.position = Slide(u, wall.facing * (through >= 0f ? need : -need));
+                history.Record(u.id, State.tick, u.Pose());
+            }
+        }
+
         void OnEvent(GameEvent e)
         {
+            if (e is ObjectSpawnedEvent placed && placed.blocksMovement && placed.width > 0f && placed.height > 0f) { ClearFrom(placed); return; }
             if (!(e is PushedEvent pushed) || !UnitIds.IsUnit(pushed.targetId)) return;
             var u = Roster.Get(pushed.targetId);
             if (u == null || !u.alive || u.anchored || pushed.distance <= 0f) return;

@@ -284,7 +284,7 @@ namespace DuckAndCover.Core
         {
             var u = Units.Unit(unitId);
             if (u == null || !u.alive || !combat.Damage.IsAlive(targetId)) return false;
-            // Map geometry and enemy barriers and gates block the shot; the unit's own team's let it through (WP20).
+            // Map geometry and enemy barriers and gates block the shot; the unit's own team's let it through (WP20), all but Bulkhead.
             return Units.LineOfFire(unitId, targetId);
         }
 

@@ -75,8 +75,17 @@ namespace DuckAndCover.Core
         /// </summary>
         Vec3 Settle(Vec3 position)
         {
-            if (world.Raycast(position + Vec3.Up * 0.2f, Vec3.Up * -1f, SettleDepth + 0.2f, Match.tick, out var ground) && ground.kind == HitKind.World)
-                return ground.point;
+            Vec3 from = position + Vec3.Up * 0.2f;
+            float left = SettleDepth + 0.2f;
+            // Aimed at the top of another wall: look on down through it (a ray starting inside one doesn't count).
+            for (int i = 0; i < 4 && left > 0f; i++)
+            {
+                if (!world.Raycast(from, Vec3.Up * -1f, left, Match.tick, out var ground)) break;
+                if (ground.kind == HitKind.World) return ground.point;
+                if (ground.kind != HitKind.Device) break;
+                from = ground.point - Vec3.Up * 0.01f;
+                left -= ground.distance + 0.01f;
+            }
             return position;
         }
 

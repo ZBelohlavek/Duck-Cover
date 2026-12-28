@@ -191,15 +191,15 @@
         {
             "id": "bulwark_reinforced_bulkhead",
             "displayName": "Reinforced Bulkhead",
-            "description": "Bulkhead holds twice as much damage and stands 4 seconds longer.",
+            "description": "Bulkhead can go up 10 m farther away and stands 4 seconds longer.",
             "kind": "ultimate",
             "stats": [],
             "abilityChanges": [
                 {
                     "ability": "bulwark_bulkhead",
-                    "param": "object.health",
-                    "op": "multiply",
-                    "value": 2,
+                    "param": "range",
+                    "op": "add",
+                    "value": 10,
                     "text": ""
                 },
                 {

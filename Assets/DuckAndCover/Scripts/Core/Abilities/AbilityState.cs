@@ -47,6 +47,18 @@ namespace DuckAndCover.Core
             }
         }
 
+        /// <summary>How much of a wall stands above the ground right now (<see cref="ObjectDef.riseTime"/>): what shots and sight stop on.</summary>
+        public float Height
+        {
+            get
+            {
+                if (def == null) return 0f;
+                if (def.riseTime <= 0f || age >= def.riseTime) return def.height;
+                float left = 1f - Math.Max(0f, age) / def.riseTime; // quick start, slow finish, as it is drawn
+                return def.height * (1f - left * left * left);
+            }
+        }
+
         public ObjectState Clone()
         {
             var c = (ObjectState)MemberwiseClone();
