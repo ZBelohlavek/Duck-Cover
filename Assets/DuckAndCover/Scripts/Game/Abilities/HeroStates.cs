@@ -26,6 +26,15 @@ namespace DuckAndCover.Game
         /// <summary>Drawn over walls.</summary>
         private readonly FxCanvas over;
         private bool revealed;
+        /// <summary>A bright rim over their body this frame, and whether it takes the body's place.</summary>
+        private bool lit;
+        private bool clear;
+        private Color sheen;
+        /// <summary>How each hero has been moving, for lines that trail behind them.</summary>
+        private readonly Dictionary<int, Vector3> places = new Dictionary<int, Vector3>();
+        private readonly Dictionary<int, Vector3> speeds = new Dictionary<int, Vector3>();
+        private Vector3 speed;
+        private float step;
         private readonly List<Badge> badges = new List<Badge>();
         private float clock;
 
@@ -39,6 +48,7 @@ namespace DuckAndCover.Game
         public void Tick(float dt)
         {
             clock += dt;
+            step = dt;
         }
 
         /// <param name="friend">On the local player's team.</param>
@@ -49,9 +59,13 @@ namespace DuckAndCover.Game
             {
                 return;
             }
+            speed = Moving(unit.playerId, chest);
             revealed = false;
+            lit = false;
+            clear = false;
             if (unit.stealthed && !friend)
             {
+                CombatView.Instance.Sheen(unit.playerId, false, sheen, false);
                 CombatView.Instance.Reveal(unit.playerId, false, 0f);
                 Shimmer(chest);
                 return;
@@ -77,7 +91,36 @@ namespace DuckAndCover.Game
                 badges.Add(new Badge { shape = FxShape.Plus, color = AbilityLooks.Heal, left = 1f });
             }
             CombatView.Instance.Reveal(unit.playerId, revealed, revealed ? InFront(chest) : 0f);
+            CombatView.Instance.Sheen(unit.playerId, lit, sheen, clear);
             Badges(chest + new Vector3(0f, BadgeHeight, 0f), revealed ? over : fx);
+        }
+
+        /// <summary>Metres a second along the floor, smoothed so that trails don't jitter.</summary>
+        Vector3 Moving(int id, Vector3 chest)
+        {
+            if (!places.TryGetValue(id, out Vector3 was))
+            {
+                was = chest;
+            }
+            speeds.TryGetValue(id, out Vector3 before);
+            Vector3 now = step <= 0f ? before : (chest - was) / step;
+            now.y = 0f;
+            // Put somewhere else in one step (a respawn), not moving.
+            if (now.magnitude > 40f)
+            {
+                now = Vector3.zero;
+            }
+            Vector3 smooth = Vector3.Lerp(before, now, Mathf.Clamp01(step * 10f));
+            places[id] = chest;
+            speeds[id] = smooth;
+            return smooth;
+        }
+
+        void Glow(Color color, bool alone)
+        {
+            lit = true;
+            clear = alone;
+            sheen = color;
         }
 
         static float Rand(int a, int b)
@@ -175,10 +218,10 @@ namespace DuckAndCover.Game
                     Rising(FxShape.Plus, chest, look.main, 5, .13f, true);
                     break;
                 case "spoils":
-                    Rising(FxShape.Leaf, chest, look.main, 5, .13f, true);
+                    Trailing(chest, look.main, new Color(.92f, 1f, .72f), -.95f, -.20f);
                     break;
                 case "poison":
-                    Rising(FxShape.Soft, chest, look.main, 9, .13f, false);
+                    Infested(chest, look.main);
                     break;
                 case "bleed":
                     Falling(chest, look.main);
@@ -187,7 +230,7 @@ namespace DuckAndCover.Game
                     Falling(chest, look.main);
                     break;
                 case "speed":
-                    Speed(chest, look.main);
+                    Trailing(chest, look.main, Color.Lerp(look.main, Color.white, .6f), -.80f, .45f);
                     break;
                 case "frenzy":
                     Frenzy(chest, look.main, Left(status));
@@ -242,15 +285,18 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>A band wound around the mouth.</summary>
+        /// <summary>Two ribbons winding slowly around whoever can't use their abilities. The badge over them says what it is.</summary>
         void Gag(Vector3 chest, Color color)
         {
-            GroundPatch ring = GroundPatch.Flat(chest + new Vector3(0f, .48f, 0f), .4f);
-            fx.Arc(ring, .33f, .12f, 0f, 1f, FxCanvas.Ink, .7f, 1f);
-            for (int i = 0; i < 8; i++)
+            Color pale = Color.Lerp(color, Color.white, .6f);
+            for (int i = 0; i < 4; i++)
             {
-                float from = i / 8f + clock * .35f;
-                fx.Arc(ring, .33f, .075f, from, from + .085f, color, 1f, 1f);
+                float turn = i * .27f + clock * (.55f + .1f * i);
+                float low = -.98f + .30f * i + .05f * Mathf.Sin(clock * 3f + i);
+                float wide = .62f - .05f * i;
+                fx.Swirl(chest, wide, wide - .08f, low, low + .22f, turn, .72f, .085f, FxCanvas.Ink, .55f, .5f);
+                fx.Swirl(chest, wide, wide - .08f, low, low + .22f, turn, .72f, .060f, color, .95f, .7f);
+                fx.Swirl(chest, wide, wide - .08f, low, low + .22f, turn, .72f, .018f, pale, 1f, .7f);
             }
         }
 
@@ -282,19 +328,59 @@ namespace DuckAndCover.Game
             }
         }
 
+        /// <summary>Gold light in cracks over his arms and chest, and arcs of it sweeping up around him.</summary>
         void Rage(Vector3 chest, Color color, float left)
         {
-            Color hot = new Color(1f, .42f, .10f);
+            Color pale = new Color(1f, .94f, .70f);
+            Glow(color, false);
             GroundPatch ring = Feet(chest, 1f);
-            fx.Fill(ring, 0f, .95f, hot, .45f, .05f, .8f);
+            fx.Fill(ring, 0f, .95f, color, .30f, .04f, .5f);
             Countdown(ring, .95f, color, left);
-            Flames(chest, hot, color, 16, .34f);
-            // Shoulders and fists burn hottest: the axe hits harder.
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 6; i++)
             {
-                Vector3 at = chest + fx.Right * (i == 0 ? .42f : -.42f) + new Vector3(0f, .42f, 0f);
-                float s = .36f + .05f * Mathf.Sin(clock * 17f + i * 2f);
-                fx.Along(FxShape.Flame, at, new Vector3(0f, 1f, 0f), s, s * .5f, color, .95f, .7f);
+                float t = Mathf.Repeat(clock * .75f + i / 6f, 1f);
+                float alpha = Mathf.Sin(t * Mathf.PI);
+                float turn = i * .381966f + clock * .35f;
+                float low = -1.05f + .9f * t;
+                fx.Swirl(chest, .78f, .62f, low, low + 1.05f, turn, .26f, .10f, color, alpha * .85f, .45f);
+                fx.Swirl(chest, .78f, .62f, low, low + 1.05f, turn, .25f, .030f, pale, alpha, .6f);
+            }
+            // Two points of light standing off the shoulders: the axe hits harder.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 shoulder = chest + fx.Right * (side * .40f) + new Vector3(0f, .30f, 0f);
+                Vector3 tip = shoulder + fx.Right * (side * (.20f + .05f * Mathf.Sin(clock * 9f + side))) + new Vector3(0f, .78f, 0f);
+                Vector3 bend = shoulder + fx.Right * (side * .52f) + new Vector3(0f, .30f, 0f);
+                fx.Curve(shoulder, bend, tip, .10f, color, 1f, 0f, .5f);
+                fx.Curve(shoulder, bend, tip, .035f, pale, 1f, 0f, .6f);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Crack(chest, i, color, pale);
+            }
+        }
+
+        /// <summary>One glowing crack on the side of the body that faces the eye: arms first, then the chest.</summary>
+        void Crack(Vector3 chest, int i, Color color, Color pale)
+        {
+            Vector3 near = (fx.Eye - chest).normalized * .34f;
+            float side = i % 2 == 0 ? 1f : -1f;
+            Vector3 at = i < 6
+                ? chest + near + fx.Right * (side * (.36f + .10f * Rand(i, 111))) + new Vector3(0f, .32f - .16f * (i / 2) + .06f * Rand(i, 112), 0f)
+                : chest + near + fx.Right * (side * .10f) + new Vector3(0f, .22f, 0f);
+            float beat = .65f + .35f * Mathf.Sin(clock * 5f + i);
+            for (int arm = 0; arm < 3; arm++)
+            {
+                Vector3 before = at;
+                float angle = (arm + Rand(i, 113 + arm)) / 3f * 2f * Mathf.PI;
+                for (int k = 0; k < 2; k++)
+                {
+                    float bent = angle + (Rand(i, 120 + arm * 2 + k) - .5f) * 1.6f;
+                    Vector3 now = before + (fx.Right * Mathf.Cos(bent) + fx.Up * Mathf.Sin(bent)) * .085f;
+                    fx.Line(before, now, .022f, color, beat, beat, .6f);
+                    fx.Line(before, now, .008f, pale, beat, beat, .7f);
+                    before = now;
+                }
             }
         }
 
@@ -333,31 +419,82 @@ namespace DuckAndCover.Game
             }
         }
 
-        void Speed(Vector3 chest, Color color)
+        /// <summary>
+        /// Short lines streaming back from someone who is moving, between two heights on the body. Standing still, small
+        /// sparks of the same colour rise instead, so the state can still be seen.
+        /// </summary>
+        void Trailing(Vector3 chest, Color color, Color core, float low, float high)
         {
-            for (int i = 0; i < 6; i++)
+            float fast = speed.magnitude;
+            float moving = Mathf.Clamp01((fast - .4f) / 1.2f);
+            if (moving > 0f)
             {
-                float t = Mathf.Repeat(clock * 1.7f + i / 6f, 1f);
-                float side = i % 2 == 0 ? .46f : -.46f;
-                Vector3 at = chest + fx.Right * side + new Vector3(0f, -1f + 1.7f * t, 0f);
-                float alpha = Mathf.Sin(t * Mathf.PI);
-                fx.Sprite(FxShape.Chevron, at, .19f, 0f, FxCanvas.Ink, .5f * alpha, 1f);
-                fx.Sprite(FxShape.Chevron, at, .145f, 0f, color, alpha, 1f);
+                Vector3 back = speed / -fast;
+                Vector3 across = new Vector3(back.z, 0f, -back.x);
+                for (int i = 0; i < 9; i++)
+                {
+                    float t = Mathf.Repeat(clock * (2.2f + Rand(i, 131)) + Rand(i, 132), 1f);
+                    float alpha = Mathf.Sin(t * Mathf.PI) * moving;
+                    float length = (.55f + .55f * Rand(i, 133)) * Mathf.Clamp(fast * .3f, .6f, 1.5f);
+                    Vector3 from = chest + back * (.18f + .5f * t) + across * ((Rand(i, 134) - .5f) * .8f) + new Vector3(0f, Mathf.Lerp(low, high, (i + Rand(i, 135)) / 9f), 0f);
+                    Vector3 to = from + back * length;
+                    fx.Line(from, to, .060f, FxCanvas.Ink, alpha * .35f, 0f, 1f);
+                    fx.Line(from, to, .045f, color, alpha, 0f, .75f);
+                    fx.Line(from, from + back * (length * .6f), .014f, core, alpha, 0f, .8f);
+                }
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                float t = Mathf.Repeat(clock * .9f + Rand(i, 136), 1f);
+                float angle = (i + Rand(i, 137)) / 5f * 2f * Mathf.PI;
+                Vector3 at = chest + new Vector3(Mathf.Sin(angle) * .46f, Mathf.Lerp(low, high, t), Mathf.Cos(angle) * .46f);
+                float alpha = Mathf.Sin(t * Mathf.PI) * (1f - moving);
+                fx.Along(FxShape.Shard, at, Vector3.up, .13f, .06f, color, alpha, .9f);
             }
         }
 
-        /// <summary>Mushrooms sprouting on the shoulders, spores, and the time left at the feet.</summary>
+        /// <summary>Clumps of the spore stuck to a body, with dark breath coming off them.</summary>
+        void Infested(Vector3 chest, Color color)
+        {
+            Color dark = Color.Lerp(color, FxCanvas.Ink, .45f);
+            for (int i = 0; i < 5; i++)
+            {
+                float angle = (i * .381966f + .1f) * 2f * Mathf.PI;
+                Vector3 at = chest + new Vector3(Mathf.Sin(angle) * .40f, -.62f + .28f * i, Mathf.Cos(angle) * .40f);
+                float size = (.11f + .05f * Rand(i, 141)) * (1f + .10f * Mathf.Sin(clock * 5f + i));
+                fx.Sprite(FxShape.Soft, at, size * 2.2f, 0f, color, .6f, .3f);
+                fx.Sprite(FxShape.Spore, at, size * 1.2f, i, FxCanvas.Ink, .6f, 1f);
+                fx.Sprite(FxShape.Spore, at, size, i, color, 1f, 1f);
+                float t = Mathf.Repeat(clock * .7f + Rand(i, 142), 1f);
+                fx.Sprite(FxShape.Puff, at + new Vector3(0f, .1f + .5f * t, 0f), .10f + .10f * t, t * 2f + i, dark, Mathf.Sin(t * Mathf.PI) * .6f, .8f);
+            }
+        }
+
+        /// <summary>A golden rim over the whole body, a small cap on the shoulder, two arrows over the head and the time left at the feet.</summary>
         void Frenzy(Vector3 chest, Color color, float left)
         {
+            Color pale = Color.Lerp(color, Color.white, .6f);
+            Glow(color, false);
             Countdown(Feet(chest, 1f), .85f, color, left);
-            for (int i = 0; i < 3; i++)
+            Vector3 shoulder = chest + fx.Right * -.30f + new Vector3(0f, .52f, 0f);
+            float size = .19f * (1f + .06f * Mathf.Sin(clock * 9f));
+            fx.Sprite(FxShape.Soft, shoulder, .34f, 0f, color, .8f, .2f);
+            fx.Sprite(FxShape.Mushroom, shoulder, size * 1.18f, .25f, FxCanvas.Ink, .7f, 1f);
+            fx.Sprite(FxShape.Mushroom, shoulder, size, .25f, color, 1f, 1f);
+            float hop = .05f * Mathf.Sin(clock * 6f);
+            for (int i = 0; i < 2; i++)
             {
-                float size = (i == 1 ? .24f : .18f) * (1f + .08f * Mathf.Sin(clock * 9f + i * 2f));
-                Vector3 at = chest + fx.Right * ((i - 1) * .36f) + new Vector3(0f, i == 1 ? .92f : .50f, 0f);
-                fx.Sprite(FxShape.Mushroom, at, size * 1.18f, (1 - i) * .35f, FxCanvas.Ink, .7f, 1f);
-                fx.Sprite(FxShape.Mushroom, at, size, (1 - i) * .35f, color, 1f, 1f);
+                Vector3 at = chest + fx.Right * -.62f + new Vector3(0f, .74f + .19f * i + hop, 0f);
+                fx.Sprite(FxShape.Chevron, at, .20f, 0f, FxCanvas.Ink, .6f, 1f);
+                fx.Sprite(FxShape.Chevron, at, .16f, 0f, pale, 1f, 1f);
             }
-            Speed(chest, color);
+            for (int i = 0; i < 9; i++)
+            {
+                float t = Mathf.Repeat(clock * 1.1f + Rand(i, 151), 1f);
+                float angle = (i + Rand(i, 152)) / 9f * 2f * Mathf.PI;
+                Vector3 at = chest + new Vector3(Mathf.Sin(angle) * .48f, -.9f + 2f * t, Mathf.Cos(angle) * .48f);
+                fx.Along(FxShape.Soft, at, Vector3.up, .10f, .03f, pale, Mathf.Sin(t * Mathf.PI), .5f);
+            }
         }
 
         void Ward(Vector3 chest, Color color)
@@ -371,22 +508,25 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>What teammates see of a cloaked friend.</summary>
+        /// <summary>What teammates see of a cloaked friend: a body of clear violet glass, with leaves still coming off it.</summary>
         void Cloaked(Vector3 chest, Color color, float left)
         {
+            Glow(color, true);
             Countdown(Feet(chest, 1f), .8f, color, left);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 9; i++)
             {
-                float angle = (i / 5f + clock * .3f) * 2f * Mathf.PI;
-                Vector3 at = chest + new Vector3(Mathf.Sin(angle) * .6f, .35f * Mathf.Sin(clock * 2f + i * 1.7f), Mathf.Cos(angle) * .6f);
-                fx.Sprite(FxShape.Leaf, at, .13f, angle, color, .8f, .9f);
+                float t = Mathf.Repeat(clock * .45f + Rand(i, 161), 1f);
+                float angle = (i / 9f + clock * .12f) * 2f * Mathf.PI;
+                float far = .42f + .45f * t;
+                Vector3 at = chest + new Vector3(Mathf.Sin(angle) * far, -.7f + 1.4f * Rand(i, 162) + .25f * t, Mathf.Cos(angle) * far);
+                fx.Sprite(FxShape.Leaf, at, .10f + .05f * Rand(i, 163), angle + t * 2f, i % 3 == 0 ? new Color(.62f, .68f, .32f) : color, .85f * Mathf.Sin(t * Mathf.PI), .9f);
             }
         }
 
         /// <summary>All an enemy sees of a cloak, and only from close by: a pale figure with bent light running down it.</summary>
         void Shimmer(Vector3 chest)
         {
-            fx.Figure(chest - new Vector3(0f, 1.1f, 0f), .018f, new Color(.86f, .78f, 1f), .38f, .16f);
+            fx.Figure(chest - new Vector3(0f, 1.1f, 0f), .018f, new Color(.80f, .64f, 1f), .38f, .14f);
             for (int i = 0; i < 9; i++)
             {
                 float height = -1f + 1.85f * (i + Mathf.Repeat(clock * .6f, 1f)) / 9f;
@@ -407,7 +547,7 @@ namespace DuckAndCover.Game
                 float angle = (Rand(i, 101) + clock * (1.6f + Rand(i, 102))) * 2f * Mathf.PI;
                 float far = .15f + .55f * Rand(i, 103);
                 Vector3 at = chest + new Vector3(Mathf.Sin(angle) * far, -.75f + 1.5f * Rand(i, 104) + .12f * Mathf.Sin(clock * 11f + i), Mathf.Cos(angle) * far);
-                AbilityCasts.DrawBat(fx, at, .30f, clock * 28f + i, 1f, look.main, look.second);
+                AbilityCasts.DrawBat(fx, at, .32f, clock * 28f + i, 1f, look, .5f * (Rand(i, 105) - .5f));
             }
         }
     }

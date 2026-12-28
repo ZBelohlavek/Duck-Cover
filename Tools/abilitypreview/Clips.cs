@@ -96,6 +96,40 @@ namespace AbilityPreview
                 c.walls = new[] { new[] { -6.5f, 1.25f, 10f, 3f, 2.5f, 1f } }; }));
             list.Add(With(All1("lancer_firebomb_aim", list), c => { c.id = "lancer_firebomb_aim_side"; c.hold = 2.4f; c.sweep = 5f; c.fov = 40f; c.camera = new[] { 8.5f, 5f, -1f }; c.look = new[] { -.6f, .3f, 6f }; c.sides = true; }));
             list.Add(With(All1("lancer_firebomb_aim_side", list), c => { c.id = "lancer_firebomb_aim_foe"; c.hold = 2.4f; c.sweep = 5f; c.foe = true; }));
+            // The other heroes from the same side as the panels of their design sheets.
+            void Sheet(string id, string from, Action<Clip> change) => list.Add(With(All1(from, list), c => { c.id = id; c.each = null; change(c); }));
+            Sheet("bulwark_rampart_sheet", "bulwark_rampart", c => { c.aim = new[] { 9f, 1.1f, 0f }; c.enemy = new[] { 9f, 0f }; c.friendHero = "lancer"; c.friend = new[] { -2.4f, .8f }; c.camera = new[] { 5.6f, 1.9f, -5.4f }; c.look = new[] { .7f, 1.3f, 0f }; c.each = (s, t) => s.Shoot(HeroHarness.B1, t, .9f, 2.8f); });
+            Sheet("bulwark_drone_sheet", "bulwark_drone", c => { c.camera = new[] { -1.4f, 2.9f, -3.6f }; c.look = new[] { .25f, 1.75f, 0f }; });
+            Sheet("bulwark_bulkhead_sheet", "bulwark_bulkhead", c => { c.aim = new[] { 0f, 0f, 6f }; c.enemy = new[] { -2.2f, 12f }; c.enemy2Hero = "rigger"; c.enemy2 = new[] { 2.8f, 11f }; c.friendHero = "mender"; c.friend = new[] { 1.9f, 1f }; c.camera = new[] { -1.4f, 4.6f, -6.4f }; c.look = new[] { 0f, 1f, 4f }; c.fov = 44f; c.seconds = 9.2f;
+                c.each = (s, t) => { s.Shoot(HeroHarness.B1, t, 1f, 3.4f); s.Shoot(HeroHarness.B2, t, 1.2f, 3.4f, HeroHarness.A2); }; });
+            Sheet("bulwark_bulkhead_sheet_foe", "bulwark_bulkhead_sheet", c => { c.foe = true; c.camera = new[] { 5f, 2.6f, 14f }; c.look = new[] { 0f, 1.4f, 6f }; c.each = (s, t) => s.Shoot(HeroHarness.B1, t, 1f, 3f); c.seconds = 3.4f; });
+            // Bulkhead shot down: cracks at half its health, worse at a quarter, then it falls apart.
+            Sheet("bulwark_bulkhead_break", "bulwark_bulkhead_sheet", c => { c.enemy2Hero = ""; c.enemy = new[] { -2.2f, 11f }; c.camera = new[] { -3.4f, 3.2f, -4.6f }; c.look = new[] { .2f, 1.3f, 5f }; c.seconds = 6f;
+                c.each = (s, t) => { s.Shoot(HeroHarness.B1, t, .5f, 4f); s.Wear(t, 1f, 4f); }; });
+            Sheet("bulwark_bulkhead_break_foe", "bulwark_bulkhead_break", c => { c.foe = true; c.camera = new[] { 3.4f, 2.2f, 12.4f }; c.look = new[] { -.3f, 1.3f, 6f }; c.each = (s, t) => { s.Shoot(HeroHarness.B1, t, .5f, 4f); s.Wear(t, 1f, 4f); }; });
+            Sheet("mender_canister_sheet", "mender_canister", c => { c.aim = new[] { 5f, 0f, 0f }; c.friend = new[] { 6.7f, .9f }; c.camera = new[] { 3.4f, 3.6f, -8f }; c.look = new[] { 3.5f, .6f, .2f }; c.fov = 40f; });
+            Sheet("mender_purge_sheet", "mender_purge", c => { c.aim = new[] { 0f, 1.1f, 7f }; c.friend = new[] { -2.6f, .3f }; c.enemyHero = ""; c.enemy2Hero = ""; c.camera = new[] { .4f, 1.9f, 6.4f }; c.look = new[] { -.9f, 1f, 0f }; c.setup = s => s.Poison(HeroHarness.A2, 3); });
+            Sheet("mender_rounds_sheet", "mender_rounds", c => { c.aim = new[] { 5f, 1.1f, 0f }; c.friendHero = "lancer"; c.friend = new[] { 4.6f, .3f }; c.camera = new[] { 1.6f, 1.9f, -5f }; c.look = new[] { 2.4f, 1.2f, 0f }; c.each = (s, t) => { if (t > .9f) { s.Shoot(HeroHarness.A1, t, .9f, 3f, HeroHarness.A2); } }; });
+            Sheet("rigger_cloak_sheet", "rigger_cloak", c => { c.aim = new[] { 7f, 1.1f, 0f }; c.enemyHero = "lancer"; c.enemy = new[] { 4f, 1.4f }; c.camera = new[] { 1.7f, 1.8f, -5.6f }; c.look = new[] { 1.8f, 1f, 0f }; });
+            Sheet("rigger_cloak_sheet_foe", "rigger_cloak_sheet", c => c.foe = true);
+            Sheet("rigger_stim_sheet", "rigger_stim", c => { c.camera = new[] { 1.6f, 1.6f, 2.8f }; c.look = new[] { .1f, 1.15f, 0f }; });
+            Sheet("rigger_stim_run", "rigger_stim", c => { c.aim = new[] { 7f, 1.1f, 0f }; c.camera = new[] { 3f, 1.9f, -6f }; c.look = new[] { 3f, 1f, 0f }; c.each = (s, t) => { if (t > .5f) { s.Walk(HeroHarness.A1, 3.4f, 0f); } }; });
+            Sheet("rigger_hush_sheet", "rigger_hush", c => { c.aim = new[] { 4.6f, 0f, 0f }; c.enemyHero = "lancer"; c.enemy = new[] { 5.9f, .8f }; c.enemy2Hero = "bulwark"; c.enemy2 = new[] { 8.9f, 1.3f }; c.camera = new[] { 3.4f, 3.4f, -8.4f }; c.look = new[] { 4f, .7f, 0f }; c.fov = 40f; });
+            Sheet("warchief_leap_sheet", "warchief_leap", c => { c.aim = new[] { 5f, 0f, 0f }; c.enemy = new[] { 3.2f, 1.6f }; c.enemy2Hero = "bulwark"; c.enemy2 = new[] { 7.2f, 1.2f }; c.camera = new[] { 4.6f, 3.2f, -8f }; c.look = new[] { 4.6f, .7f, 0f }; c.fov = 40f; });
+            Sheet("warchief_axe_throw_sheet", "warchief_axe_throw", c => { c.aim = new[] { 7f, 1.1f, 0f }; c.enemyHero = "lancer"; c.enemy = new[] { 7f, 0f }; c.camera = new[] { 3.2f, 1.7f, -7.4f }; c.look = new[] { 3.5f, 1.1f, 0f }; });
+            Sheet("warchief_rage_sheet", "warchief_rage", c => { c.camera = new[] { .7f, 1.6f, 4.2f }; c.look = new[] { 0f, 1.15f, 0f }; c.setup = s => s.Hurt(HeroHarness.A1, .4f); });
+            Sheet("skulk_shrapnel_sheet", "skulk_shrapnel", c => { c.aim = new[] { 6f, 0f, 0f }; c.enemy = new[] { 6.3f, .5f }; c.camera = new[] { -2.6f, 4f, -4.6f }; c.look = new[] { 4f, .3f, .2f }; c.fov = 40f; });
+            Sheet("skulk_shrapnel_sheet_foe", "skulk_shrapnel_sheet", c => c.foe = true);
+            Sheet("skulk_knife_sheet", "skulk_knife", c => { c.aim = new[] { 1.9f, 1.1f, 0f }; c.enemy = new[] { 1.8f, 0f }; c.camera = new[] { .9f, 1.7f, -3.8f }; c.look = new[] { .9f, 1.1f, 0f }; });
+            // His passive: the reward of a finished creature, wherever it fell.
+            Sheet("skulk_spoils_sheet", "skulk_knife", c => { c.aim = new[] { 9f, 1.1f, 0f }; c.enemyHero = "rigger"; c.enemy = new[] { -1.4f, .4f }; c.camera = new[] { .9f, 1.8f, -5.6f }; c.look = new[] { 1.4f, .9f, 0f }; c.move = "idle"; c.setup = s => s.Hurt(HeroHarness.A1, .5f);
+                c.each = (s, t) => { if (t < .04f) { s.H.Events.Publish(new KillRewardEvent { playerId = 1, abilityId = "skulk_jungle_stalker", victimId = HeroHarness.B1, victim = KillVictims.Camp }); s.H.Abilities.ApplyStatus(1, "skulk_spoils", 1, .1f); } s.Walk(HeroHarness.A1, 1.5f, 0f); }; });
+            Sheet("bolete_bloom_sheet", "bolete_bloom", c => { c.aim = new[] { 2.6f, 0f, 0f }; c.friendHero = "lancer"; c.friend = new[] { 4.3f, 1.4f }; c.camera = new[] { 1.4f, 4.4f, -6.2f }; c.look = new[] { 2.3f, .5f, .2f }; c.fov = 42f; });
+            Sheet("bolete_rot_sheet", "bolete_rot", c => { c.aim = new[] { 5.6f, 0f, 0f }; c.enemy = new[] { 5.9f, .4f }; c.enemy2Hero = ""; c.camera = new[] { 3f, 2.5f, -7.6f }; c.look = new[] { 3.6f, .9f, 0f }; c.fov = 40f; });
+            Sheet("bolete_rot_sheet_foe", "bolete_rot_sheet", c => c.foe = true);
+            Sheet("bolete_frenzy_sheet", "bolete_frenzy", c => { c.aim = new[] { 3.6f, 1.1f, 0f }; c.friend = new[] { 3.6f, 0f }; c.camera = new[] { 2f, 1.9f, -6.4f }; c.look = new[] { 2.2f, 1.15f, 0f }; c.each = (s, t) => { if (t > 1.2f) { s.Walk(HeroHarness.A2, 1f, 0f); } }; });
+            Sheet("vampire_grasp_sheet", "vampire_grasp", c => { c.aim = new[] { 8f, 1.1f, 0f }; c.enemyHero = "lancer"; c.enemy = new[] { 8f, 0f }; c.camera = new[] { 3.4f, 2f, -8.6f }; c.look = new[] { 3.8f, 1.1f, 0f }; });
+            Sheet("vampire_sweep_sheet", "vampire_sweep", c => { c.aim = new[] { 4f, 1.1f, 0f }; c.enemy = new[] { 2.7f, .1f }; c.enemy2Hero = "lancer"; c.enemy2 = new[] { 3.9f, 1.7f }; c.camera = new[] { 1.6f, 4f, -6.6f }; c.look = new[] { 2.3f, .6f, 0f }; c.fov = 42f; });
             return list;
         }
 

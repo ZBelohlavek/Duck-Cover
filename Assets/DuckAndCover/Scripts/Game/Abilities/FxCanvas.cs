@@ -66,6 +66,8 @@ namespace DuckAndCover.Game
         public readonly List<Color32> colors = new List<Color32>();
         public readonly List<int> triangles = new List<int>();
 
+        private readonly List<Vector3> path = new List<Vector3>();
+        private readonly List<float> weights = new List<float>();
         private Vector3 eye;
         private Vector3 right = new Vector3(1f, 0f, 0f);
         private Vector3 up = new Vector3(0f, 1f, 0f);
@@ -160,6 +162,41 @@ namespace DuckAndCover.Game
             }
         }
 
+        /// <summary>A bent band from a to b, pulled toward <paramref name="bend"/> on the way.</summary>
+        public void Curve(Vector3 a, Vector3 bend, Vector3 b, float halfWidth, Color color, float alphaA, float alphaB, float cover)
+        {
+            const int Pieces = 16;
+            path.Clear();
+            weights.Clear();
+            for (int i = 0; i <= Pieces; i++)
+            {
+                float t = (float)i / Pieces;
+                path.Add(Vector3.Lerp(Vector3.Lerp(a, bend, t), Vector3.Lerp(bend, b, t), t));
+                weights.Add(Mathf.Lerp(alphaA, alphaB, t));
+            }
+            Ribbon(path, weights, halfWidth, color, cover);
+        }
+
+        /// <summary>
+        /// A band winding around an upright line, thin at both ends: from one radius and height to another, starting at
+        /// <paramref name="turn"/> and going <paramref name="turns"/> times around.
+        /// </summary>
+        public void Swirl(Vector3 middle, float radiusA, float radiusB, float heightA, float heightB, float turn, float turns, float halfWidth, Color color, float alpha, float cover)
+        {
+            int pieces = Mathf.Max(6, Mathf.CeilToInt(Mathf.Abs(turns) * 30f));
+            path.Clear();
+            weights.Clear();
+            for (int i = 0; i <= pieces; i++)
+            {
+                float t = (float)i / pieces;
+                float angle = (turn + turns * t) * 2f * Mathf.PI;
+                float far = Mathf.Lerp(radiusA, radiusB, t);
+                path.Add(middle + new Vector3(Mathf.Sin(angle) * far, Mathf.Lerp(heightA, heightB, t), Mathf.Cos(angle) * far));
+                weights.Add(Mathf.Sqrt(Mathf.Clamp01(Mathf.Sin(t * Mathf.PI))) * alpha);
+            }
+            Ribbon(path, weights, halfWidth, color, cover);
+        }
+
         // The right half of a standing body: metres to the side and up from the feet.
         private static readonly float[] Half =
         {
@@ -232,6 +269,16 @@ namespace DuckAndCover.Game
                 Quad(lowA, lowB, highB, highA, FxShape.Beam, tint, tint);
                 lowA = lowB;
                 highA = highB;
+            }
+        }
+
+        /// <summary>The same ring in dashes.</summary>
+        public void Dashes(GroundPatch patch, float radius, float halfWidth, float from, float to, Color color, float alpha, float cover)
+        {
+            int count = Mathf.Max(8, Mathf.RoundToInt(2f * Mathf.PI * radius / .75f));
+            for (int i = 0; i < count; i++)
+            {
+                Arc(patch, radius, halfWidth, Mathf.Max(from, (float)i / count), Mathf.Min(to, (i + .58f) / count), color, alpha, cover);
             }
         }
 

@@ -52,6 +52,7 @@ namespace DuckAndCover.Game
         private readonly List<Running> running = new List<Running>();
         private readonly List<Vector3> band = new List<Vector3>();
         private readonly List<float> strengths = new List<float>();
+        private readonly List<int> peeled = new List<int>();
         private int seeds;
 
         public AbilityCasts(AbilityView view, FxCanvas fx)
@@ -67,6 +68,7 @@ namespace DuckAndCover.Game
 
         public void Draw(float dt)
         {
+            peeled.Clear();
             for (int i = running.Count - 1; i >= 0; i--)
             {
                 Running r = running[i];
@@ -186,11 +188,19 @@ namespace DuckAndCover.Game
 
         /// <summary>
         /// The edge of an area: a dark line, then blue-white for this player's team or red for the other. Red
-        /// teeth mean that standing here hurts. The bright part runs down with the time that is left.
+        /// teeth mean that standing here hurts; red dashes, that it only helps the other team. The bright part runs
+        /// down with the time that is left.
         /// </summary>
         public static void Rim(FxCanvas fx, GroundPatch patch, float radius, bool friend, bool hurts, float left, Color hero, float alpha)
         {
             Color side = friend ? AbilityLooks.Friend : AbilityLooks.Foe;
+            if (!friend && !hurts)
+            {
+                fx.Dashes(patch, radius - .07f, .15f, 0f, 1f, FxCanvas.Ink, .55f * alpha, 1f);
+                fx.Dashes(patch, radius - .05f, .085f, 0f, 1f, side, .34f * alpha, 1f);
+                fx.Dashes(patch, radius - .05f, .085f, 0f, Mathf.Clamp01(left), side, alpha, 1f);
+                return;
+            }
             fx.Arc(patch, radius - .09f, .19f, 0f, 1f, FxCanvas.Ink, .62f * alpha, 1f);
             fx.Arc(patch, radius - .05f, .075f, 0f, 1f, side, .34f * alpha, 1f);
             fx.Arc(patch, radius - .05f, .085f, 0f, Mathf.Clamp01(left), side, alpha, 1f);
@@ -359,28 +369,42 @@ namespace DuckAndCover.Game
             });
         }
 
-        /// <summary>Drops running from someone to the hero who takes their health.</summary>
+        /// <summary>Thin streams of blood from someone to the hero who takes their health: they fly to him and are gone.</summary>
         void Drain(int fromId, int toId, Color color)
         {
             int seed = seeds++;
-            const float Life = .7f;
+            const float Life = .75f;
+            const int Streams = 3;
+            const int Pieces = 18;
+            Color shine = Color.Lerp(color, Color.white, .45f);
             Play(Life, age =>
             {
                 if (!ChestOf(fromId, out Vector3 from) || !ChestOf(toId, out Vector3 to))
                 {
                     return;
                 }
-                for (int i = 0; i < 7; i++)
+                // To his hands, not into his face: the middle of his own view stays clear.
+                to += new Vector3(0f, view.IsLocal(toId) ? -.35f : 0f, 0f);
+                Vector3 across = Vector3.Cross(Vector3.up, to - from).normalized;
+                float left = Fade(age, Life, .25f);
+                float head = Out(age / .45f);
+                float tail = Mathf.Clamp01((age - .25f) / .5f);
+                for (int i = 0; i < Streams; i++)
                 {
-                    float t = (age - i * .045f) / (Life - .3f);
-                    if (t <= 0f || t >= 1f)
+                    Vector3 swing = across * ((i - 1) * .45f) + new Vector3(0f, .25f + .5f * Rand(seed, i), 0f);
+                    band.Clear();
+                    strengths.Clear();
+                    for (int k = 0; k <= Pieces; k++)
                     {
-                        continue;
+                        float share = (float)k / Pieces;
+                        float t = Mathf.Lerp(tail, head, share);
+                        float wave = Mathf.Sin(t * 9f + i * 2f + age * 8f) * .07f;
+                        band.Add(Vector3.Lerp(from + new Vector3(0f, -.25f + .2f * i, 0f), to, t) + swing * (4f * t * (1f - t) * .5f) + new Vector3(0f, wave, 0f));
+                        strengths.Add(Mathf.Sqrt(Mathf.Sin(Mathf.PI * Mathf.Clamp(share, .03f, .97f))) * left);
                     }
-                    Vector3 bend = new Vector3(Rand(seed, i) - .5f, .5f + .6f * Rand(seed, i + 20), Rand(seed, i + 40) - .5f) * (4f * t * (1f - t) * .7f);
-                    Vector3 at = Vector3.Lerp(from, to, t * t) + bend;
-                    fx.Along(FxShape.Drop, at, from - to, .19f, .13f, FxCanvas.Ink, .5f, 1f);
-                    fx.Along(FxShape.Drop, at, from - to, .15f, .09f, color, 1f, .9f);
+                    fx.Ribbon(band, strengths, .055f, FxCanvas.Ink, .6f);
+                    fx.Ribbon(band, strengths, .042f, color, 1f);
+                    fx.Ribbon(band, strengths, .013f, shine, .9f);
                 }
             });
         }
@@ -638,59 +662,195 @@ namespace DuckAndCover.Game
             });
         }
 
+        /// <summary>The floor breaks open along a line and the wall comes up through it: dust and chips of stone.</summary>
         void Slam(Cast c)
         {
             Vector3 facing = new Vector3(c.aim.x, 0f, c.aim.z).normalized;
-            Vector3 along = new Vector3(facing.z, 0f, -facing.x);
-            float half = c.wallWidth * .5f;
             foreach (Vector3 point in c.points)
             {
-                Vector3 floor = view.Ground(point);
-                int seed = seeds++;
-                Play(1f, age =>
-                {
-                    for (int i = 0; i < 9; i++)
-                    {
-                        float at = Mathf.Lerp(-half, half, i / 8f);
-                        float late = age - Mathf.Abs(at) * .06f;
-                        if (late > 0f)
-                        {
-                            Puffs(seed + i, late, 1f, floor + along * at, .8f, 3, .45f, new Color(.78f, .74f, .68f), .55f);
-                        }
-                    }
-                    float left = 1f - age / .3f;
-                    if (left > 0f)
-                    {
-                        Vector3 reach = along * (half * Out(age / .25f));
-                        fx.Streak(floor - reach, floor + reach, .22f, c.look.second, left, .3f);
-                    }
-                });
+                Dust(view.Ground(point), new Vector3(facing.z, 0f, -facing.x), c.wallWidth * .5f, 1.1f);
             }
+        }
+
+        void Dust(Vector3 floor, Vector3 along, float half, float life)
+        {
+            Color dust = new Color(.80f, .70f, .56f);
+            Color stone = new Color(.56f, .48f, .40f);
+            Vector3 across = new Vector3(along.z, 0f, -along.x);
+            int seed = seeds++;
+            const int Spots = 17;
+            Play(life, age =>
+            {
+                for (int i = 0; i < Spots; i++)
+                {
+                    Vector3 at = floor + along * Mathf.Lerp(-half, half, (float)i / (Spots - 1)) + across * (i % 2 == 0 ? .35f : -.35f);
+                    Puffs(seed + i * 7, age, life * (.7f + .3f * Rand(seed, i)), at, .7f, 3, .58f, dust, .50f);
+                    Burst(FxShape.Chunk, seed + i * 7, age, at + new Vector3(0f, .1f, 0f), 3, 2.2f, 4.5f, 13f, .8f, .09f, 0f, stone, stone, 1f);
+                }
+            });
+        }
+
+        /// <summary>The wall's time is up: it drops back into the floor. It no longer stops anyone.</summary>
+        public void Retract(string piece, Vector3 at, Quaternion facing, Vector3 size, float height, float width)
+        {
+            const float Life = .22f;
+            object key = new object();
+            Dust(at, facing * new Vector3(1f, 0f, 0f), width * .5f, .7f);
+            Play(Life, age =>
+            {
+                float t = age / Life;
+                view.ShowProp(key, piece, at - new Vector3(0f, height * t * t, 0f), facing, size);
+            });
+        }
+
+        /// <summary>The wall cracks a step further: dust shaken out of it and splinters off both faces.</summary>
+        public void Crack(Vector3 at, Quaternion facing, float width, float height)
+        {
+            Color dust = new Color(.62f, .55f, .50f);
+            Color paint = new Color(.72f, .20f, .17f);
+            Color hot = new Color(1f, .74f, .40f);
+            int seed = seeds++;
+            Play(.7f, age =>
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    float side = i % 2 == 0 ? .25f : -.25f;
+                    Vector3 spot = at + facing * new Vector3((i / 9f - .5f) * width * .8f, height * (.35f + .5f * Rand(seed, i)), side);
+                    Puffs(seed + i * 5, age, .6f, spot, .25f, 2, .34f, dust, .50f);
+                    Burst(FxShape.Shard, seed + i * 5, age, spot, 3, 2f, 1.5f, 11f, .7f, .10f, 0f, paint, dust, 1f);
+                    Burst(FxShape.Soft, seed + i * 5 + 2, age, spot, 3, 2.6f, 2f, 9f, .35f, .028f, 5f, Color.white, hot, .5f);
+                }
+            });
+        }
+
+        /// <summary>
+        /// The wall is destroyed: its slabs burst apart along the cracks, fall away from the shooter and lie flat for a moment.
+        /// Nothing stands any more by the time a player could run at it, and nothing here stops a shot.
+        /// </summary>
+        public void Shatter(string piece, Vector3 at, Quaternion facing, Vector3 size, float height, float width, Vector3 away)
+        {
+            const float Life = 1.5f;
+            const float Gravity = 20f;
+            const float Lying = .13f;
+            object key = new object();
+            int seed = seeds++;
+            Color dust = new Color(.66f, .58f, .50f);
+            Color hot = new Color(1f, .66f, .28f);
+            Color steel = new Color(.24f, .23f, .28f);
+            Vector3 side = facing * new Vector3(1f, 0f, 0f);
+            Vector3 push = Quaternion.Inverse(facing) * away;
+            Dust(at, side, width * .5f, 1f);
+            Play(Life, age =>
+            {
+                GameObject wall = view.ShowProp(key, piece, at, facing, size);
+                if (wall == null)
+                {
+                    return;
+                }
+                int i = 0;
+                foreach (Transform slab in wall.transform)
+                {
+                    i++;
+                    Vector3 middle = slab.GetComponent<MeshFilter>().sharedMesh.bounds.center;
+                    float high = middle.y * size.y;
+                    float up = 1f + 2.5f * Rand(seed, i);
+                    // When it reaches the floor; after that it lies still.
+                    float land = (up + Mathf.Sqrt(up * up + 2f * Gravity * Mathf.Max(0f, high - Lying))) / Gravity;
+                    float t = Mathf.Min(age, land);
+                    float far = (1.6f + 2.6f * Rand(seed + 1, i)) * (.5f + .5f * high / height);
+                    Vector3 moved = middle + new Vector3((middle.x * .16f + Rand(seed + 2, i) - .5f) * t, (up * t - .5f * Gravity * t * t) / size.y, push.z * far * t);
+                    moved.y = Mathf.Max(moved.y, Lying / size.y);
+                    float turned = t / land;
+                    Quaternion spin = Quaternion.Euler(push.z * 90f * turned, (Rand(seed + 3, i) - .5f) * 50f * turned, (Rand(seed + 4, i) - .5f) * 60f * turned * (1f - turned));
+                    // At the end the pieces shrink away.
+                    float left = Mathf.Clamp01((Life - age) / .25f);
+                    slab.localScale = Vector3.one * left;
+                    slab.localRotation = spin;
+                    slab.localPosition = moved - spin * (middle * left);
+                }
+                for (int k = 0; k < 7; k++)
+                {
+                    Vector3 spot = at + side * ((k / 6f - .5f) * width * .85f) + new Vector3(0f, height * (.25f + .55f * Rand(seed + 5, k)), 0f);
+                    Puffs(seed + k * 9, age, .55f, spot, .5f, 3, .70f, dust, .45f);
+                    Burst(FxShape.Chunk, seed + k * 9, age, spot, 5, 4.2f, 3f, 14f, .9f, .11f, 0f, steel, steel, 1f);
+                    Burst(FxShape.Soft, seed + k * 9 + 4, age, spot, 6, 5f, 3f, 11f, .45f, .035f, 5f, Color.white, hot, .5f);
+                }
+            });
+        }
+
+        /// <summary>A bullet stopping on steel.</summary>
+        public void SteelSpark(Vector3 at, Vector3 back)
+        {
+            Color hot = new Color(1f, .74f, .40f);
+            int seed = seeds++;
+            Play(.28f, age =>
+            {
+                Flash(age, .10f, at + back * .05f, .32f, hot);
+                Burst(FxShape.Soft, seed, age, at + back * .08f, 9, 3.2f, 2.6f, 11f, .28f, .028f, 5f, new Color(1f, .93f, .75f), hot, .5f);
+            });
+        }
+
+        /// <summary>His shield is broken: its edge jumps apart in two halves, and that is all. Nothing left stops a shot.</summary>
+        public void Split(Vector3 at, Quaternion facing, float width, float height, Color color)
+        {
+            const float Life = .26f;
+            int seed = seeds++;
+            Vector3 across = facing * new Vector3(1f, 0f, 0f);
+            Play(Life, age =>
+            {
+                float left = 1f - age / Life;
+                float apart = .10f + .5f * Out(age / Life);
+                float blink = Mathf.Repeat(age, .08f) < .05f ? 1f : .35f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 foot = at + across * (side * (width * .5f + apart));
+                    Vector3 top = foot + new Vector3(0f, height, 0f);
+                    fx.InkLine(foot, top, .05f, color, left * blink);
+                    fx.InkLine(top, top - across * (side * width * .42f), .05f, color, left * blink);
+                    fx.InkLine(foot, foot - across * (side * width * .36f), .05f, color, left * blink);
+                    Burst(FxShape.Shard, seed + side, age, top - across * (side * width * .3f) - new Vector3(0f, height * .4f, 0f), 7, 2.2f, 2f, 9f, Life, .10f, 1.4f, Color.white, color, .8f);
+                }
+            });
         }
 
         // ============================================================================
         // Mender
         // ============================================================================
 
+        /// <summary>A clean wave of light in thin lines, sweeping out from her chest at waist height to the end of its reach.</summary>
         void Purge(Cast c)
         {
+            const float Grow = .35f;
+            const float Life = .85f;
             Vector3 middle = view.Ground(FeetOf(c.casterId, c.points.Length > 0 ? c.points[0] : c.hand));
             GroundPatch patch = GroundPatch.Measure(middle, c.radius);
+            Color pale = new Color(.86f, 1f, .97f);
             int seed = seeds++;
-            const float Grow = .38f;
-            Play(1f, age =>
+            bool own = view.IsLocal(c.casterId);
+            Play(Life, age =>
             {
-                float t = Mathf.Clamp01(age / Grow);
-                float reach = c.radius * Out(t);
-                float left = Fade(age, 1f, .55f);
-                fx.Arc(patch, reach, .24f, 0f, 1f, FxCanvas.Ink, .5f * left, 1f);
-                fx.Arc(patch, reach, .14f, 0f, 1f, c.look.main, left, 1f);
-                fx.Curtain(patch, reach, 1.5f * left, c.look.main, .55f * left, .35f);
-                fx.Fill(patch, 0f, reach, c.look.main, 0f, .20f * left, .6f);
-                for (int i = 0; i < 16; i++)
+                float reach = c.radius * Out(age / Grow);
+                float left = Fade(age, Life, .5f);
+                fx.Arc(patch, reach, .10f, 0f, 1f, FxCanvas.Ink, .4f * left, 1f);
+                fx.Arc(patch, reach, .05f, 0f, 1f, c.look.main, left, 1f);
+                fx.Fill(patch, reach * .5f, reach, c.look.main, 0f, .16f * left, .5f);
+                // Long thin lines winding outward, each at a height of its own.
+                for (int i = 0; i < 11; i++)
                 {
-                    Vector3 at = patch.At((i + .5f) / 16f, reach, .4f + 1.3f * age + .5f * Rand(seed, i));
-                    fx.Sprite(FxShape.Glint, at, .20f, 0f, Color.white, left, .4f);
+                    float share = 1f - .55f * Rand(seed, i);
+                    float height = own ? .45f + .25f * Rand(seed, i + 20) : .45f + .85f * Rand(seed, i + 20);
+                    float turn = i * .381966f + age * (.35f + .3f * Rand(seed, i + 40));
+                    float turns = .32f + .30f * Rand(seed, i + 60);
+                    bool thick = i % 3 == 0;
+                    fx.Swirl(middle, reach * share * .93f, reach * share, height, height + .12f, turn, turns, thick ? .11f : .06f, c.look.main, left * .75f, .55f);
+                    fx.Swirl(middle, reach * share * .93f, reach * share, height, height + .12f, turn + .01f, turns * .9f, thick ? .035f : .018f, pale, left, .7f);
+                }
+                if (!own && ChestOf(c.casterId, out Vector3 chest))
+                {
+                    float glow = Fade(age, .55f, .3f);
+                    Vector3 front = chest + new Vector3(c.aim.x, 0f, c.aim.z).normalized * .28f + new Vector3(0f, .15f, 0f);
+                    fx.Sprite(FxShape.Soft, front, .55f, 0f, c.look.main, glow, .3f);
+                    fx.Sprite(FxShape.Glint, front, .34f, .4f, Color.white, glow, .2f);
                 }
             });
             foreach (int id in c.targets)
@@ -699,51 +859,161 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>A ring that sweeps up a body and carries the dirt off it.</summary>
+        /// <summary>The wave passing up a body.</summary>
         void Cleansed(int id, Color color)
         {
-            int seed = seeds++;
             const float Life = .7f;
-            Play(Life + .1f, age =>
+            Play(Life, age =>
             {
+                float t = age / Life;
                 if (!ChestOf(id, out Vector3 chest) || view.IsLocal(id))
                 {
                     return;
                 }
-                float t = Mathf.Clamp01((age - .1f) / Life);
-                GroundPatch ring = GroundPatch.Flat(chest + new Vector3(0f, Mathf.Lerp(-1.1f, 1.0f, Out(t)), 0f), .6f);
-                float left = 1f - t * t;
-                fx.Arc(ring, .55f, .13f, 0f, 1f, FxCanvas.Ink, .45f * left, 1f);
-                fx.Arc(ring, .55f, .08f, 0f, 1f, color, left, .9f);
-                fx.Curtain(ring, .55f, -.6f, color, .45f * left, .2f);
-                Burst(FxShape.Shard, seed, Mathf.Max(0f, age - .1f), chest, 8, 2.2f, 3f, 3f, Life, .11f, 1.5f, new Color(.45f, .22f, .55f), new Color(.2f, .1f, .25f), 1f);
+                for (int i = 0; i < 2; i++)
+                {
+                    float height = Mathf.Lerp(-1f, .7f, Out(t)) - .25f * i;
+                    fx.Swirl(chest, .58f, .50f, height, height + .3f, i * .5f + age * 1.6f, .8f, .06f, color, 1f - t * t, .6f);
+                    fx.Swirl(chest, .58f, .50f, height, height + .3f, i * .5f + age * 1.6f, .8f, .02f, Color.white, 1f - t * t, .7f);
+                }
             });
         }
 
-        void Rounds(Cast c)
+        /// <summary>Something bad came off a body: dark violet pieces of it peel away and fall. Only when there was something.</summary>
+        public void Peeled(int id)
         {
-            const float Life = .6f;
+            if (peeled.Contains(id) || view.IsLocal(id))
+            {
+                return;
+            }
+            peeled.Add(id);
+            int seed = seeds++;
+            const float Life = .8f;
+            Color dark = new Color(.36f, .16f, .44f);
+            Color light = new Color(.62f, .34f, .72f);
             Play(Life, age =>
             {
-                if (!ChestOf(c.casterId, out Vector3 chest))
+                if (!ChestOf(id, out Vector3 chest))
                 {
                     return;
                 }
-                // Small and low in his own view, where the gun is.
-                bool mine = view.IsLocal(c.casterId);
-                float size = mine ? .3f : 1f;
-                Vector3 hand = mine ? fx.Eye + c.aim * .9f + fx.Right * .32f - fx.Up * .28f : chest + c.aim * .45f;
                 float t = age / Life;
-                for (int i = 0; i < 6; i++)
+                float off = Out(age / .6f);
+                // Two bands that held them crack open...
+                for (int i = 0; i < 9; i++)
                 {
-                    float turn = i / 6f * 2f * Mathf.PI + age * 7f;
-                    float far = size * Mathf.Lerp(.75f, .05f, t * t);
-                    Vector3 at = hand + (fx.Right * Mathf.Cos(turn) + fx.Up * Mathf.Sin(turn)) * far;
-                    Cross(at, .15f * size, c.look.main, Mathf.Clamp01(t * 6f));
+                    float turn = (i + .5f * Rand(seed, i)) / 9f;
+                    float angle = turn * 2f * Mathf.PI;
+                    Vector3 way = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+                    Vector3 at = chest + way * (.42f + .8f * off) + new Vector3(0f, -.35f + (i % 3) * .35f + .4f * off - 1.6f * t * t, 0f);
+                    Vector3 along = new Vector3(way.z, .4f - 1.2f * t, -way.x);
+                    fx.Along(FxShape.Shard, at, along, .26f, .13f, FxCanvas.Ink, .6f * (1f - t * t), 1f);
+                    fx.Along(FxShape.Shard, at, along, .22f, .10f, i % 2 == 0 ? dark : light, 1f - t * t, 1f);
                 }
-                if (age > Life * .75f)
+                // ...and small splinters fly.
+                Burst(FxShape.Shard, seed, age, chest, 14, 3f, 2.6f, 6f, Life, .08f, 1.7f, light, dark, 1f);
+            });
+        }
+
+        /// <summary>The magazine changes over at once: a ring closes on the muzzle, with a cross in it.</summary>
+        void Rounds(Cast c)
+        {
+            const float Life = .4f;
+            Play(Life, age =>
+            {
+                Vector3 hand;
+                bool mine = view.IsLocal(c.casterId);
+                if (!Muzzle(c.casterId, c.aim, out hand))
                 {
-                    Flash(age - Life * .75f, Life * .25f, hand, .5f * size, c.look.main);
+                    return;
+                }
+                float size = mine ? .32f : 1f;
+                float t = age / Life;
+                Hoop(hand, c.aim, size * Mathf.Lerp(.62f, .17f, Out(t)), .035f * size, c.look.main, 1f - t * t);
+                Hoop(hand, c.aim, size * Mathf.Lerp(.40f, .10f, Out(t)), .018f * size, Color.white, 1f - t * t);
+                Cross(hand + fx.Up * (.34f * size), .15f * size, AbilityLooks.Heal, Mathf.Clamp01(t * 8f) * (1f - t * t));
+            });
+        }
+
+        /// <summary>Where a gun ends: in his own view, low and to the right, small.</summary>
+        bool Muzzle(int id, Vector3 aim, out Vector3 muzzle)
+        {
+            muzzle = Vector3.zero;
+            if (view.IsLocal(id))
+            {
+                muzzle = fx.Eye + aim * .95f + fx.Right * .30f - fx.Up * .24f;
+                return true;
+            }
+            if (!ChestOf(id, out Vector3 chest))
+            {
+                return false;
+            }
+            muzzle = chest + new Vector3(0f, .12f, 0f) + aim * .75f;
+            return true;
+        }
+
+        /// <summary>A ring standing across a line.</summary>
+        void Hoop(Vector3 at, Vector3 way, float radius, float halfWidth, Color color, float alpha)
+        {
+            Vector3 u = Vector3.Cross(Vector3.up, way).normalized;
+            Vector3 w = Vector3.Cross(way, u).normalized;
+            const int Steps = 24;
+            Vector3 before = at + w * radius;
+            for (int i = 1; i <= Steps; i++)
+            {
+                float angle = (float)i / Steps * 2f * Mathf.PI;
+                Vector3 now = at + (u * Mathf.Sin(angle) + w * Mathf.Cos(angle)) * radius;
+                Vector3 inward = (at - (now + before) * .5f).normalized * halfWidth;
+                Color32 tint = FxCanvas.Tint(color, alpha, .8f);
+                fx.Quad(before + inward, now + inward, now - inward, before - inward, FxShape.Beam, tint, tint);
+                before = now;
+            }
+        }
+
+        /// <summary>One healing round: a ring at the muzzle, a hollow teal capsule, and crosses when it heals someone.</summary>
+        public void HealShot(int shooterId, Vector3 origin, Vector3 end, bool heals)
+        {
+            Vector3 aim = (end - origin).normalized;
+            if (!Muzzle(shooterId, aim, out Vector3 muzzle))
+            {
+                return;
+            }
+            Color teal = AbilityLooks.Current.Ability("mender_rounds").main;
+            Color pale = new Color(.88f, 1f, .96f);
+            float size = view.IsLocal(shooterId) ? .30f : 1f;
+            float flight = Mathf.Clamp((end - muzzle).magnitude / 70f, .05f, .22f);
+            int seed = seeds++;
+            Play(flight + .5f, age =>
+            {
+                float ring = 1f - age / .16f;
+                if (ring > 0f)
+                {
+                    Hoop(muzzle, aim, .20f * size * (1.25f - .25f * ring), .035f * size, teal, ring);
+                }
+                if (age < flight)
+                {
+                    Vector3 head = Vector3.Lerp(muzzle, end, age / flight);
+                    float thin = Mathf.Clamp01((head - fx.Eye).magnitude / 4f);
+                    Vector3 tail = head - aim * Mathf.Min(.42f, (head - muzzle).magnitude);
+                    Vector3 off = Vector3.Cross(aim, head - fx.Eye).normalized * (.055f * thin);
+                    fx.Line(tail, head, .10f * thin, FxCanvas.Ink, .35f, .35f, 1f);
+                    fx.Line(tail + off, head + off, .022f * thin, teal, 1f, 1f, .9f);
+                    fx.Line(tail - off, head - off, .022f * thin, teal, 1f, 1f, .9f);
+                    fx.Sprite(FxShape.Soft, head, .10f * thin, 0f, pale, 1f, .8f);
+                    fx.Line(tail - aim * .9f, tail, .03f * thin, teal, 0f, .7f, .5f);
+                    return;
+                }
+                float after = age - flight;
+                Flash(after, .14f, end - aim * .1f, heals ? .55f : .25f, teal);
+                if (!heals)
+                {
+                    return;
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    float turn = (i + .5f * Rand(seed, i)) / 4f * 2f * Mathf.PI;
+                    Vector3 at = end + (fx.Right * Mathf.Cos(turn) + fx.Up * (Mathf.Sin(turn) * .8f)) * (.18f + .35f * Out(after / .3f)) + new Vector3(0f, .5f * after, 0f);
+                    Cross(at, .10f + .05f * Rand(seed, i + 9), AbilityLooks.Heal, Fade(after, .5f, .3f));
                 }
             });
         }
@@ -796,63 +1066,86 @@ namespace DuckAndCover.Game
             });
         }
 
+        /// <summary>The needle goes in: a bright pulse at the forearm that runs up the arm. The speed lines follow while it lasts.</summary>
         void Stim(Cast c)
         {
-            Play(.55f, age =>
+            int seed = seeds++;
+            Vector3 flat = new Vector3(c.aim.x, 0f, c.aim.z).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, flat);
+            Play(.5f, age =>
             {
                 if (view.IsLocal(c.casterId) || view.Unseen(c.casterId) || !ChestOf(c.casterId, out Vector3 chest))
                 {
                     return;
                 }
-                float t = age / .55f;
-                GroundPatch ring = GroundPatch.Flat(chest - new Vector3(0f, 1.1f, 0f), 1.3f);
-                Shockwave(ring, age, .4f, c.look.main, .12f);
-                for (int i = 0; i < 3; i++)
+                float t = age / .5f;
+                Vector3 arm = chest + flat * .38f + right * .12f + new Vector3(0f, -.02f, 0f);
+                Vector3 shoulder = chest + right * .34f + new Vector3(0f, .32f, 0f);
+                Vector3 pulse = Vector3.Lerp(arm, shoulder, Out(t));
+                Flash(age, .18f, arm, .55f, c.look.second);
+                fx.Sprite(FxShape.Soft, pulse, .30f * (1f - .4f * t), 0f, c.look.main, 1f - t * t, .6f);
+                fx.Curve(arm, Vector3.Lerp(arm, pulse, .5f) + right * .14f, pulse, .022f, c.look.second, .1f * (1f - t), 1f - t, .5f);
+                Burst(FxShape.Soft, seed, age, arm, 10, 2.4f, 2f, 5f, .4f, .028f, 5f, Color.white, c.look.main, .6f);
+                for (int i = 0; i < 6; i++)
                 {
-                    Vector3 at = chest + new Vector3(0f, -.7f + i * .5f + 1.1f * Out(t), 0f);
-                    fx.Sprite(FxShape.Chevron, at, .62f, 0f, FxCanvas.Ink, .5f * (1f - t), 1f);
-                    fx.Sprite(FxShape.Chevron, at, .52f, 0f, i == 1 ? c.look.second : c.look.main, 1f - t, 1f);
+                    Vector3 from = arm - flat * (.1f + .9f * Out(t)) + right * ((Rand(seed, i) - .5f) * .7f) + new Vector3(0f, (Rand(seed, i + 9) - .5f) * .6f, 0f);
+                    fx.Line(from, from - flat * .5f, .035f, c.look.main, .9f * (1f - t), 0f, .8f);
                 }
             });
         }
 
+        /// <summary>A splash of violet on the floor, a broken ring as far as it can catch someone, and ribbons round the one it caught.</summary>
         void Hush(Cast c)
         {
             foreach (Vector3 point in c.points)
             {
+                const float Flight = .14f;
                 Vector3 at = point;
                 GroundPatch patch = GroundPatch.Measure(view.Ground(point), c.radius);
-                Throw(c, at, .12f);
-                Play(.75f, age =>
+                int seed = seeds++;
+                Throw(c, at, Flight);
+                Play(Flight + .8f, sinceThrown =>
                 {
-                    // Everything rushes in: it takes sound away instead of throwing something out.
-                    float t = Mathf.Clamp01(age / .32f);
-                    float left = Fade(age, .75f, .4f);
-                    float reach = c.radius * (1f - t * t);
-                    Rim(fx, patch, c.radius, c.friend, false, 1f, c.look.main, left);
-                    if (t < 1f)
+                    float age = sinceThrown - Flight;
+                    if (age < 0f)
                     {
-                        fx.Arc(patch, reach, .20f, 0f, 1f, c.look.main, 1f, .9f);
-                        fx.Fill(patch, reach, c.radius, c.look.main, .5f, .05f, .8f);
-                        for (int i = 0; i < 18; i++)
-                        {
-                            Vector3 rim = patch.At(i / 18f, reach, .5f + .9f * Rand(3, i));
-                            Vector3 inward = patch.At(i / 18f, reach * .7f, .5f + .9f * Rand(3, i));
-                            fx.Line(rim, inward, .05f, c.look.second, 0f, 1f, .6f);
-                        }
+                        return;
                     }
-                    Vector3 sign = patch.center + new Vector3(0f, 1.3f, 0f);
-                    if (c.targets.Length > 0 && ChestOf(c.targets[0], out Vector3 chest))
+                    float left = Fade(age, .7f, .4f);
+                    fx.Dashes(patch, c.radius, .10f, 0f, 1f, FxCanvas.Ink, .5f * left, 1f);
+                    fx.Dashes(patch, c.radius, .055f, 0f, 1f, c.look.main, left, 1f);
+                    // Rays lying on the floor, longer and shorter.
+                    float grown = Out(age / .12f);
+                    fx.Flat(FxShape.Soft, patch.center, 0f, 1.5f * grown, 1.5f * grown, c.look.main, .75f * left, .5f);
+                    for (int i = 0; i < 18; i++)
                     {
-                        sign = chest + new Vector3(0f, .45f, 0f);
-                        fx.InkLine(at, chest, .05f, c.look.main, left);
+                        float turn = (i + .6f * Rand(seed, i)) / 18f;
+                        float far = (.7f + .8f * Rand(seed, i + 20)) * grown;
+                        fx.Line(patch.At(turn, .1f, .05f), patch.At(turn, far, .05f + .10f * Rand(seed, i + 40)), .06f, i % 3 == 0 ? c.look.second : c.look.main, left, 0f, .7f);
                     }
-                    if (c.targets.Length == 0 || !view.IsLocal(c.targets[0]))
+                    GroundFlash(age, .12f, patch.center, .8f, c.look.second);
+                    Burst(FxShape.Shard, seed, age, patch.center + new Vector3(0f, .1f, 0f), 9, 2f, 3.4f, 10f, .5f, .07f, 1.4f, new Color(.30f, .22f, .38f), c.look.main, 1f);
+                    if (c.targets.Length == 0 || view.IsLocal(c.targets[0]) || !ChestOf(c.targets[0], out Vector3 chest))
                     {
-                        float pop = Mathf.Lerp(1.1f, .46f, Out(age / .2f));
-                        fx.Sprite(FxShape.Mute, sign, pop * 1.08f, 0f, FxCanvas.Ink, .6f * left, 1f);
-                        fx.Sprite(FxShape.Mute, sign, pop, 0f, c.look.second, left, 1f);
+                        return;
                     }
+                    // It jumps from the splash to the one it caught.
+                    Vector3 feet = chest - new Vector3(0f, .95f, 0f);
+                    fx.Curve(patch.center + new Vector3(0f, .1f, 0f), Vector3.Lerp(patch.center, feet, .5f) + new Vector3(0f, .5f, 0f), feet, .06f, c.look.main, left, left * .6f, .8f);
+                    // Small strokes around the head as the power goes out.
+                    float t = Mathf.Clamp01(age / .35f);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float turn = (i + .5f) / 8f * 2f * Mathf.PI;
+                        Vector3 way = fx.Right * Mathf.Cos(turn) + fx.Up * Mathf.Sin(turn);
+                        Vector3 head = chest + new Vector3(0f, .55f, 0f);
+                        fx.Streak(head + way * (.45f + .3f * t), head + way * (.75f + .4f * t), .028f, c.look.second, 1f - t, .9f);
+                    }
+                    float pop = Mathf.Lerp(.95f, .42f, Out(age / .18f));
+                    Vector3 sign = chest + new Vector3(0f, 1.22f, 0f);
+                    float seen = Fade(age, .45f, .15f);
+                    fx.Sprite(FxShape.Slashed, sign, pop * 1.12f, 0f, FxCanvas.Ink, .6f * seen, 1f);
+                    fx.Sprite(FxShape.Slashed, sign, pop, 0f, c.look.second, seen, 1f);
                 });
             }
         }
@@ -884,72 +1177,101 @@ namespace DuckAndCover.Game
         void Quake(Cast c, GroundPatch patch, int seed, float age)
         {
             const float Life = 1.1f;
-            float left = Fade(age, Life, .6f);
+            Color stone = new Color(.50f, .40f, .31f);
+            float left = Fade(age, Life, .7f);
+            float grown = Out(age / .13f);
             Vector3 low = patch.center + new Vector3(0f, .2f, 0f);
-            GroundFlash(age, .14f, low, .9f, c.look.second);
-            Shockwave(patch, age, .3f, c.look.main, .28f);
-            // Cracks in the floor, as long as the landing reaches.
-            const int Cracks = 9;
-            const int Bends = 5;
-            float grown = Out(age / .15f);
+            // The floor glows where the axe went in, and all of the ring shows how far it reached.
+            fx.Flat(FxShape.Soft, patch.center, 0f, patch.radius * .62f, patch.radius * .62f, c.look.main, .75f * left * left, .35f);
+            GroundFlash(age, .14f, low, 1.1f, c.look.second);
+            float ring = patch.radius * grown;
+            fx.Arc(patch, ring - .05f, .20f, 0f, 1f, FxCanvas.Ink, .40f * left, 1f);
+            fx.Arc(patch, ring - .05f, .16f, 0f, 1f, c.look.main, .55f * left, .5f);
+            fx.Arc(patch, ring - .05f, .055f, 0f, 1f, c.look.second, left, .8f);
+            // Light licking up off the ring.
+            for (int i = 0; i < 30; i++)
+            {
+                float turn = (i + .7f * Rand(seed, i + 300)) / 30f;
+                float tall = (.20f + .45f * Rand(seed, i + 340)) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(age / (.35f + .4f * Rand(seed, i + 380))));
+                Vector3 foot = patch.At(turn, ring, 0f);
+                fx.Line(foot, patch.At(turn + .012f, ring + .15f, tall), .06f, c.look.main, left, 0f, .5f);
+            }
+            // Cracks from the blow: broken lines, wide and bright at the middle.
+            const int Cracks = 13;
+            const int Bends = 4;
             for (int i = 0; i < Cracks; i++)
             {
                 float turn = (i + .6f * Rand(seed, i)) / Cracks;
-                Vector3 before = patch.At(turn, .2f, .05f);
+                float reach = patch.radius * (.45f + .45f * Rand(seed, i + 30)) * grown;
+                Vector3 before = patch.At(turn, .1f, .05f);
                 for (int k = 1; k <= Bends; k++)
                 {
-                    float far = patch.radius * grown * k / Bends;
-                    Vector3 now = patch.At(turn + (Rand(seed, i * 10 + k) - .5f) * .05f, far, .05f);
-                    float width = .13f * (1f - (float)k / (Bends + 1));
-                    fx.Line(before, now, width * 2.2f, FxCanvas.Ink, .85f * left, .85f * left, 1f);
-                    fx.Line(before, now, width * .8f, c.look.main, left * left, left * left, .4f);
+                    float share = (float)k / Bends;
+                    Vector3 now = patch.At(turn + (Rand(seed, i * 10 + k) - .5f) * .07f, reach * share, .05f);
+                    float width = .13f * (1.15f - share);
+                    fx.Line(before, now, width * 1.9f, FxCanvas.Ink, .8f * left, .8f * left, 1f);
+                    fx.Line(before, now, width, c.look.main, left, left * (1.1f - share), .5f);
+                    fx.Line(before, now, width * .4f, c.look.second, left, left * (1.1f - share), .5f);
                     before = now;
                 }
             }
-            Burst(FxShape.Shard, seed, age, low, 16, 5f, 8f, 16f, .9f, .16f, 1.2f, new Color(.45f, .38f, .30f), new Color(.30f, .25f, .20f), 1f);
-            Puffs(seed, age, 1f, low, patch.radius * .85f, 10, .6f, new Color(.80f, .72f, .58f), .6f);
+            Burst(FxShape.Chunk, seed, age, low, 16, 5.5f, 8.5f, 15f, 1.05f, .19f, 0f, stone, stone, 1f);
+            Burst(FxShape.Chunk, seed + 700, age, low, 14, 7f, 6f, 15f, .9f, .09f, 0f, stone, stone, 1f);
+            Burst(FxShape.Soft, seed + 900, age, low, 16, 7f, 7f, 12f, .6f, .035f, 4f, c.look.second, c.look.main, .5f);
+            Puffs(seed, age, 1f, low, patch.radius * .95f, 12, .6f, new Color(.80f, .70f, .55f), .5f);
         }
 
+        /// <summary>A small hand axe, spinning, on the end of a bright curved streak.</summary>
         void AxeThrow(Cast c)
         {
             foreach (Vector3 point in c.points)
             {
                 Vector3 to = point;
                 bool hit = c.targets.Length > 0;
-                float flight = Mathf.Clamp((to - c.hand).magnitude / 90f, .08f, .3f);
+                float flight = Mathf.Clamp((to - c.hand).magnitude / 60f, .10f, .35f);
+                float height = .045f * (to - c.hand).magnitude;
                 Quaternion face = Quaternion.LookRotation((to - c.hand).normalized);
                 int seed = seeds++;
-                Play(flight + .4f, age =>
+                Play(flight + .45f, age =>
                 {
+                    const int Pieces = 16;
                     float head = Mathf.Clamp01(age / flight);
-                    float tail = Mathf.Clamp01((age - .14f) / flight);
-                    Vector3 at = Vector3.Lerp(c.hand, to, head);
-                    Vector3 end = Vector3.Lerp(c.hand, to, tail);
-                    if (tail < 1f)
+                    float tail = Mathf.Clamp01((age - .20f) / flight);
+                    float left = Mathf.Clamp01(1f - (age - flight) / .22f);
+                    Vector3 at = OnArc(c.hand, to, height, head);
+                    for (int strand = 0; strand < 3; strand++)
                     {
-                        fx.Line(end, at, .24f, c.look.main, 0f, .8f, .6f);
-                        fx.Line(end, at, .08f, c.look.second, 0f, 1f, .3f);
+                        band.Clear();
+                        strengths.Clear();
+                        for (int i = 0; i <= Pieces; i++)
+                        {
+                            float share = (float)i / Pieces;
+                            float t = Mathf.Lerp(strand == 0 ? tail : tail + (head - tail) * .25f * strand, head, share);
+                            Vector3 off = fx.Up * ((strand - 1) * .13f * Mathf.Sin(share * Mathf.PI));
+                            band.Add(OnArc(c.hand, to, height, t) + off);
+                            strengths.Add(share * left);
+                        }
+                        float near = Mathf.Clamp01((at - fx.Eye).magnitude / 5f);
+                        fx.Ribbon(band, strengths, (strand == 1 ? .15f : .07f) * near, c.look.main, .55f);
+                        fx.Ribbon(band, strengths, (strand == 1 ? .05f : .02f) * near, c.look.second, .7f);
                     }
                     float after = age - flight;
                     if (after < 0f || !hit && after < .3f)
                     {
                         float spin = after < 0f ? age * 1500f : flight * 1500f;
-                        view.ShowProp(c, c.look.prop, at, face * Quaternion.Euler(spin, 0f, 0f), 1f);
-                    }
-                    if (after < 0f && head < .97f)
-                    {
-                        // The spin, seen as a disc of light around the blade.
-                        fx.Sprite(FxShape.Glint, at, .5f, age * 40f, c.look.second, .6f, .1f);
+                        fx.Sprite(FxShape.Soft, at, after < 0f ? .42f : 0f, 0f, c.look.main, .7f, .2f);
+                        view.ShowProp(c, c.look.prop, at, face * Quaternion.Euler(spin, 0f, 0f), .8f);
                     }
                     if (after >= 0f)
                     {
-                        Flash(after, .14f, to, hit ? 1.1f : .5f, c.look.second);
-                        Burst(hit ? FxShape.Star : FxShape.Shard, seed, after, to, hit ? 8 : 5, 4f, 3f, 8f, .4f, .13f, 0f, c.look.second, c.look.main, 1f);
+                        Flash(after, .14f, to, hit ? 1f : .5f, c.look.second);
+                        Burst(hit ? FxShape.Star : FxShape.Shard, seed, after, to, hit ? 8 : 5, 4f, 3f, 8f, .42f, .13f, 0f, c.look.second, c.look.main, 1f);
                     }
                 });
             }
         }
 
+        /// <summary>The roar: gold light thrown up around him and one ring over the floor.</summary>
         void Rage(Cast c)
         {
             int seed = seeds++;
@@ -960,23 +1282,28 @@ namespace DuckAndCover.Game
                     return;
                 }
                 Vector3 feet = chest - new Vector3(0f, 1.1f, 0f);
-                GroundPatch ring = GroundPatch.Flat(feet, 3f);
-                Shockwave(ring, age, .45f, c.look.second, .2f);
-                Shockwave(ring, Mathf.Max(0f, age - .16f), .45f, c.look.main, .14f);
+                Shockwave(GroundPatch.Flat(feet, 3f), age, .45f, c.look.main, .16f);
                 if (view.IsLocal(c.casterId))
                 {
                     return;
                 }
-                Burst(FxShape.Flame, seed, age, feet + new Vector3(0f, .3f, 0f), 14, 2.4f, 5f, 0f, .7f, .26f, 1.6f, c.look.second, c.look.main, .7f);
-                // The roar: short lines thrown out around the head.
+                float left = Fade(age, .8f, .45f);
+                float up = Out(age / .6f);
+                for (int i = 0; i < 7; i++)
+                {
+                    float turn = i / 7f + .8f * age;
+                    float low = -1f + .9f * up * Rand(seed, i + 10);
+                    fx.Swirl(chest, .75f + .35f * up, .55f + .25f * up, low, low + 1.2f * up + .2f, turn, .34f, .13f, c.look.main, left * .9f, .45f);
+                    fx.Swirl(chest, .75f + .35f * up, .55f + .25f * up, low, low + 1.2f * up + .2f, turn, .32f, .04f, c.look.second, left, .6f);
+                }
+                Burst(FxShape.Soft, seed, age, feet + new Vector3(0f, .3f, 0f), 18, 2.2f, 6f, 1f, .75f, .035f, 4f, c.look.second, c.look.main, .5f);
                 float t = age / .4f;
                 for (int i = 0; i < 10 && t < 1f; i++)
                 {
                     float turn = i / 10f * 2f * Mathf.PI;
                     Vector3 way = fx.Right * Mathf.Cos(turn) + fx.Up * Mathf.Sin(turn);
                     Vector3 head = chest + new Vector3(0f, .6f, 0f);
-                    fx.Streak(head + way * (.45f + .6f * t), head + way * (.9f + 1f * t), .11f, FxCanvas.Ink, .5f * (1f - t), 1f);
-                    fx.Streak(head + way * (.45f + .6f * t), head + way * (.9f + 1f * t), .06f, c.look.second, 1f - t, .9f);
+                    fx.Streak(head + way * (.45f + .6f * t), head + way * (.9f + 1f * t), .05f, c.look.second, 1f - t, .8f);
                 }
             });
         }
@@ -987,6 +1314,9 @@ namespace DuckAndCover.Game
 
         void Shrapnel(Cast c)
         {
+            Color fire = new Color(1f, .81f, .45f);
+            Color blaze = new Color(1f, .55f, .16f);
+            Color stone = new Color(.42f, .37f, .33f);
             foreach (Vector3 point in c.points)
             {
                 Vector3 to = point;
@@ -1009,93 +1339,149 @@ namespace DuckAndCover.Game
                     }
                     float after = age - c.fuse;
                     Vector3 low = patch.center + new Vector3(0f, .35f, 0f);
-                    GroundFlash(after, .13f, low, c.radius * .3f, c.look.second);
-                    Shockwave(patch, after, .28f, c.look.main, .18f);
-                    // Scrap flying straight out, as far as the blast reaches.
-                    float far = Mathf.Min(c.radius, after * 26f);
-                    float left = Fade(after, .35f, .2f);
-                    for (int i = 0; i < 22 && after < .35f; i++)
+                    GroundFlash(after, .16f, low, c.radius * .42f, fire);
+                    fx.Flat(FxShape.Soft, patch.center, 0f, c.radius * .8f, c.radius * .8f, fire, Fade(after, .4f, .35f), .3f);
+                    Shockwave(patch, after, .30f, fire, .14f);
+                    // Spikes of fire straight out from the middle, as far as the blast reaches, and stones with them.
+                    float far = c.radius * Out(after / .10f);
+                    float left = Fade(after, .32f, .22f);
+                    for (int i = 0; i < 22 && after < .32f; i++)
                     {
                         float turn = (i + .7f * Rand(seed, i)) / 22f;
-                        float rise = .15f + .9f * Rand(seed, i + 50);
-                        Vector3 tip = patch.At(turn, far, rise * far / c.radius + .2f);
-                        Vector3 back = patch.At(turn, Mathf.Max(0f, far - 1.1f), rise * Mathf.Max(0f, far - 1.1f) / c.radius + .2f);
-                        fx.Line(back, tip, .05f, c.look.main, 0f, left, .5f);
-                        fx.Along(FxShape.Shard, tip, tip - back, .2f, .13f, FxCanvas.Ink, .7f * left, 1f);
-                        fx.Along(FxShape.Shard, tip, tip - back, .15f, .09f, i % 2 == 0 ? c.look.second : c.look.main, left, 1f);
+                        float rise = 1.7f * Rand(seed, i + 50) * Rand(seed, i + 70);
+                        float end = far * (.65f + .35f * Rand(seed, i + 90));
+                        float start = end * Mathf.Clamp01(after / .28f) * .7f;
+                        Vector3 tip = patch.At(turn, end, .15f + rise);
+                        Vector3 back = patch.At(turn, start, .15f + rise * start / Mathf.Max(.01f, end));
+                        fx.Line(back, tip, .13f, blaze, left, 0f, .6f);
+                        fx.Line(back, tip, .05f, fire, left, 0f, .4f);
                     }
-                    Puffs(seed, after, .7f, low, c.radius * .5f, 6, .6f, new Color(.25f, .28f, .20f), .5f);
+                    Burst(FxShape.Chunk, seed, after, low, 16, 6f, 6f, 13f, .75f, .13f, 0f, stone, stone, 1f);
+                    Burst(FxShape.Soft, seed + 90, after, low, 18, 7f, 5f, 11f, .5f, .03f, 5f, fire, blaze, .4f);
+                    Puffs(seed, after, .7f, low, c.radius * .5f, 6, .55f, new Color(.62f, .54f, .42f), .42f);
                 });
             }
         }
 
-        /// <summary>One thick crescent, high to low. Nocturne's sweep is three thin ones, so the two never look alike.</summary>
+        /// <summary>
+        /// Broad lime strokes that meet in the one he cuts, with a white cut at the end. When he hits nobody, one stroke
+        /// across as far as the knife reaches.
+        /// </summary>
         void Knife(Cast c)
         {
-            const int Steps = 26;
-            const float Life = .42f;
+            const float Life = .40f;
             Vector3 flat = new Vector3(c.aim.x, 0f, c.aim.z).normalized;
-            float facing = Mathf.Atan2(flat.x, flat.z) / (2f * Mathf.PI);
-            float half = c.def.targeting.spreadDegrees * .5f / 360f;
+            Vector3 right = Vector3.Cross(Vector3.up, flat);
+            bool own = view.IsLocal(c.casterId);
+            // Below his own eyes, so the strokes go under the middle of the view.
+            Vector3 hand = c.hand + new Vector3(0f, own ? -.25f : 0f, 0f);
             float reach = c.def.targeting.range;
-            GroundPatch arc = GroundPatch.Flat(c.hand, reach);
             int seed = seeds++;
             Play(Life, age =>
             {
-                float head = Out(age / .13f);
-                float left = Fade(age, Life, .26f);
-                Color32 edge = FxCanvas.Tint(c.look.main, left, .85f);
-                Color32 inside = FxCanvas.Tint(c.look.main, 0f, 0f);
-                band.Clear();
-                strengths.Clear();
-                float lastThick = 0f;
-                for (int i = 0; i <= Steps; i++)
+                float left = Fade(age, Life, .28f);
+                bool hit = c.targets.Length > 0 && ChestOf(c.targets[0], out Vector3 chest);
+                Vector3 to = c.hand + flat * reach * .8f - right * .9f;
+                if (hit)
                 {
-                    float t = (float)i / Steps * head;
-                    float turn = facing + Mathf.Lerp(half, -half, t);
-                    float thick = .95f * Mathf.Sin(Mathf.PI * i / Steps) * (.35f + .65f * left);
-                    // It leans, so it is a blade's path from the side and from behind his own eyes too.
-                    Vector3 outer = arc.At(turn, reach, .55f - 1.1f * t);
-                    Vector3 inner = arc.At(turn, reach - thick, .55f - 1.1f * t - thick * .45f);
-                    if (i > 0)
-                    {
-                        Vector3 lastInner = arc.At(facing + Mathf.Lerp(half, -half, (i - 1f) / Steps * head), reach - lastThick, .55f - 1.1f * (i - 1f) / Steps * head - lastThick * .45f);
-                        fx.Quad(lastInner, band[i - 1], outer, inner, FxShape.Solid, inside, edge);
-                    }
-                    lastThick = thick;
-                    band.Add(outer);
-                    strengths.Add(Mathf.Sin(Mathf.PI * i / Steps) * left);
+                    ChestOf(c.targets[0], out chest);
+                    to = chest + new Vector3(0f, .22f, 0f) - flat * .25f;
                 }
-                fx.Ribbon(band, strengths, .11f, FxCanvas.Ink, 1f);
-                fx.Ribbon(band, strengths, .055f, c.look.second, .9f);
-                if (c.targets.Length > 0 && ChestOf(c.targets[0], out Vector3 chest))
+                float head = Out(age / .10f);
+                float tail = Mathf.Clamp01((age - .10f) / .30f);
+                Stroke(hand - flat * .45f + right * .55f - new Vector3(0f, .45f, 0f), hand + flat * .7f + right * .75f - new Vector3(0f, .55f, 0f), to, tail, head, .20f, left, c.look);
+                Stroke(hand - flat * .15f + right * .35f - new Vector3(0f, .35f, 0f), hand + flat * .7f + right * .45f - new Vector3(0f, .35f, 0f), to, tail, head, .10f, left, c.look);
+                Stroke(hand - flat * .1f - right * .35f + new Vector3(0f, .25f, 0f), hand + flat * .8f - right * .25f + new Vector3(0f, .55f, 0f), to, tail, head, .08f, left, c.look);
+                if (!hit || age < .07f)
                 {
-                    Vector3 cut = (fx.Right * .8f + fx.Up) * .75f;
-                    fx.Streak(chest + cut, chest - cut, .20f * left, FxCanvas.Ink, .6f * left, 1f);
-                    fx.Streak(chest + cut, chest - cut, .13f * left, c.look.main, left, .9f);
-                    fx.Streak(chest + cut, chest - cut, .05f * left, Color.white, left, .5f);
-                    Burst(FxShape.Shard, seed, age, chest, 9, 3.5f, 3f, 8f, .42f, .10f, 1.5f, c.look.second, c.look.main, 1f);
+                    return;
                 }
+                float after = age - .07f;
+                float shut = Fade(after, .22f, .18f);
+                Vector3 cut = (fx.Right * .7f + fx.Up) * .52f;
+                Flash(after, .12f, to, .6f, c.look.main);
+                fx.Streak(to + cut, to - cut, .10f * shut, FxCanvas.Ink, .6f * shut, 1f);
+                fx.Streak(to + cut, to - cut, .055f * shut, Color.white, shut, .6f);
+                Burst(FxShape.Soft, seed, after, to, 10, 3.5f, 3f, 9f, .32f, .03f, 5f, Color.white, c.look.main, .7f);
             });
         }
 
-        /// <summary>A kill that paid off: leaves for the jungle's gift, and a notch cut for the knife.</summary>
-        public void Reward(int id, int notches, Color color)
+        /// <summary>One curved stroke of a blade: a wide soft band with a white line in it, running from tail to head.</summary>
+        void Stroke(Vector3 from, Vector3 bend, Vector3 to, float tail, float head, float halfWidth, float alpha, AbilityLook look)
         {
+            const int Pieces = 18;
+            band.Clear();
+            strengths.Clear();
+            for (int i = 0; i <= Pieces; i++)
+            {
+                float share = (float)i / Pieces;
+                float t = Mathf.Lerp(tail, head, share);
+                band.Add(Vector3.Lerp(Vector3.Lerp(from, bend, t), Vector3.Lerp(bend, to, t), t));
+                strengths.Add(Mathf.Sin(Mathf.PI * Mathf.Clamp(.08f + .84f * share, 0f, 1f)) * alpha);
+            }
+            fx.Ribbon(band, strengths, halfWidth * 1.25f, FxCanvas.Ink, .30f);
+            fx.Ribbon(band, strengths, halfWidth, look.main, .75f);
+            fx.Ribbon(band, strengths, halfWidth * .28f, Color.white, .8f);
+        }
+
+        /// <summary>
+        /// A kill that paid off. The jungle's gift: amber pieces fly from what he finished into his bag, and he heals. The
+        /// knife's: a notch cut over his head.
+        /// </summary>
+        public void Reward(int id, int victimId, int notches, bool heals, Color color)
+        {
+            const float Life = 1f;
+            Color amber = new Color(1f, .70f, .28f);
+            Color pale = new Color(1f, .92f, .62f);
+            bool found = ChestOf(victimId, out Vector3 from);
             int seed = seeds++;
-            Play(.9f, age =>
+            Play(Life, age =>
             {
                 if (view.IsLocal(id) || view.Unseen(id) || !ChestOf(id, out Vector3 chest))
                 {
                     return;
                 }
-                float left = Fade(age, .9f, .4f);
+                float left = Fade(age, Life, .4f);
                 if (notches > 0)
                 {
                     Vector3 at = chest + new Vector3(0f, 1.35f + .3f * Out(age / .4f), 0f);
                     fx.InkLine(at - fx.Right * .28f - fx.Up * .22f, at + fx.Right * .28f + fx.Up * .22f, .07f, Color.white, left);
                 }
-                Burst(FxShape.Leaf, seed, age, chest, 10, 2f, 3.5f, 3f, .9f, .13f, 0f, color, color, 1f);
+                if (!heals)
+                {
+                    return;
+                }
+                Vector3 bag = chest - new Vector3(0f, .30f, 0f);
+                if (found)
+                {
+                    Vector3 bend = Vector3.Lerp(from, bag, .5f) + new Vector3(0f, 1.1f, 0f);
+                    fx.Curve(from, bend, bag, .035f, amber, .15f * left, .8f * left, .5f);
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float t = (age - i * .05f) / .45f;
+                        if (t <= 0f || t >= 1f)
+                        {
+                            continue;
+                        }
+                        Vector3 at = Vector3.Lerp(Vector3.Lerp(from, bend, t), Vector3.Lerp(bend, bag, t), t) + new Vector3(Rand(seed, i) - .5f, Rand(seed, i + 9) - .5f, Rand(seed, i + 18) - .5f) * .28f;
+                        float size = .075f + .05f * Rand(seed, i + 27);
+                        Vector3 way = new Vector3(Mathf.Sin(age * 6f + i), 1f, Mathf.Cos(age * 5f + i));
+                        fx.Along(FxShape.Shard, at, way, size * 1.7f, size * 1.9f, FxCanvas.Ink, .55f, 1f);
+                        fx.Along(FxShape.Shard, at, way, size * 1.35f, size * 1.5f, i % 3 == 0 ? pale : amber, 1f, 1f);
+                    }
+                    if (age > .4f)
+                    {
+                        Flash(age - .4f, .3f, bag, .30f, amber);
+                    }
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    float t = Mathf.Clamp01((age - .15f - i * .08f) / .7f);
+                    if (t > 0f && t < 1f)
+                    {
+                        Cross(chest + fx.Right * ((Rand(seed, i + 50) - .5f) * 1.1f) + new Vector3(0f, -.1f + 1f * t, 0f), .13f, AbilityLooks.Heal, Mathf.Sin(t * Mathf.PI));
+                    }
+                }
             });
         }
 
@@ -1103,8 +1489,10 @@ namespace DuckAndCover.Game
         // Bolete
         // ============================================================================
 
+        /// <summary>A pitted spore with a tail like a comet. It swells for a second, then a dark violet cloud rolls out along the floor.</summary>
         void Rot(Cast c)
         {
+            Color glow = Color.Lerp(c.look.main, Color.white, .35f);
             foreach (Vector3 point in c.points)
             {
                 Vector3 to = point;
@@ -1112,8 +1500,12 @@ namespace DuckAndCover.Game
                 float flight = Mathf.Min(.35f, c.fuse * .5f);
                 int seed = seeds++;
                 Throw(c, to, flight);
-                Play(c.fuse + 1.2f, age =>
+                Play(c.fuse + 1.4f, age =>
                 {
+                    if (age < flight)
+                    {
+                        Comet(seed, c.hand, to, age, flight, c.look.main);
+                    }
                     if (age < c.fuse)
                     {
                         Warn(c, patch, age);
@@ -1121,63 +1513,153 @@ namespace DuckAndCover.Game
                         {
                             float t = (age - flight) / (c.fuse - flight);
                             float swell = 1f + .8f * t + .08f * Mathf.Sin(age * 30f);
-                            view.ShowProp(patch, c.look.prop, patch.center + new Vector3(0f, .2f, 0f), Quaternion.identity, swell);
-                            Burst(FxShape.Soft, seed, Mathf.Repeat(age, .5f), patch.center + new Vector3(0f, .4f, 0f), 6, .8f, 1.6f, 0f, .5f, .07f, 0f, c.look.main, c.look.main, .9f);
+                            Vector3 core = patch.center + new Vector3(0f, .2f, 0f);
+                            fx.Sprite(FxShape.Soft, core, .8f * swell, 0f, c.look.main, .6f + .3f * Mathf.Sin(age * 30f), .3f);
+                            view.ShowProp(patch, c.look.prop, core, Quaternion.identity, swell);
                         }
                         return;
                     }
-                    float after = age - c.fuse;
-                    float left = Fade(after, 1.2f, .7f);
-                    Vector3 low = patch.center + new Vector3(0f, .3f, 0f);
-                    Rim(fx, patch, c.radius, c.friend, false, 0f, c.look.main, left);
-                    fx.Fill(patch, 0f, c.radius, c.look.second, .35f * left, .15f * left, 1f);
-                    Puffs(seed, after, 1.2f, low, c.radius * .85f, 16, .85f, c.look.main, .6f);
-                    Puffs(seed + 500, after, 1f, low, c.radius * .6f, 8, .7f, c.look.second, .6f);
-                    Burst(FxShape.Drop, seed, after, low, 14, 5f, 6f, 13f, .8f, .11f, 1.3f, c.look.main, c.look.second, 1f);
-                    float pop = 1f - after / .5f;
-                    if (pop > 0f)
-                    {
-                        fx.Sprite(FxShape.Skull, low + new Vector3(0f, 1.1f + .4f * after, 0f), .62f, 0f, FxCanvas.Ink, .6f * pop, 1f);
-                        fx.Sprite(FxShape.Skull, low + new Vector3(0f, 1.1f + .4f * after, 0f), .55f, 0f, c.look.main, pop, 1f);
-                    }
+                    RotCloud(c, patch, seed, age - c.fuse, glow);
                 });
             }
         }
 
+        void Comet(int seed, Vector3 from, Vector3 to, float age, float flight, Color color)
+        {
+            float height = .10f * (to - from).magnitude;
+            float head = age / flight;
+            Vector3 at = OnArc(from, to, height, head);
+            fx.Sprite(FxShape.Soft, at, .48f * Mathf.Clamp01((at - fx.Eye).magnitude / 4f), 0f, color, .9f, .3f);
+            for (int i = 0; i < 6; i++)
+            {
+                band.Clear();
+                strengths.Clear();
+                const int Pieces = 10;
+                float tail = Mathf.Max(0f, head - (.20f + .20f * Rand(seed, i)));
+                for (int k = 0; k <= Pieces; k++)
+                {
+                    float share = (float)k / Pieces;
+                    float wave = Mathf.Sin(share * 7f + i * 1.3f + age * 25f) * .10f * (1f - share);
+                    Vector3 off = fx.Up * (wave + (i - 2.5f) * .06f * (1.2f - share));
+                    band.Add(OnArc(from, to, height, Mathf.Lerp(tail, head, share)) + off);
+                    strengths.Add(share * Mathf.Clamp01((band[k] - fx.Eye).magnitude / 4f));
+                }
+                fx.Ribbon(band, strengths, .075f, i % 2 == 0 ? color : Color.Lerp(color, FxCanvas.Ink, .45f), .75f);
+            }
+        }
+
+        void RotCloud(Cast c, GroundPatch patch, int seed, float age, Color glow)
+        {
+            const float Life = 1.4f;
+            float left = Fade(age, Life, .8f);
+            float reach = c.radius * Out(age / .22f);
+            Color dark = c.look.second;
+            Color side = c.friend ? AbilityLooks.Friend : AbilityLooks.Foe;
+            fx.Dashes(patch, c.radius - .05f, .13f, 0f, 1f, FxCanvas.Ink, .5f * left, 1f);
+            fx.Dashes(patch, c.radius - .05f, .06f, 0f, 1f, side, .9f * left, 1f);
+            fx.Fill(patch, 0f, reach, dark, .55f * left, .30f * left, 1f);
+            fx.Flat(FxShape.Soft, patch.center, 0f, reach * .75f, reach * .75f, c.look.main, .8f * left, .3f);
+            GroundFlash(age, .13f, patch.center, 1f, glow);
+            // It hugs the floor: flat clouds, dark below and lit above.
+            for (int i = 0; i < 22; i++)
+            {
+                float turn = i * .381966f + .10f * age;
+                float far = reach * Mathf.Sqrt((i + .5f) / 22f) * .92f;
+                float size = (.45f + .35f * Rand(seed, i)) * (.6f + .4f * Out(age / .3f));
+                Vector3 at = patch.At(turn, far, .12f + .22f * Rand(seed, i + 30));
+                fx.Along(FxShape.Puff, at, Vector3.up, size * .55f, size * 1.25f, i % 3 == 0 ? c.look.main : dark, .75f * left, 1f);
+            }
+            // Curls that rise off it and roll over at the tip.
+            for (int i = 0; i < 9; i++)
+            {
+                float turn = (i + .6f * Rand(seed, i + 60)) / 9f + age * .16f;
+                float far = reach * (.45f + .5f * Rand(seed, i + 70));
+                float tall = (.55f + .65f * Rand(seed, i + 80)) * Out(age / .4f);
+                Curl(patch.At(turn, far, .05f), patch.At(turn + .06f, far, 0f) - patch.At(turn, far, 0f), tall, left, i % 3 == 0 ? c.look.main : dark);
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                float t = Mathf.Repeat(age * .9f + Rand(seed, i + 90), 1f);
+                fx.Sprite(FxShape.Soft, patch.At(Rand(seed, i + 100), reach * Rand(seed, i + 110), .2f + 1.1f * t), .045f, 0f, glow, (1f - t) * left, .5f);
+            }
+        }
+
+        /// <summary>A wisp that climbs, leans over and rolls up at the end.</summary>
+        void Curl(Vector3 foot, Vector3 way, float tall, float alpha, Color color)
+        {
+            const int Pieces = 16;
+            way = way.normalized;
+            band.Clear();
+            strengths.Clear();
+            Vector3 at = foot;
+            float angle = 1.45f;
+            for (int i = 0; i <= Pieces; i++)
+            {
+                float share = (float)i / Pieces;
+                band.Add(at);
+                strengths.Add((1f - .75f * share) * alpha);
+                at += (way * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle)) * (tall * 1.7f / Pieces * (1.15f - .7f * share));
+                angle -= .05f + .75f * share * share;
+            }
+            fx.Ribbon(band, strengths, .15f, FxCanvas.Ink, .35f);
+            fx.Ribbon(band, strengths, .12f, color, .95f);
+        }
+
+        /// <summary>Golden threads flowing from his hand to a teammate's shoulder.</summary>
         void Frenzy(Cast c)
         {
             foreach (int id in c.targets)
             {
                 int target = id;
                 int seed = seeds++;
-                Play(.8f, age =>
+                Play(.9f, age =>
                 {
                     if (!ChestOf(target, out Vector3 chest))
                     {
                         return;
                     }
-                    float left = Fade(age, .8f, .4f);
+                    float left = Fade(age, .9f, .4f);
+                    Vector3 shoulder = chest + new Vector3(0f, .40f, 0f);
                     if (target != c.casterId)
                     {
-                        // Spores on a thread from Bolete to the teammate.
-                        const int Beads = 14;
+                        const int Pieces = 26;
+                        Vector3 way = shoulder - c.hand;
+                        Vector3 across = Vector3.Cross(Vector3.up, way).normalized;
                         float reach = Out(age / .25f);
-                        for (int i = 0; i <= Beads; i++)
+                        for (int i = 0; i < 4; i++)
                         {
-                            float t = (float)i / Beads;
-                            if (t <= reach)
+                            band.Clear();
+                            strengths.Clear();
+                            for (int k = 0; k <= Pieces; k++)
                             {
-                                Vector3 at = OnArc(c.hand, chest, .6f, t);
-                                fx.Sprite(FxShape.Soft, at, .15f, 0f, FxCanvas.Ink, .4f * left, 1f);
-                                fx.Sprite(FxShape.Soft, at, .13f, 0f, c.look.main, left, .8f);
+                                float share = (float)k / Pieces;
+                                float t = share * reach;
+                                float loose = Mathf.Sin(Mathf.PI * share);
+                                Vector3 off = Vector3.up * (Mathf.Sin(t * 8f - age * 9f + i * 1.4f) * .20f * loose) + across * (Mathf.Cos(t * 6f - age * 7f + i * 2f) * .20f * loose);
+                                band.Add(c.hand + way * t + off);
+                                strengths.Add((.45f + .55f * share) * left * Mathf.Clamp01((band[k] - fx.Eye).magnitude / 2.5f));
+                            }
+                            fx.Ribbon(band, strengths, i < 2 ? .065f : .035f, c.look.main, .65f);
+                            fx.Ribbon(band, strengths, i < 2 ? .022f : .012f, c.look.second, .7f);
+                        }
+                        for (int i = 0; i < 9; i++)
+                        {
+                            float t = Mathf.Repeat(age * 1.6f + Rand(seed, i), 1f);
+                            if (t < reach)
+                            {
+                                fx.Sprite(FxShape.Soft, c.hand + way * t + new Vector3(0f, (Rand(seed, i + 20) - .5f) * .5f, 0f), .04f, 0f, c.look.second, left, .5f);
                             }
                         }
+                        if (!view.IsLocal(c.casterId))
+                        {
+                            fx.Sprite(FxShape.Soft, c.hand, .30f, 0f, c.look.main, left, .3f);
+                        }
                     }
-                    float after = age - .15f;
+                    float after = age - .2f;
                     if (after > 0f && !view.IsLocal(target))
                     {
-                        Shockwave(GroundPatch.Flat(chest - new Vector3(0f, 1.1f, 0f), 1.5f), after, .4f, c.look.main, .14f);
-                        Burst(FxShape.Mushroom, seed, after, chest, 7, 2.4f, 4f, 7f, .6f, .16f, 0f, c.look.main, c.look.second, 1f);
+                        Flash(after, .2f, shoulder, .7f, c.look.main);
+                        Burst(FxShape.Soft, seed, after, shoulder, 14, 2f, 4f, 5f, .6f, .035f, 4f, c.look.second, c.look.main, .6f);
                     }
                 });
             }
@@ -1197,17 +1679,31 @@ namespace DuckAndCover.Game
             int seed = seeds++;
             if (view.IsLocal(c.casterId))
             {
-                // Through his own eyes: wings beating past the edges of the view.
-                Play(.6f, age =>
+                // Through his own eyes: big wings beat past at both sides and red lines fly by. The middle stays clear.
+                Play(.55f, age =>
                 {
-                    float left = Fade(age, .6f, .2f);
+                    float left = Fade(age, .55f, .18f) * Mathf.Clamp01(age * 14f);
+                    Camera cam = Camera.main;
+                    float high = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
+                    float wide = high * cam.aspect;
+                    Vector3 ahead = Vector3.Cross(fx.Right, fx.Up);
                     for (int i = 0; i < 12; i++)
                     {
-                        float turn = (i + Rand(seed, i + 90)) / 12f * 2f * Mathf.PI;
-                        float t = Mathf.Repeat(age * 2.2f + Rand(seed, i + 110), 1f);
-                        Vector3 off = (fx.Right * Mathf.Cos(turn) * 1.5f + fx.Up * Mathf.Sin(turn)) * Mathf.Lerp(.75f, 1.05f, t);
-                        Vector3 at = fx.Eye + Vector3.Cross(fx.Right, fx.Up) * Mathf.Lerp(2.6f, 1.1f, t) + off;
-                        Bat(at, .15f, age * 28f + i, left * Mathf.Sin(t * Mathf.PI), c.look);
+                        float side = i % 2 == 0 ? 1f : -1f;
+                        float t = Mathf.Repeat(age * 1.9f + Rand(seed, i + 110), 1f);
+                        float row = (i / 2 + .5f) / 6f * 2f - 1f;
+                        float near = Mathf.Lerp(3.2f, 1.3f, t);
+                        Vector3 off = fx.Right * (side * wide * Mathf.Lerp(.58f, 1.02f, t)) + fx.Up * (high * row * Mathf.Lerp(.75f, 1f, t));
+                        float size = i < 6 ? .46f : .26f;
+                        Bat(fx.Eye + (ahead + off) * near, size, age * 22f + i * 1.7f, left * Mathf.Clamp01(Mathf.Sin(t * Mathf.PI) * 2.5f), c.look, side * -.25f);
+                    }
+                    for (int i = 0; i < 18; i++)
+                    {
+                        float side = i % 2 == 0 ? 1f : -1f;
+                        float t = Mathf.Repeat(age * 3.2f + Rand(seed, i + 150), 1f);
+                        Vector3 way = fx.Right * (side * wide) + fx.Up * (high * (Rand(seed, i + 170) * 2.2f - 1.1f));
+                        float from = Mathf.Lerp(.72f, 1.1f, t);
+                        fx.Line(fx.Eye + (ahead + way * from) * 1.2f, fx.Eye + (ahead + way * (from + .24f)) * 1.2f, .009f + .008f * Rand(seed, i), c.look.second, 0f, .85f * left, .5f);
                     }
                 });
             }
@@ -1224,24 +1720,28 @@ namespace DuckAndCover.Game
                     float turn = (i + Rand(seed, i)) / 12f * 2f * Mathf.PI;
                     float far = (1.2f + 1.6f * Rand(seed, i + 30)) * Out(t);
                     Vector3 at = start + new Vector3(Mathf.Sin(turn) * far, -.5f + 1.2f * Rand(seed, i + 60) + 1.5f * t, Mathf.Cos(turn) * far);
-                    Bat(at, .24f, age * 26f + i, 1f - t * t, c.look);
+                    Bat(at, .26f, age * 26f + i, 1f - t * t, c.look, 0f);
                 }
                 Puffs(seed, age, .6f, start, .5f, 6, .5f, c.look.main, .8f);
             });
         }
 
-        /// <summary>A bat with beating wings: dark, with a blood-red edge so it shows against the dark too.</summary>
-        void Bat(Vector3 at, float size, float beat, float alpha, AbilityLook look)
+        void Bat(Vector3 at, float size, float beat, float alpha, AbilityLook look, float lean)
         {
-            DrawBat(fx, at, size, beat, alpha, look.main, look.second);
+            DrawBat(fx, at, size, beat, alpha, look, lean);
         }
 
-        public static void DrawBat(FxCanvas fx, Vector3 at, float size, float beat, float alpha, Color dark, Color edge)
+        /// <summary>A bat with beating wings: a black body and arms, blood-red skin, and a thin bright edge so it shows against the dark too.</summary>
+        public static void DrawBat(FxCanvas fx, Vector3 at, float size, float beat, float alpha, AbilityLook look, float lean)
         {
             float wings = .55f + .45f * Mathf.Abs(Mathf.Sin(beat));
-            fx.Along(FxShape.Bat, at, fx.Up, size * 1.16f, size * 1.16f * wings + .03f, edge, alpha, 1f);
-            fx.Along(FxShape.Bat, at, fx.Up, size, size * wings, dark, alpha, 1f);
+            Vector3 up = fx.Up * Mathf.Cos(lean) + fx.Right * Mathf.Sin(lean);
+            fx.Along(FxShape.Bat, at, up, size * 1.07f, size * 1.05f * wings + .012f, look.second, alpha, 1f);
+            fx.Along(FxShape.Bat, at, up, size, size * wings, look.main, alpha, 1f);
+            fx.Along(FxShape.Wing, at, up, size, size * wings, WingRed, alpha, 1f);
         }
+
+        static readonly Color WingRed = new Color(.72f, .06f, .17f);
 
         /// <summary>The blood gathering in his hand before the claw flies.</summary>
         public void WindUp(int id, Vector3 aim, float seconds, Color color)
@@ -1270,6 +1770,7 @@ namespace DuckAndCover.Game
         public void Grabbed(int targetId, int casterId, Color color)
         {
             int seed = seeds++;
+            Drag(targetId);
             Play(.5f, age =>
             {
                 if (ChestOf(targetId, out Vector3 chest))
@@ -1279,6 +1780,41 @@ namespace DuckAndCover.Game
                 }
             });
             Drain(targetId, casterId, color);
+        }
+
+        /// <summary>Dust and grit behind the feet of someone who is pulled along the floor.</summary>
+        void Drag(int id)
+        {
+            Color dust = new Color(.82f, .72f, .57f);
+            int seed = seeds++;
+            Trail trail = new Trail();
+            const float Record = .7f;
+            const float Keep = .5f;
+            Play(Record + Keep, age =>
+            {
+                if (age < Record && ChestOf(id, out Vector3 chest))
+                {
+                    Vector3 feet = chest - new Vector3(0f, 1f, 0f);
+                    if (trail.points.Count == 0 || (feet - trail.points[trail.points.Count - 1]).sqrMagnitude > .06f)
+                    {
+                        trail.points.Add(feet);
+                        trail.times.Add(age);
+                    }
+                }
+                // The first point is where they stood, not yet pulled.
+                for (int i = 1; i < trail.points.Count; i++)
+                {
+                    float t = (age - trail.times[i]) / Keep;
+                    if (t >= 1f)
+                    {
+                        continue;
+                    }
+                    Vector3 at = trail.points[i] + new Vector3((Rand(seed, i) - .5f) * .5f, .12f + .4f * t, (Rand(seed, i + 40) - .5f) * .5f);
+                    fx.Sprite(FxShape.Puff, at, .22f + .30f * Out(t), i + t, dust, .60f * (1f - t), .85f);
+                    Vector3 hop = trail.points[i] + new Vector3((Rand(seed, i + 80) - .5f) * .9f, .05f + 1.6f * t * (1f - t), (Rand(seed, i + 120) - .5f) * .9f);
+                    fx.Sprite(FxShape.Chunk, hop, .05f, i * 2f, new Color(.45f, .38f, .32f), 1f - t, 1f);
+                }
+            });
         }
 
         void Sweep(Cast c)

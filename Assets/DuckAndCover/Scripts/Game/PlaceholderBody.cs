@@ -20,7 +20,9 @@ namespace DuckAndCover.Game
         Transform figure;
         OverheadBar bar;
         Material glassMaterial;
-        readonly List<GameObject> glass = new List<GameObject>();
+        readonly List<GameObject> glass = new List<GameObject>(), sheen = new List<GameObject>();
+        readonly List<MeshRenderer> solids = new List<MeshRenderer>();
+        static readonly Dictionary<Color32, Material> sheens = new Dictionary<Color32, Material>();
         float crouchScale = 1f;
 
         public static Color ColorFor(TeamId team) => team == TeamId.B ? TeamB : TeamA;
@@ -96,23 +98,66 @@ namespace DuckAndCover.Game
                 var shader = Resources.Load<Shader>(AbilityLooks.Folder + "AbilityReveal");
                 if (shader == null) { Debug.LogError("Duck and Cover: the shader AbilityReveal is missing from Resources/" + AbilityLooks.Folder); return; }
                 glassMaterial = new Material(shader) { name = "AbilityReveal" };
-                foreach (var solid in figure.GetComponentsInChildren<MeshFilter>())
-                {
-                    var copy = new GameObject("Reveal");
-                    copy.layer = solid.gameObject.layer;
-                    copy.transform.SetParent(solid.transform, false);
-                    copy.AddComponent<MeshFilter>().sharedMesh = solid.sharedMesh;
-                    var rend = copy.AddComponent<MeshRenderer>();
-                    rend.sharedMaterial = glassMaterial;
-                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    rend.receiveShadows = false;
-                    glass.Add(copy);
-                }
+                Copies("Reveal", glassMaterial, glass);
             }
             if (glass.Count == 0) return;
             if (on) glassMaterial.SetFloat("_Nearer", nearer);
             if (glass[0].activeSelf == on) return;
             foreach (var copy in glass) copy.SetActive(on);
+        }
+
+        /// <summary>
+        /// A bright rim of one colour over the body (a buff), or with <paramref name="alone"/> a clear body in its place (a
+        /// teammate's cloak). The colour is a texture, like <see cref="Paint"/>'s, one material for each.
+        /// </summary>
+        public void Sheen(bool on, Color color, bool alone)
+        {
+            if (sheen.Count == 0)
+            {
+                if (!on) return;
+                foreach (var rend in figure.GetComponentsInChildren<MeshRenderer>()) if (rend.name != "Reveal") solids.Add(rend);
+                Copies("Sheen", SheenOf(color), sheen);
+            }
+            if (on)
+            {
+                var material = SheenOf(color);
+                foreach (var copy in sheen) copy.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+            foreach (var copy in sheen) if (copy.activeSelf != on) copy.SetActive(on);
+            foreach (var solid in solids) solid.enabled = !(on && alone);
+        }
+
+        static Material SheenOf(Color color)
+        {
+            Color32 key = color;
+            if (sheens.TryGetValue(key, out var found) && found != null) return found;
+            var shader = Resources.Load<Shader>(AbilityLooks.Folder + "AbilitySheen");
+            if (shader == null) { Debug.LogError("Duck and Cover: the shader AbilitySheen is missing from Resources/" + AbilityLooks.Folder); return Paint.For(color); }
+            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = "Sheen " + key };
+            texture.SetPixel(0, 0, color);
+            texture.Apply();
+            var material = new Material(shader) { name = "AbilitySheen " + key };
+            material.SetTexture("_MainTex", texture);
+            sheens[key] = material;
+            return material;
+        }
+
+        /// <summary>A second set of the body's own meshes with another material on them.</summary>
+        void Copies(string name, Material material, List<GameObject> into)
+        {
+            foreach (var solid in figure.GetComponentsInChildren<MeshFilter>())
+            {
+                if (solid.name == "Reveal" || solid.name == "Sheen") continue;
+                var copy = new GameObject(name);
+                copy.layer = solid.gameObject.layer;
+                copy.transform.SetParent(solid.transform, false);
+                copy.AddComponent<MeshFilter>().sharedMesh = solid.sharedMesh;
+                var rend = copy.AddComponent<MeshRenderer>();
+                rend.sharedMaterial = material;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+                into.Add(copy);
+            }
         }
 
         /// <summary>

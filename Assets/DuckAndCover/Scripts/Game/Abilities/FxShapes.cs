@@ -7,7 +7,8 @@ namespace DuckAndCover.Game
     {
         Soft, Solid, Beam, Puff, Plus, Flame, Glint, Bat,
         Leaf, Shard, Drop, Mute, Mark, Shield, Chevron, Hidden,
-        Mushroom, Star, Broken, Skull, Tooth, Blaze,
+        Mushroom, Star, Broken, Skull, Tooth, Blaze, Slashed, Wing,
+        Chunk, Spore,
     }
 
     /// <summary>Draws the sheet of shapes in code, once. Each cell is a mask: white where the shape is.</summary>
@@ -171,6 +172,37 @@ namespace DuckAndCover.Game
                     inside = Mathf.Max(inside, Tongue(pulled, up, .62f, .17f, .36f));
                     return Edge(inside, .10f) * Mathf.Clamp01(up * 6f);
                 }
+                case FxShape.Slashed:
+                {
+                    // A circle with a stroke through it: an ability that can't be used.
+                    float ring = .10f - Mathf.Abs(r - .70f);
+                    float stroke = Mathf.Min(.10f - Mathf.Abs(x * .78f - y * .62f), 1.02f - r);
+                    return Edge(Mathf.Max(ring, stroke), .05f);
+                }
+                case FxShape.Wing:
+                {
+                    // The skin of a bat's wings, between the arm along the top and the three fingers.
+                    float skin = Mathf.Min(Inside(BatOutline, side, y) - .045f, side - .17f);
+                    float finger = Mathf.Min(Stroke(side, y, .34f, .30f, .40f, -.28f), Stroke(side, y, .62f, .46f, .74f, -.16f));
+                    return Edge(Mathf.Min(skin, finger - .028f), .05f) * Mathf.Lerp(1f, .55f, side);
+                }
+                case FxShape.Chunk:
+                {
+                    // A lump of stone with a lit top, a side and a dark foot.
+                    float angle = Mathf.Atan2(y, x);
+                    float edge = .74f + .12f * Mathf.Sin(angle * 3f + .7f) + .08f * Mathf.Sin(angle * 5f + 2f);
+                    float facet = y > .18f + x * .35f ? 1f : x > -.05f + y * .3f ? .62f : .80f;
+                    return Edge(edge - r, .05f) * facet;
+                }
+                case FxShape.Spore:
+                {
+                    // A lumpy ball with dark pits.
+                    float around = Mathf.Repeat(Mathf.Atan2(x, y) / (2f * Mathf.PI) * 11f, 1f) - .5f;
+                    float ball = Mathf.Lerp(.92f, .74f, Mathf.Abs(around) * 2f) - r;
+                    float pits = Mathf.Min(Pit(x, y, -.26f, .24f, .17f), Pit(x, y, .28f, .30f, .13f));
+                    pits = Mathf.Min(pits, Mathf.Min(Pit(x, y, .10f, -.18f, .19f), Pit(x, y, -.36f, -.28f, .12f)));
+                    return Edge(ball, .05f) * (pits < 0f ? .35f : 1f - .3f * r);
+                }
                 case FxShape.Tooth:
                     return Edge(Inside(ToothOutline, side, y), .05f);
             }
@@ -186,6 +218,22 @@ namespace DuckAndCover.Game
                 return -1f;
             }
             return half * Mathf.Pow(1f - t, .85f) * Mathf.Clamp01(.20f + t * 4f) * 1.15f - Mathf.Abs(x - middle);
+        }
+
+        static float Pit(float x, float y, float atX, float atY, float radius)
+        {
+            return Mathf.Sqrt((x - atX) * (x - atX) + (y - atY) * (y - atY)) - radius;
+        }
+
+        /// <summary>How far a point is from the line between two others.</summary>
+        static float Stroke(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax;
+            float dy = by - ay;
+            float t = Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+            float ex = x - ax - dx * t;
+            float ey = y - ay - dy * t;
+            return Mathf.Sqrt(ex * ex + ey * ey);
         }
 
         static float Edge(float inside, float soft)

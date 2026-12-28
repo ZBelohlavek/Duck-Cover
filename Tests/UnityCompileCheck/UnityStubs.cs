@@ -272,6 +272,7 @@ namespace UnityEngine
         public static Vector3 operator -(Vector3 a) => a;
         public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator /(Vector3 a, float d) => a;
         public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
     }
 
@@ -305,6 +306,7 @@ namespace UnityEngine
         public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => lhs;
         public static Quaternion identity => new Quaternion { w = 1 };
         public static Quaternion Euler(float x, float y, float z) => identity;
+        public static Quaternion Inverse(Quaternion rotation) => rotation;
         public static Quaternion LookRotation(Vector3 forward) => identity;
         public static Quaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection) => identity;
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => point;

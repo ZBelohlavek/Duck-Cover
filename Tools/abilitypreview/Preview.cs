@@ -97,6 +97,16 @@ namespace AbilityPreview
             H.FireAt(id, H.ChestOf(at == id ? HeroHarness.B1 : at));
         }
 
+        /// <summary>The enemy's shots wear whatever stands in the world down, from whole to gone between two moments.</summary>
+        public void Wear(float t, float from, float to)
+        {
+            foreach (var o in H.Abilities.State.objects.ToArray())
+            {
+                float over = o.health - o.def.health * (1f - Math.Max(0f, (t - from) / (to - from)));
+                if (o.def.health > 0f && over > 0f) H.Abilities.DamageObject(o.id, over + 1e-3f, HeroHarness.B1);
+            }
+        }
+
         void OnEvent(GameEvent e)
         {
             if (e is PushedEvent p)
@@ -250,7 +260,7 @@ namespace AbilityPreview
                     seen = true; // a cloaked enemy was drawn in full from within 5 m
 #endif
                     if (!stage.H.S.IsAlive(id) || clip.own && id == 1) seen = false;
-                    bodies.Add(new { id, hero = h.Value, x = at.x, y = at.y, z = at.z, m.yaw, move, time, seen, friend, revealed = CombatView.Instance.Revealed.TryGetValue(id, out float nearer) ? nearer : 0f, health = unit.health / stage.H.Stat(id, StatIds.MaxHealth) });
+                    bodies.Add(new { id, hero = h.Value, x = at.x, y = at.y, z = at.z, m.yaw, move, time, seen, friend, revealed = CombatView.Instance.Revealed.TryGetValue(id, out float nearer) ? nearer : 0f, sheen = CombatView.Instance.Sheens.TryGetValue(id, out var sheen) ? new[] { sheen.color.r, sheen.color.g, sheen.color.b, sheen.alone ? 1f : 0f } : null, health = unit.health / stage.H.Stat(id, StatIds.MaxHealth) });
                 }
                 if (clip.own)
                 {
@@ -272,6 +282,7 @@ namespace AbilityPreview
             Call(view, "Update");
             CombatView.Instance.Feet.Clear();
             CombatView.Instance.Revealed.Clear();
+            CombatView.Instance.Sheens.Clear();
         }
     }
 

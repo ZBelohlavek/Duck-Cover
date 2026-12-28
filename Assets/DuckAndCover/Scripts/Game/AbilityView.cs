@@ -47,6 +47,8 @@ namespace DuckAndCover.Game
 
         readonly Dictionary<int, Placed> placed = new Dictionary<int, Placed>();
         readonly List<int> scratch = new List<int>();
+        /// <summary>Whose gun was loaded with healing rounds last frame.</summary>
+        readonly HashSet<int> healing = new HashSet<int>();
         SessionClient client;
 
         void Awake()
@@ -93,7 +95,6 @@ namespace DuckAndCover.Game
             placed.Clear();
             foreach (var h in hooks.Values) if (h.go != null) Destroy(h.go);
             hooks.Clear();
-            foreach (var s in slashes) if (s.go != null) Destroy(s.go);
             slashes.Clear();
             foreach (var prop in props.Values) if (prop.go != null) Destroy(prop.go);
             props.Clear();
@@ -147,13 +148,17 @@ namespace DuckAndCover.Game
             {
                 foreach (var p in placed.Values) if (p.shown != null) DrawPlaced(p, dt);
                 states.Tick(dt);
+                healing.Clear();
                 foreach (var unit in snapshot.abilities.units)
                 {
-                    if (unit.playerId == client.PlayerId) continue;
                     var weapons = snapshot.Weapons(unit.playerId);
-                    states.Draw(unit, IsFriend(TeamOf(unit.playerId)), weapons != null && weapons.healRounds > 0);
+                    bool heals = weapons != null && weapons.healRounds > 0;
+                    if (heals) healing.Add(unit.playerId);
+                    if (unit.playerId != client.PlayerId) states.Draw(unit, IsFriend(TeamOf(unit.playerId)), heals);
                 }
                 casts.Draw(dt);
+                foreach (var h in hooks.Values) DrawTether(h);
+                foreach (var slash in slashes) DrawSlash(slash);
                 DrawHeldThrow(snapshot);
             }
             DropUnwantedProps();
@@ -167,27 +172,42 @@ namespace DuckAndCover.Game
             s.age += dt;
             s.left -= dt;
             s.struck = Mathf.Max(0f, s.struck - dt / StruckSeconds);
+            for (int i = s.hits.Count - 1; i >= 0; i--)
+            {
+                s.hits[i] += new Vector3(0f, 0f, dt);
+                if (s.hits[i].z >= AbilityObjects.HitSeconds) s.hits.RemoveAt(i);
+            }
             s.position = p.go.transform.position;
             s.facing = p.go.transform.rotation;
+            if (s.look.style == "wall")
+            {
+                int damage = AbilityObjects.SteelDamage(s.state);
+                if (s.damage >= 0 && damage > s.damage) casts.Crack(s.position, s.facing, s.state.def.width, s.state.def.height);
+                s.damage = damage;
+            }
             if (s.state.followId >= 0) s.patch = GroundPatch.Flat(s.position, s.state.radius);
             things.Draw(s);
         }
 
         /// <summary>
         /// Show a model from Resources/EnvArt this frame. <paramref name="key"/> is whoever asks: the same one next
-        /// frame moves the model instead of making another.
+        /// frame moves the model instead of making another, and with another piece swaps it.
         /// </summary>
-        public void ShowProp(object key, string piece, Vector3 position, Quaternion rotation, float scale)
+        public void ShowProp(object key, string piece, Vector3 position, Quaternion rotation, float scale) => ShowProp(key, piece, position, rotation, Vector3.one * scale);
+
+        public GameObject ShowProp(object key, string piece, Vector3 position, Quaternion rotation, Vector3 scale)
         {
-            if (!props.TryGetValue(key, out var prop))
+            if (!props.TryGetValue(key, out var prop) || prop.piece != piece)
             {
+                if (prop != null && prop.go != null) Destroy(prop.go);
                 prop = new Prop { piece = piece, go = EnvArt.Place(transform, piece, position, rotation, Vector3.one) };
                 props[key] = prop;
             }
             prop.wanted = true;
-            if (prop.go == null) return;
+            if (prop.go == null) return null;
             prop.go.transform.SetPositionAndRotation(position, rotation);
-            prop.go.transform.localScale = Vector3.one * scale;
+            prop.go.transform.localScale = scale;
+            return prop.go;
         }
 
         void DropUnwantedProps()
@@ -290,7 +310,7 @@ namespace DuckAndCover.Game
                     new Vector3(width, def.height, ObjectDef.SolidDepth), team, def.blocksMovement);
                 wall.layer = PhysicsWorld.PlayerLayer;
                 var solid = wall.GetComponent<Renderer>();
-                if (solid != null) solid.enabled = p.shown == null;
+                if (solid != null) solid.enabled = p.shown == null || (look.style == "wall" && !EnvArt.Has(look.prop));
                 p.wall = wall.transform;
                 p.drawnWidth = width;
                 return root;
@@ -353,18 +373,20 @@ namespace DuckAndCover.Game
         /// <summary>How far behind the claw's palm its wrist is.</summary>
         const float WristMetres = 0.2f;
         static readonly Color ClawColor = new Color(0.62f, 0.05f, 0.09f);
-        static readonly Color TetherColor = new Color(0.40f, 0.02f, 0.05f);
+        static readonly Color BloodColor = new Color(0.86f, 0.10f, 0.22f), BloodDark = new Color(0.36f, 0.02f, 0.06f), BloodShine = new Color(1f, 0.52f, 0.58f);
 
         sealed class Hook
         {
-            public GameObject go, open, closed;
-            public Transform claw, tether, strands;
+            public GameObject go;
+            public Transform claw;
             public int ownerId, targetId = -1;
             public Vector3 at, direction;
             public float speed, metresLeft;
             public bool ended;
             /// <summary>After it ended: seconds until it is gone (coming home, or holding who it caught).</summary>
             public float left;
+            /// <summary>Seconds since it closed on someone.</summary>
+            public float held;
         }
 
         readonly Dictionary<int, Hook> hooks = new Dictionary<int, Hook>();
@@ -377,13 +399,10 @@ namespace DuckAndCover.Game
             var claw = new GameObject("Claw").transform;
             claw.SetParent(root.transform, false);
             var open = EnvArt.Place(claw, "VampireClawOpen", Vector3.zero, Quaternion.identity, Vector3.one);
-            var closed = EnvArt.Place(claw, "VampireClawClosed", Vector3.zero, Quaternion.identity, Vector3.one);
-            if (closed != null) closed.SetActive(false);
             if (open == null) Paint.Block(claw, "Palm", Vector3.zero, new Vector3(0.34f, 0.12f, 0.5f), ClawColor, false);
-            var tether = Paint.Block(root.transform, "Tether", Vector3.zero, Vector3.one, TetherColor, false).transform;
             var h = new Hook
             {
-                go = root, open = open, closed = closed, claw = claw, tether = tether, ownerId = thrown.playerId, at = thrown.origin.ToVector3(),
+                go = root, claw = claw, ownerId = thrown.playerId, at = thrown.origin.ToVector3(),
                 direction = thrown.direction.ToVector3(), speed = thrown.speed, metresLeft = thrown.range,
             };
             hooks[thrown.hookId] = h;
@@ -397,36 +416,8 @@ namespace DuckAndCover.Game
             h.at = ended.point.ToVector3();
             h.targetId = ended.targetId;
             h.left = ended.targetId >= 0 ? HookHoldSeconds : HookReturnSeconds;
-            if (ended.targetId < 0) return;
-            if (h.closed != null)
-            {
-                if (h.open != null) h.open.SetActive(false);
-                h.closed.SetActive(true);
-            }
-            h.strands = BuildStrands(h.go.transform);
-        }
-
-        /// <summary>Five tilted loops of blood round whoever is entangled, centred on the chest.</summary>
-        static Transform BuildStrands(Transform parent)
-        {
-            const int Loops = 5, Pieces = 10;
-            const float Radius = 0.42f;
-            var strands = new GameObject("Strands").transform;
-            strands.SetParent(parent, false);
-            for (int i = 0; i < Loops; i++)
-            {
-                var loop = new GameObject("Loop" + i).transform;
-                loop.SetParent(strands, false);
-                loop.localPosition = new Vector3(0f, -0.6f + 0.25f * i, 0f);
-                loop.localRotation = Quaternion.Euler(i % 2 == 0 ? 14f : -14f, 0f, i % 2 == 0 ? -8f : 10f);
-                for (int k = 0; k < Pieces; k++)
-                {
-                    var turn = Quaternion.Euler(0f, 360f * k / Pieces, 0f);
-                    var piece = Paint.Block(loop, "Piece", turn * (Vector3.forward * Radius), new Vector3(0.29f, 0.05f, 0.05f), k % 2 == 0 ? ClawColor : TetherColor, false);
-                    piece.transform.localRotation = turn;
-                }
-            }
-            return strands;
+            // On whoever it caught, the claw comes apart into the strands that wind around them.
+            if (ended.targetId >= 0) h.claw.gameObject.SetActive(false);
         }
 
         /// <summary>Fly the claws between the server's two events: out along the aim, then home, or on whoever they caught until the drag is done.</summary>
@@ -446,14 +437,13 @@ namespace DuckAndCover.Game
                 {
                     if (h.targetId >= 0 && ChestOf(h.targetId, out Vector3 chest))
                     {
-                        // The claw grips the near side of them, and the strands go round the body.
                         Vector3 back = HandOf(h) - chest;
                         h.at = chest + back.normalized * Mathf.Min(0.35f, back.magnitude);
-                        if (h.strands != null) h.strands.position = chest;
                     }
                     else if (h.targetId >= 0) h.left = 0f; // they went down
                     else h.at = Vector3.Lerp(h.at, HandOf(h), Mathf.Clamp01(dt / Mathf.Max(0.01f, h.left)));
                     h.left -= dt;
+                    h.held += dt;
                     if (h.left <= 0f) { goneHooks.Add(pair.Key); continue; }
                 }
                 Place(h);
@@ -465,18 +455,52 @@ namespace DuckAndCover.Game
             }
         }
 
-        /// <summary>The claw where it is now, pointing away from the hand, with the tether stretched between them.</summary>
+        /// <summary>The claw where it is now, pointing away from the hand.</summary>
         void Place(Hook h)
+        {
+            Vector3 along = h.at - HandOf(h);
+            h.claw.SetPositionAndRotation(h.at, Quaternion.LookRotation(along.magnitude > 0.05f ? along.normalized : h.direction));
+        }
+
+        /// <summary>
+        /// The cord of blood from his hand to the claw's wrist. Once it has someone it splits near them into four strands, and
+        /// each winds around the body.
+        /// </summary>
+        void DrawTether(Hook h)
         {
             Vector3 hand = HandOf(h);
             Vector3 along = h.at - hand;
-            var turn = Quaternion.LookRotation(along.magnitude > 0.05f ? along.normalized : h.direction);
-            h.claw.SetPositionAndRotation(h.at, turn);
-            // The tether joins at the claw's wrist, behind the palm.
-            float length = along.magnitude - WristMetres;
-            h.tether.gameObject.SetActive(length > 0.05f);
-            h.tether.SetPositionAndRotation(hand + along.normalized * (length * 0.5f), turn);
-            h.tether.localScale = new Vector3(0.05f, 0.05f, Mathf.Max(0.05f, length));
+            if (along.magnitude < 0.1f) return;
+            Vector3 way = along.normalized, across = Vector3.Cross(Vector3.up, way).normalized;
+            if (h.targetId < 0 || !ChestOf(h.targetId, out Vector3 chest))
+            {
+                Vector3 wrist = h.at - way * Mathf.Min(WristMetres, along.magnitude);
+                Cord(hand, Vector3.Lerp(hand, wrist, 0.5f) + Vector3.up * (0.05f * along.magnitude * Mathf.Sin(Time.time * 21f)) * 0.3f, wrist, 0.075f, 1f);
+                return;
+            }
+            float wound = 1f - Mathf.Clamp01(1f - h.held / 0.14f), alpha = Mathf.Clamp01(h.left / 0.12f);
+            Vector3 fork = Vector3.Lerp(hand, chest, 0.55f);
+            if (along.magnitude > 0.7f) Cord(hand, Vector3.Lerp(hand, fork, 0.5f) + Vector3.up * 0.04f, fork, 0.075f, alpha);
+            float facing = Mathf.Atan2(-way.x, -way.z) / (2f * Mathf.PI);
+            for (int i = 0; i < 4; i++)
+            {
+                float height = -0.42f + 0.28f * i + 0.02f * Mathf.Sin(Time.time * 9f + i), side = i % 2 == 0 ? 1f : -1f, radius = i == 3 ? 0.40f : 0.46f;
+                Vector3 near = chest - way * radius + Vector3.up * height;
+                if (along.magnitude > 0.7f) Cord(fork, Vector3.Lerp(fork, near, 0.5f) + Vector3.up * (0.22f * (i - 1.2f)) + across * (0.16f * side), near, 0.05f, alpha);
+                // Around the body once and a bit, leaning, thick as an arm.
+                float turns = 1.3f * wound * side;
+                fx.Swirl(chest, radius, radius * 0.94f, height - 0.05f, height + 0.13f, facing, turns, 0.100f, BloodDark, alpha, 1f);
+                fx.Swirl(chest, radius, radius * 0.94f, height - 0.05f, height + 0.13f, facing, turns, 0.076f, BloodColor, alpha, 1f);
+                fx.Swirl(chest, radius, radius * 0.94f, height - 0.02f, height + 0.16f, facing, turns, 0.016f, BloodShine, alpha, 0.8f);
+            }
+        }
+
+        void Cord(Vector3 a, Vector3 bend, Vector3 b, float halfWidth, float alpha)
+        {
+            fx.Curve(a, bend, b, halfWidth * 1.3f, BloodDark, alpha, alpha, 1f);
+            fx.Curve(a, bend, b, halfWidth, BloodColor, alpha, alpha, 1f);
+            Vector3 lit = fx.Up * (halfWidth * 0.35f);
+            fx.Curve(a + lit, bend + lit, b + lit, halfWidth * 0.2f, BloodShine, alpha, alpha, 0.8f);
         }
 
         /// <summary>The thrower's left hand, held out along the throw.</summary>
@@ -513,17 +537,17 @@ namespace DuckAndCover.Game
         const string CrimsonSweep = "vampire_sweep";
         /// <summary>
         /// The slash starts at his right and is this much later at his left, takes this long to reach its edge,
-        /// and thins out there over this long. Its damage is dealt when he swings, so it has to be quick.
+        /// and fades out there over this long. Its damage is dealt when he swings, so it has to be quick.
         /// </summary>
-        const float SlashAcrossSeconds = 0.1f, SlashOutSeconds = 0.18f, SlashFadeSeconds = 0.2f;
+        const float SlashAcrossSeconds = 0.1f, SlashOutSeconds = 0.18f, SlashFadeSeconds = 0.26f;
         const float SlashStartMetres = 0.8f;
-        const int SlashPieces = 16;
-        static readonly float[] ClawHeights = { -0.75f, -0.5f, -0.25f }; // from the eyes: three claws, chest high
+        const int SlashPieces = 40;
+        static readonly Color SlashEdge = new Color(1f, 0.87f, 0.90f);
 
         sealed class Slash
         {
-            public GameObject go;
-            public Transform[] pieces;
+            public Vector3 from;
+            public Quaternion facing;
             /// <summary>How far each step across the arc gets before the slash's edge or a wall.</summary>
             public float[] reach;
             public float halfArc, age;
@@ -537,53 +561,64 @@ namespace DuckAndCover.Game
             Vector3 flat = used.aimDirection.ToVector3();
             flat.y = 0f;
             flat = flat.sqrMagnitude < 1e-6f ? Vector3.forward : flat.normalized;
-            var root = new GameObject("Slash " + used.playerId);
-            root.transform.SetParent(transform, false);
-            root.transform.SetPositionAndRotation(used.aimOrigin.ToVector3(), Quaternion.LookRotation(flat));
-            var s = new Slash { go = root, halfArc = t.spreadDegrees * 0.5f, reach = new float[SlashPieces], pieces = new Transform[SlashPieces * ClawHeights.Length] };
-            for (int i = 0; i < SlashPieces; i++)
+            var s = new Slash { from = used.aimOrigin.ToVector3(), facing = Quaternion.LookRotation(flat), halfArc = t.spreadDegrees * 0.5f, reach = new float[SlashPieces + 1] };
+            for (int i = 0; i <= SlashPieces; i++)
             {
-                Vector3 dir = root.transform.rotation * (SlashTurn(s, i) * Vector3.forward);
-                s.reach[i] = Physics.Raycast(root.transform.position, dir, out RaycastHit wall, t.range, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore) ? wall.distance : t.range;
-                for (int c = 0; c < ClawHeights.Length; c++)
-                    s.pieces[i * ClawHeights.Length + c] = Paint.Block(root.transform, "Claw" + c, Vector3.zero, Vector3.one, c == 1 ? ClawColor : TetherColor, false).transform;
+                Vector3 dir = s.facing * (SlashTurn(s, i) * Vector3.forward);
+                s.reach[i] = Physics.Raycast(s.from, dir, out RaycastHit wall, t.range, PhysicsWorld.GeometryMask, QueryTriggerInteraction.Ignore) ? wall.distance : t.range;
             }
             slashes.Add(s);
-            PlaceSlash(s);
         }
 
         /// <summary>The direction of a step across the arc: from his right (positive turn) to his left, the way his arm swings.</summary>
-        static Quaternion SlashTurn(Slash s, int step) => Quaternion.Euler(0f, Mathf.Lerp(s.halfArc, -s.halfArc, (step + 0.5f) / SlashPieces), 0f);
+        static Quaternion SlashTurn(Slash s, int step) => Quaternion.Euler(0f, Mathf.Lerp(s.halfArc, -s.halfArc, step / (float)SlashPieces), 0f);
 
         void DrawSlashes(float dt)
         {
             for (int i = slashes.Count - 1; i >= 0; i--)
             {
-                var s = slashes[i];
-                s.age += dt;
-                if (s.age < SlashAcrossSeconds + SlashOutSeconds + SlashFadeSeconds) { PlaceSlash(s); continue; }
-                Destroy(s.go);
-                slashes.RemoveAt(i);
+                slashes[i].age += dt;
+                if (slashes[i].age >= SlashAcrossSeconds + SlashOutSeconds + SlashFadeSeconds) slashes.RemoveAt(i);
             }
         }
 
-        void PlaceSlash(Slash s)
+        /// <summary>A point of the slash: chest high beside him, dropping to the knees at its edge, so it is seen from above and lies over whoever it hits.</summary>
+        static Vector3 OnSlash(Slash s, int step, float metres) =>
+            s.from + s.facing * (SlashTurn(s, step) * (Vector3.forward * metres)) + Vector3.down * Mathf.Lerp(0.45f, 1.15f, metres / 5f);
+
+        /// <summary>One wide crescent: a thin pale cutting edge, and behind it a wash of blood over everything it has passed.</summary>
+        void DrawSlash(Slash s)
         {
-            for (int i = 0; i < SlashPieces; i++)
+            float fade = 1f - Mathf.Clamp01((s.age - SlashAcrossSeconds - SlashOutSeconds) / SlashFadeSeconds);
+            Vector3 lastEdge = Vector3.zero, lastBack = Vector3.zero, lastInner = Vector3.zero;
+            float lastShape = 0f;
+            for (int i = 0; i <= SlashPieces; i++)
             {
-                float t = s.age - SlashAcrossSeconds * i / (SlashPieces - 1);
-                float at = Mathf.Lerp(Mathf.Min(SlashStartMetres, s.reach[i]), s.reach[i], Mathf.Clamp01(t / SlashOutSeconds));
-                float thin = 1f - Mathf.Clamp01((t - SlashOutSeconds) / SlashFadeSeconds);
-                float width = 2f * at * s.halfArc * Mathf.Deg2Rad / SlashPieces * 1.1f;
-                var turn = SlashTurn(s, i);
-                for (int c = 0; c < ClawHeights.Length; c++)
+                float across = i / (float)SlashPieces, t = Mathf.Clamp01((s.age - SlashAcrossSeconds * across) / SlashOutSeconds);
+                float at = Mathf.Lerp(Mathf.Min(SlashStartMetres, s.reach[i]), s.reach[i], t);
+                float shape = t <= 0f ? 0f : Mathf.Sqrt(Mathf.Sin(Mathf.PI * Mathf.Clamp(across, 0.02f, 0.98f)));
+                Vector3 edge = OnSlash(s, i, at), back = OnSlash(s, i, Mathf.Max(0.3f, at - 1.5f * shape)), inner = OnSlash(s, i, 0.3f);
+                if (i > 0 && (shape > 0f || lastShape > 0f))
                 {
-                    var p = s.pieces[i * ClawHeights.Length + c];
-                    p.gameObject.SetActive(t >= 0f && thin > 0f);
-                    p.localPosition = turn * (Vector3.forward * at) + Vector3.up * ClawHeights[c];
-                    p.localRotation = turn;
-                    p.localScale = new Vector3(width, 0.09f * thin, 0.3f * thin);
+                    float a = lastShape * fade, b = shape * fade;
+                    Color32 washA = FxCanvas.Tint(BloodColor, 0.75f * a, 0.75f), washB = FxCanvas.Tint(BloodColor, 0.75f * b, 0.75f);
+                    Color32 farA = FxCanvas.Tint(BloodColor, 0.26f * a, 0.6f), farB = FxCanvas.Tint(BloodColor, 0.26f * b, 0.6f), none = FxCanvas.Tint(BloodColor, 0f, 0f);
+                    // d and a take the first colour, b and c the second.
+                    fx.Quad(lastBack, lastEdge, edge, back, FxShape.Solid, a > b ? farA : farB, a > b ? washA : washB);
+                    fx.Quad(lastInner, lastBack, back, inner, FxShape.Solid, none, a > b ? farA : farB);
+                    // Streaks in the wash, where the blood runs thicker.
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float share = 0.14f + 0.21f * k + 0.05f * Mathf.Sin(across * 14f + k * 2f);
+                        fx.Line(Vector3.Lerp(lastEdge, lastBack, share), Vector3.Lerp(edge, back, share), 0.05f, BloodDark, 0.6f * a, 0.6f * b, 1f);
+                    }
+                    fx.Line(lastEdge, edge, 0.16f, BloodColor, 0.9f * a, 0.9f * b, 0.6f);
+                    fx.Line(lastEdge, edge, 0.055f * Mathf.Max(a, b), SlashEdge, a, b, 0.8f);
                 }
+                lastEdge = edge;
+                lastBack = back;
+                lastInner = inner;
+                lastShape = shape;
             }
         }
 
@@ -616,15 +651,28 @@ namespace DuckAndCover.Game
                 case ObjectDamagedEvent hit:
                     if (placed.TryGetValue(hit.objectId, out var struck) && struck.shown != null) struck.shown.struck = 1f;
                     break;
+                case ShotFiredEvent shot:
+                    for (int i = 0; i < shot.ends.Length; i++) StopOnObject(shot.origin.ToVector3(), shot.ends[i].ToVector3());
+                    if (healing.Contains(shot.playerId) && shot.ends.Length > 0 && !Unseen(shot.playerId))
+                    {
+                        int hitId = shot.hitPlayers.Length > 0 ? shot.hitPlayers[0] : -1;
+                        casts.HealShot(shot.playerId, shot.origin.ToVector3(), shot.ends[0].ToVector3(), hitId >= 0 && TeamOf(hitId) == TeamOf(shot.playerId));
+                    }
+                    break;
+                case ProjectileExplodedEvent burst:
+                    StopOnObject(burst.point.ToVector3(), burst.point.ToVector3());
+                    break;
+                case StatusEndedEvent ended:
+                    if (ended.reason == "cleansed" && !Unseen(ended.targetId)) casts.Peeled(ended.targetId);
+                    break;
                 case StatusBlockedEvent blocked:
                     if (ChestOf(blocked.targetId, out Vector3 warded)) casts.Pop(warded, FxShape.Shield, AbilityLooks.Friend);
                     break;
                 case KillRewardEvent reward:
-                    casts.Reward(reward.playerId, reward.notches, AbilityLooks.Current.Ability(reward.abilityId).main);
+                    casts.Reward(reward.playerId, reward.victimId, reward.notches, reward.abilityId == "skulk_jungle_stalker", AbilityLooks.Current.Ability(reward.abilityId).main);
                     break;
                 case ObjectRemovedEvent removed:
-                    if (removed.reason == "destroyed" && placed.TryGetValue(removed.objectId, out var broken) && broken.go != null)
-                        casts.Pop(broken.go.transform.position + Vector3.up * (broken.shown != null && broken.wall != null ? 1.3f : 0f), FxShape.Broken, Color.white);
+                    if (placed.TryGetValue(removed.objectId, out var gone) && gone.go != null) Gone(gone, removed.reason, removed.byPlayerId);
                     break;
                 case ObjectTriggeredEvent triggered:
                     // Mines only: fields pulse twice a second, and show it themselves.
@@ -632,6 +680,47 @@ namespace DuckAndCover.Game
                     if (def != null && def.trigger == Triggers.Proximity) casts.Pop(triggered.position.ToVector3(), FxShape.Glint, Color.white);
                     break;
             }
+        }
+
+        /// <summary>A shot that ended on a shield or a wall marks the spot. Whose shots stop there is the server's business: this only looks at where they did.</summary>
+        void StopOnObject(Vector3 origin, Vector3 end)
+        {
+            const float Near = 0.12f;
+            foreach (var p in placed.Values)
+            {
+                if (p.wall == null || p.shown == null || p.go == null) continue;
+                var t = p.go.transform;
+                Vector3 local = Quaternion.Inverse(t.rotation) * (end - t.position);
+                var def = p.shown.state.def;
+                if (Mathf.Abs(local.z) > ObjectDef.SolidDepth * 0.5f + Near || Mathf.Abs(local.x) > p.drawnWidth * 0.5f + Near || local.y < -Near || local.y > def.height + Near) continue;
+                Vector3 back = (origin - end).sqrMagnitude < 1e-4f ? Vector3.up : (origin - end).normalized;
+                if (p.shown.look.style == "wall") casts.SteelSpark(end, back);
+                else p.shown.hits.Add(new Vector3(local.x, local.y, 0f));
+                return;
+            }
+        }
+
+        /// <summary>An object is over: steel goes back into the floor or, shot to pieces, falls apart; a broken shield splits, anything else that was destroyed pops.</summary>
+        void Gone(Placed p, string reason, int byId)
+        {
+            Vector3 at = p.go.transform.position;
+            string style = p.shown == null ? "" : p.shown.look.style;
+            if (style == "wall")
+            {
+                var def = p.shown.state.def;
+                Vector3 away = p.go.transform.rotation * Vector3.forward;
+                if (reason == "destroyed")
+                {
+                    // The pieces fall away from whoever broke it.
+                    if (ChestOf(byId, out Vector3 breaker) && Vector3.Dot(at - breaker, away) < 0f) away = -away;
+                    casts.Shatter(p.shown.look.prop + "Broken", at, p.go.transform.rotation, AbilityObjects.SteelSize(def), def.height, def.width, away);
+                    return;
+                }
+                casts.Retract(p.shown.look.prop + AbilityObjects.SteelStage(p.shown.state), at, p.go.transform.rotation, AbilityObjects.SteelSize(def), def.height, def.width);
+            }
+            else if (reason != "destroyed") return;
+            else if (style == "shield") casts.Split(at, p.go.transform.rotation, p.drawnWidth, p.shown.state.def.height, p.shown.friend ? AbilityLooks.Friend : AbilityLooks.Foe);
+            else casts.Pop(at, FxShape.Broken, Color.white);
         }
 
         /// <summary>An ability was used: hand its effect the numbers it has now, upgrades included.</summary>

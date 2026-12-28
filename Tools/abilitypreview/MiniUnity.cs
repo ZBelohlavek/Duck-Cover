@@ -69,6 +69,7 @@ namespace UnityEngine
 
         /// <summary>Unity's order: around z, then x, then y.</summary>
         public static Quaternion Euler(float x, float y, float z) => Axis(Vector3.up, y) * Axis(Vector3.right, x) * Axis(Vector3.forward, z);
+        public static Quaternion Inverse(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
         public static Quaternion LookRotation(Vector3 forward) => LookRotation(forward, Vector3.up);
 
         public static Quaternion LookRotation(Vector3 forward, Vector3 up)

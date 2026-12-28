@@ -36,6 +36,9 @@ namespace DuckAndCover.Game
         /// <summary>Whose body shows through walls; the page draws it with a copy of AbilityReveal.shader.</summary>
         public readonly Dictionary<int, float> Revealed = new Dictionary<int, float>();
         public void Reveal(int playerId, bool on, float nearer) { if (on) Revealed[playerId] = nearer; else Revealed.Remove(playerId); }
+        /// <summary>Whose body has a coloured rim (AbilitySheen.shader), and whether that is all there is of it.</summary>
+        public readonly Dictionary<int, (Color color, bool alone)> Sheens = new Dictionary<int, (Color, bool)>();
+        public void Sheen(int playerId, bool on, Color color, bool alone) { if (on) Sheens[playerId] = (color, alone); else Sheens.Remove(playerId); }
         public bool DrawnFeet(int playerId, out Vector3 feet) => Feet.TryGetValue(playerId, out feet);
     }
 

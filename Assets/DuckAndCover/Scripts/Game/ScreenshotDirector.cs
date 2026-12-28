@@ -61,6 +61,9 @@ namespace DuckAndCover.Game
             // What each ability looks like, one at a time, from the side (AbilityFx).
             new Shot("12s-fx-firebomb", () => ShowAbility("lancer", 2, 6f, -0.05f), 1.6f),
             new Shot("12t-fx-bulkhead", () => ShowAbility("bulwark", 2, 7f, -0.2f), 0.9f),
+            new Shot("12t2-fx-bulkhead-cracked", () => WearBulkhead(0.45f), 0.8f),
+            new Shot("12t3-fx-bulkhead-failing", () => WearBulkhead(0.2f), 0.8f),
+            new Shot("12t4-fx-bulkhead-destroyed", () => WearBulkhead(0f), 0.3f),
             new Shot("12u-fx-axe", () => ShowAbility("warchief", 1, 7f, 0f), 0.2f),
             new Shot("12v-fx-rage", () => ShowAbility("warchief", 2, 4f, 0f), 0.8f),
             new Shot("12w-fx-shrapnel", () => ShowAbility("skulk", 0, 7f, 0f), 0.6f),
@@ -575,6 +578,18 @@ namespace DuckAndCover.Game
             Vector3 mid = (mine.position + ahead * (metres * 0.5f)).ToVector3();
             WatchFrom(mid + side.ToVector3() * 7f + Vector3.up * 3.5f, mid + Vector3.up * 0.8f);
             if (!DummyCast(runner, dummy, slot, me, dip)) Debug.LogError("Duck and Cover: the capture's " + heroId + " could not use ability " + slot + ".");
+        }
+
+        /// <summary>The player's shots wear the dummy's Bulkhead down to a share of its health: it cracks, splits, then falls apart.</summary>
+        static void WearBulkhead(float share)
+        {
+            var runner = SessionRunner.Instance;
+            if (runner == null || runner.Combat == null || runner.Client == null) return;
+            var abilities = runner.Combat.Abilities;
+            ObjectState wall = null;
+            foreach (var o in abilities.State.objects) if (o.defId == "bulwark_bulkhead") wall = o;
+            if (wall == null) { Debug.LogError("Duck and Cover: the capture's Bulkhead is gone before it was shot down."); return; }
+            abilities.DamageObject(wall.id, Mathf.Max(0f, wall.health - wall.def.health * share), runner.Client.PlayerId);
         }
 
         /// <summary>A dummy carries the player's Tracer Mark, half behind a wall put up for the picture: that half shows as glass.</summary>

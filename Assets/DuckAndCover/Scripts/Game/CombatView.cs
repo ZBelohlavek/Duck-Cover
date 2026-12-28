@@ -58,6 +58,12 @@ namespace DuckAndCover.Game
             if (bodies.TryGetValue(playerId, out var b) && b.view != null) b.view.Reveal(on, nearer);
         }
 
+        /// <summary>Light a player's body with a rim of one colour, or show it as clear glass alone, or stop.</summary>
+        public void Sheen(int playerId, bool on, Color color, bool alone)
+        {
+            if (bodies.TryGetValue(playerId, out var b) && b.view != null) b.view.Sheen(on, color, alone);
+        }
+
         /// <summary>
         /// Where a player's feet are drawn right now: the local player's own body, or another player's
         /// body between state copies. False if they aren't shown.
