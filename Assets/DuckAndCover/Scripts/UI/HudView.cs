@@ -20,9 +20,9 @@ namespace DuckAndCover.UI
         const float MidX = 960f, MidY = 540f;
 
         readonly RectTransform visor, fight;
-        readonly VisorGraphic shade, frame, reticleLines, sightLines, hitLines, messageLines;
+        readonly VisorGraphic shade, frame, reticleLines, sightLines, steadyLines, hitLines, messageLines;
         readonly Text message;
-        object frameKey, reticleKey, sightKey, hitKey;
+        object frameKey, reticleKey, sightKey, steadyKey, hitKey;
 
         /// <summary>The visor's edge, for the check that the line work is being drawn.</summary>
         public VisorGraphic Frame => frame;
@@ -46,6 +46,7 @@ namespace DuckAndCover.UI
             message = UIKit.Type(visor, "Message", MidX, 684f, 0, Face.Display, 48, UITheme.Text);
             reticleLines = UIKit.Lines(fight, "Reticle");
             sightLines = UIKit.Lines(fight, "Sight");
+            steadyLines = UIKit.Lines(fight, "SightAndReticle");
             hitLines = UIKit.Lines(fight, "HitMarker");
         }
 
@@ -143,28 +144,16 @@ namespace DuckAndCover.UI
 
         void ShowReticle(HudModel m)
         {
-            var reticle = HudArt.Reticle(m.heroId, m.reticle);
-            if (Changed(ref reticleKey, (reticle, 0)))
-            {
-                reticleLines.Clear();
-                HudArt.Draw(reticleLines, reticle, MidX, MidY);
-                reticleLines.Commit();
-            }
-            // The sight's mark takes over from the hip reticle, one gone before the other comes. A state that says
-            // something about firing (a raised shield, healing rounds) or about what would land stays as it is.
+            // The sight's mark takes over from the hip reticle, one gone before the other comes; what the two have in
+            // common stays put. A state that says something about firing (a raised shield, healing rounds) or about
+            // what would land keeps its own reticle.
             bool aims = m.reticle == ReticleStates.Normal || m.reticle == ReticleStates.OnEnemy || m.reticle == ReticleStates.Marked;
             bool sighted = m.aim > 0f && aims && HudArt.HasReticle(m.heroId, ReticleStates.Sight);
-            float hip = sighted ? 1f - Mathf.Clamp01((m.aim - 0.3f) / 0.2f) : 1f, mark = sighted ? Mathf.Clamp01((m.aim - 0.5f) / 0.2f) : 0f;
-            SetActive(reticleLines, hip > 0f);
-            reticleLines.color = new Color(1f, 1f, 1f, hip);
-            SetActive(sightLines, mark > 0f);
-            sightLines.color = new Color(1f, 1f, 1f, mark);
-            if (mark > 0f && Changed(ref sightKey, m.heroId))
-            {
-                sightLines.Clear();
-                HudArt.Draw(sightLines, HudArt.Reticle(m.heroId, ReticleStates.Sight), MidX, MidY);
-                sightLines.Commit();
-            }
+            var hip = HudArt.Reticle(m.heroId, m.reticle);
+            var sight = sighted ? HudArt.Reticle(m.heroId, ReticleStates.Sight) : null;
+            ShowMark(reticleLines, ref reticleKey, hip, sight, false, sighted ? 1f - Mathf.Clamp01((m.aim - 0.3f) / 0.2f) : 1f);
+            ShowMark(sightLines, ref sightKey, sight, hip, false, sighted ? Mathf.Clamp01((m.aim - 0.5f) / 0.2f) : 0f);
+            ShowMark(steadyLines, ref steadyKey, sight, hip, true, sighted ? 1f : 0f);
             // A confirmed hit: full strength for a moment, then it fades; it never grows or moves.
             float hold = m.hit == ReticleStates.Kill ? 0.14f : m.hit == ReticleStates.HeadHit ? 0.09f : 0.06f;
             float fade = m.hit == ReticleStates.Kill ? 0.14f : m.hit == ReticleStates.HeadHit ? 0.09f : 0.08f;
@@ -178,6 +167,18 @@ namespace DuckAndCover.UI
                 hitLines.Commit();
             }
             hitLines.color = new Color(1f, 1f, 1f, alpha);
+        }
+
+        /// <summary>Draw the shapes of a reticle that <paramref name="other"/> shares, or those it doesn't, at one strength.</summary>
+        static void ShowMark(VisorGraphic g, ref object key, ReticleDef reticle, ReticleDef other, bool shared, float alpha)
+        {
+            SetActive(g, alpha > 0f);
+            if (alpha <= 0f) return;
+            g.color = new Color(1f, 1f, 1f, alpha);
+            if (!Changed(ref key, (reticle, other))) return;
+            g.Clear();
+            HudArt.Draw(g, reticle, MidX, MidY, other, shared);
+            g.Commit();
         }
 
         /// <summary>How long a confirmed hit stays up, so a lesser one doesn't cut it short.</summary>

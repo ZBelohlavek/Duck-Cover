@@ -172,12 +172,24 @@ namespace DuckAndCover.UI
         /// <summary>How much wider the dark edge under a line is, so it reads on bright stone and sky.</summary>
         const float InkExtra = 2.7f;
 
-        public static void Draw(VisorGraphic g, ReticleDef reticle, float cx, float cy)
+        /// <summary>Draw a reticle; with an <paramref name="other"/>, only the shapes both have (<paramref name="shared"/>) or only its own.</summary>
+        public static void Draw(VisorGraphic g, ReticleDef reticle, float cx, float cy, ReticleDef other = null, bool shared = false)
         {
             if (reticle == null) return;
+            var shapes = other == null ? reticle.shapes : Array.FindAll(reticle.shapes, s => Array.Exists(other.shapes, o => Same(s, o)) == shared);
             // Every dark edge goes under every light line.
-            foreach (var s in reticle.shapes) Draw(g, s, cx, cy, true);
-            foreach (var s in reticle.shapes) Draw(g, s, cx, cy, false);
+            foreach (var s in shapes) Draw(g, s, cx, cy, true);
+            foreach (var s in shapes) Draw(g, s, cx, cy, false);
+        }
+
+        static bool Same(ReticleShape a, ReticleShape b)
+        {
+            if (a.type != b.type || a.x != b.x || a.y != b.y || a.x1 != b.x1 || a.y1 != b.y1 || a.x2 != b.x2 || a.y2 != b.y2) return false;
+            if (a.radius != b.radius || a.width != b.width || a.from != b.from || a.to != b.to || a.filled != b.filled) return false;
+            if (a.color != b.color || a.alpha != b.alpha || a.points.Length != b.points.Length) return false;
+            for (int i = 0; i < a.points.Length; i++)
+                if (a.points[i] != b.points[i]) return false;
+            return true;
         }
 
         static void Draw(VisorGraphic g, ReticleShape s, float cx, float cy, bool ink)

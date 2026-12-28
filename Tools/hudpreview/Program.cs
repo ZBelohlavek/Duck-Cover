@@ -43,6 +43,7 @@ namespace HudPreviewTool
                 Save(root, background, scale, Path.Combine(folder, name + ".png"));
             }
             if (only == null || "reticles".Contains(only)) Save(ReticleSheet(), background, Math.Max(2, scale), Path.Combine(folder, "reticles.png"));
+            if (only == null || "icons".Contains(only)) Save(IconSheet(), background, Math.Max(2, scale), Path.Combine(folder, "icons.png"));
             Console.WriteLine(Debug.Problems == 0 ? "HUD PREVIEW DONE" : "HUD PREVIEW FAILED: " + Debug.Problems + " problems");
             return Debug.Problems == 0 ? 0 : 1;
         }
@@ -89,6 +90,41 @@ namespace HudPreviewTool
             return root;
         }
 
+        /// <summary>Every hero's ability icons in E, F, X order: a column a hero, at twice their size in play.</summary>
+        static GameObject IconSheet()
+        {
+            var root = new GameObject("Screen", typeof(RectTransform));
+            root.GetComponent<RectTransform>().sizeDelta = new Vector2(1920f, 1080f);
+            var heroes = new (string id, string name, string[] abilities)[]
+            {
+                ("lancer", "LANCER", new[] { "lancer_slip", "lancer_mark", "lancer_firebomb" }), ("bulwark", "BULWARK", new[] { "bulwark_rampart", "bulwark_drone", "bulwark_bulkhead" }),
+                ("mender", "MENDER", new[] { "mender_canister", "mender_purge", "mender_rounds" }), ("rigger", "RIGGER", new[] { "rigger_cloak", "rigger_stim", "rigger_hush" }),
+                ("warchief", "GASHRAK", new[] { "warchief_leap", "warchief_axe_throw", "warchief_rage" }), ("skulk", "SKULK", new[] { "skulk_shrapnel", "skulk_jungle_stalker", "skulk_knife" }),
+                ("bolete", "BOLETE", new[] { "bolete_bloom", "bolete_rot", "bolete_frenzy" }), ("vampire", "NOCTURNE", new[] { "vampire_grasp", "vampire_bats", "vampire_sweep" }),
+            };
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                var (id, name, abilities) = heroes[i];
+                float x = 120f + i * 240f;
+                Label(root, x, 900f, name, 34, UITheme.ForHero(id));
+                for (int k = 0; k < abilities.Length; k++)
+                {
+                    float y = 760f - k * 250f;
+                    var g = UIKit.Lines(root.transform, abilities[k]);
+                    var plate = VisorGraphic.Slanted(x - 105f, y - 66f, 192f, 132f, 18f);
+                    g.Fill(plate, UITheme.WithAlpha(UITheme.Tint, 0.92f));
+                    g.Fill(plate, UITheme.WithAlpha(UITheme.ForHero(id), 0.15f));
+                    g.Line(plate, 2f, UITheme.ForHero(id), true, 0f);
+                    var icon = HudArt.IconFor(abilities[k]);
+                    if (icon == null) Debug.LogError(abilities[k] + " has no icon");
+                    else g.Glyph(icon.glyph, x, y, icon.scale * 2f, UITheme.Text);
+                    g.Commit();
+                    Label(root, x, y - 100f, abilities[k].Substring(abilities[k].IndexOf('_') + 1).Replace('_', ' ').ToUpperInvariant(), 20, UITheme.Text);
+                }
+            }
+            return root;
+        }
+
         static void Label(GameObject root, float x, float y, string text, int size, Color color) =>
             UIKit.Type(root.transform, "Label", x, y, 0, Face.Display, size, color).text = text;
     }
@@ -117,6 +153,7 @@ namespace HudPreviewTool
             yield return ("11-bolete", Bolete(), TwoHeads);
             yield return ("12-nocturne", Nocturne(), TwoHeads);
             foreach (float aim in new[] { 0.4f, 0.6f, 1f }) yield return ("13-lancer-aim-" + (int)(aim * 100f), Aiming(aim), TwoHeads);
+            yield return ("14-bulwark-aim-50", Bracing(), TwoHeads);
         }
 
         static SlotModel Ready(string key, string id, string title) => new SlotModel { state = SlotState.Ready, key = key, abilityId = id, title = title, charges = 1, maxCharges = 1 };
@@ -165,6 +202,16 @@ namespace HudPreviewTool
             if (aim < 1f) return m;
             m.hit = ReticleStates.HeadHit;
             m.sinceHit = 0.02f;
+            return m;
+        }
+
+        /// <summary>Halfway up, only what Bulwark's reticle and sight have in common shows: the dots and the ring.</summary>
+        static HudModel Bracing()
+        {
+            var m = Bulwark();
+            m.slots[0] = Ready("E", "bulwark_rampart", "RAMPART");
+            m.reticle = ReticleStates.OnEnemy;
+            m.aim = 0.5f;
             return m;
         }
 

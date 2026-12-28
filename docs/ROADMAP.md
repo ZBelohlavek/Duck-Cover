@@ -112,8 +112,8 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
   `Core/Lanes`, `Core/Overrun`, `Core/Flag`), Breakwater beside Gantry Yard in `Core/Maps`, mode data in
   `Data/Modes`; the Unity side in `Game` and `UI`.
 - Visor HUD, second version (Dec 27, from Zach's mockups): one HUD for every hero, drawn from data, and a reticle for
-  each hero with its own states. Still to come: final ability icons (all but Lancer's, Rampart, Patch Drone and Jungle
-  Stalker are stand-ins) and the reticles' "sight" states, shown once a hero has an aim view (`AimView.Fraction`).
+  each hero with its own states. Ability icons and reticles are the ones from the eight hero sheets. The "sight" states
+  show once a hero has an aim view (`AimView.Fraction`). Still to come: the sheets' own weapon readouts for each hero.
 
 ## Playable milestones
 
