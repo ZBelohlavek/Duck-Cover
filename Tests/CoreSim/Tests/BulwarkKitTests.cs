@@ -282,7 +282,7 @@ static class BulwarkKitTests
         Check.Near(0f, wall.position.y, "standing on the floor", 0.01f);
         h.Run(0.6f);
         Check.Near(9f, wall.Width, "9 m wide once it has risen", 0.01f);
-        Check.Near(4000f, wall.health, "Reinforced Bulkhead: twice the strength", 0.01f);
+        Check.Near(900f, wall.health, "Reinforced Bulkhead: twice the strength", 0.01f);
 
         float before = h.Health(A1);
         h.FireAt(B1, h.ChestOf(A1));
@@ -331,7 +331,7 @@ static class BulwarkKitTests
         var hits = h.Of<ObjectDamagedEvent>().Where(e => e.objectId == wall.id).ToList();
         Check.True(hits.Count > 0 && hits.All(e => e.attackerId == B1), "only the enemy's shot hurt it");
         Check.Near(wall.health, hits.Last().healthLeft, "what it has left is on the event and the wall", 0.01f);
-        Check.True(wall.health < 2000f && Math.Abs(wall.def.health - 2000f) < 0.01f, "2000 to start with");
+        Check.True(wall.health < 450f && Math.Abs(wall.def.health - 1.5f * h.Combat.Damage.MaxHealth(A1)) < 0.01f, "1.5 times Bulwark's 300 to start with");
 
         // Over the top is still open.
         Vec3 above = new Vec3(0f, 4f, 0f);
