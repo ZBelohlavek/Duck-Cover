@@ -191,9 +191,10 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   (hitscan shots land at once; the mark on a wall waits for the tracer). `loftDegrees` lifts a thrown weapon's shot above the crosshair, and makes it `WeaponDef.Thrown`: holding fire aims (clip `aim`, on this machine only) and shows the arc, letting go throws. The arc
   and the server's projectiles share `ThrowArc`. With one shot a load, the fire rate stat shortens the reload too. Clips are
   `idle`, `fire` (and an optional `fire2` that takes turns with it), `reload` and the looping `run`. Nocturne's weapon is a ball of blood in his right
-  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire` and `fire2` chain: each is made for a 0.96 s swing whose
-  head passes the crosshair at `WeaponView.ContactSeconds`. The two make a lying figure eight: the head never stops and the edge follows its path (`flow` in `clips3.py`), so the blade turns over only
-  where the path curves; don't add a turn at rest. With fire let go he draws the axe back (`recover`), or swings it low and home if the next swing was due (`carry`). `leap` is War Leap, slamming at 0.8 s. The contact time must match the greataxe's
+  hand (bones `Weapon`, `Coil`, and `Drops` for the burst when `reload` crushes it), and his file carries a posed copy of the arms for `HeldWeapon`. Gashrak's `fire`, `fire2` and `fire3` chain: each is made for a 0.96 s swing whose
+  head passes the crosshair at `WeaponView.ContactSeconds`. They swing like a war hammer: the axe hangs loaded beside him, whips level across the view in about 0.2 s, and stops
+  dead on the far side. The head is out of view there, and only there does the blade turn over. `fire3` is `fire` from the hang on the right instead of from rest. With fire let go he drags the axe back (`recover`), or swings it low
+  and home if the next swing was due (`carry`). Don't let the head drift between swings: that reads as floaty. `leap` is War Leap, slamming at 0.8 s. The contact time must match the greataxe's
   `WeaponDef.contactSeconds`: the server holds a melee blow back that long (`MeleeStartedEvent`, then `MeleeSwungEvent` with who it hit). `WeaponArtTests` checks them.
 - Aim view (right mouse, Lancer so far): only looks, never damage, spread, fire rate or walking speed. A weapon has one when its look in `fx.json` says
   `aim.zoom` above 1 and its art has a `sight` clip (and `sight_fire`), with the sight's middle on the camera's axis. `LocalPlayer.Sight` raises it, narrows the
