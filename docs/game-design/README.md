@@ -28,7 +28,7 @@ Use the data ID rather than guessing a resource filename from the displayed name
 | Hero | Hero data in Resources | Read | View |
 | --- | --- | --- | --- |
 | Lancer | [lancer.json](../../Assets/DuckAndCover/Data/Resources/Heroes/lancer.json) | [Lancer brief](heroes/lancer_spec.txt) | [Kit](heroes/lancer.jpg) |
-| Bulwark | [bulwark.json](../../Assets/DuckAndCover/Data/Resources/Heroes/bulwark.json) | [Bulwark brief](heroes/bulwark_spec.txt) | [Kit](heroes/bulwark.jpg) |
+| Bulwark | [bulwark.json](../../Assets/DuckAndCover/Data/Resources/Heroes/bulwark.json) | [Bulwark brief](heroes/bulwark_spec.txt) | [Kit](heroes/bulwark.jpg) · [Wall damage](heroes/bulwark_bulkhead.jpg) |
 | Mender | [mender.json](../../Assets/DuckAndCover/Data/Resources/Heroes/mender.json) | [Mender brief](heroes/mender_spec.txt) | [Kit](heroes/mender.jpg) |
 | Rigger | [rigger.json](../../Assets/DuckAndCover/Data/Resources/Heroes/rigger.json) | [Rigger brief](heroes/rigger_spec.txt) | [Kit](heroes/rigger.jpg) |
 | Gashrak | [warchief.json](../../Assets/DuckAndCover/Data/Resources/Heroes/warchief.json) | [Gashrak brief](heroes/gashrak_spec.txt) | [Kit](heroes/gashrak.jpg) |
@@ -36,9 +36,13 @@ Use the data ID rather than guessing a resource filename from the displayed name
 | Bolete | [bolete.json](../../Assets/DuckAndCover/Data/Resources/Heroes/bolete.json) | [Bolete brief](heroes/bolete_spec.txt) | [Kit](heroes/bolete.jpg) |
 | Nocturne | [vampire.json](../../Assets/DuckAndCover/Data/Resources/Heroes/vampire.json) | [Nocturne brief](heroes/nocturne_spec.txt) | [Kit](heroes/nocturne.jpg) · [Reload sequence](heroes/nocturne_reload.jpg) |
 
-**Bulwark — Bulkhead, revision 02.** A solid, opaque metal wall rises from the ground. It blocks movement, vision and bullets for both teams. This does not change the separate held defensive ability.
+**Bulwark — Bulkhead, revision 03.** This wall blocks movement, sight and shots for both teams. Only enemies can damage it. Cracks appear at 50% and 25% HP, but the wall stays solid until it breaks at zero or retracts on timeout. See the [damage sequence](heroes/bulwark_bulkhead.jpg). The held RAMPART is separate.
 
-**Nocturne — reload, revision 02.** His right hand alone crushes the blood orb. No round core remains inside the closed fist. The palm reopens before the suspended blood spirals back into a sphere. The close-up and revised text replace the two-hand reload.
+**Nocturne — reload, revision 03.** His right hand alone crushes the blood orb. No round core remains inside the closed fist. The palm reopens before the suspended blood spirals back into a sphere. The close-up and revised text replace the two-hand reload.
+
+## Base approaches | Overrun
+
+[Turret sightline plan](map/bastion-approach.jpg) · [Layout and checks](map/bastion-approach.md) — move the road behind the first tower on each side. This is a proposal, not live collision.
 
 ## Jungle combat
 
