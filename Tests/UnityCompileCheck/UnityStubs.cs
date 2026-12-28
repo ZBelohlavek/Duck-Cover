@@ -512,6 +512,7 @@ namespace UnityEngine
         public static int Clamp(int value, int min, int max) => value;
         public static float Max(float a, float b) => a;
         public static int Max(int a, int b) => a;
+        public static int Min(int a, int b) => a < b ? a : b;
         public static float Min(float a, float b) => a;
         public static float Lerp(float a, float b, float t) => a;
         public static float LerpAngle(float a, float b, float t) => a;

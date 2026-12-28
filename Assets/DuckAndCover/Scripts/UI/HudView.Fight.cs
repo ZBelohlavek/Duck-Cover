@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace DuckAndCover.UI
 {
-    /// <summary>The player's own readouts: level and health, the weapon, the ability slots, the status line and the upgrade on offer.</summary>
+    /// <summary>The player's own readouts: level and health, the ability slots, the status line and the upgrade on offer.</summary>
     public sealed partial class HudView
     {
         static string Tenths(float seconds) => (Mathf.CeilToInt(seconds * 10f - 0.001f) * 0.1f).ToString("0.0", CultureInfo.InvariantCulture);
@@ -58,10 +58,10 @@ namespace DuckAndCover.UI
             int cells = Mathf.Max(1, Mathf.CeilToInt(max / HealthPerCell - 0.001f));
             float pitch = Mathf.Min(28f, (WidestBar - 4f) / cells), width = pitch * cells + 4f;
             bool low = hp <= max * LowHealth;
-            if (Changed(ref barKey, (m.heroId, m.heroName, Mathf.CeilToInt(hp), Mathf.RoundToInt(max))))
+            if (Changed(ref barKey, (m.heroId, m.heroName, Mathf.CeilToInt(hp), Mathf.RoundToInt(max), Mathf.RoundToInt(m.stolen))))
             {
                 heroName.text = m.heroName;
-                DrawBar(hp, max, cells, pitch, low ? UITheme.Danger : UITheme.Health, hero);
+                DrawBar(hp, max, max - m.stolen, cells, pitch, low ? UITheme.Danger : UITheme.Health, hero);
                 float q = HealthX + width + 17f;
                 healthText.text = Mathf.CeilToInt(hp).ToString(CultureInfo.InvariantCulture);
                 healthText.color = low ? UITheme.Danger : UITheme.Health;
@@ -96,7 +96,7 @@ namespace DuckAndCover.UI
             return VisorGraphic.Slanted(left + w * from, HealthY, w * (to - from), 26f, slant);
         }
 
-        void DrawBar(float hp, float max, int cells, float pitch, Color fill, Color hero)
+        void DrawBar(float hp, float max, float own, int cells, float pitch, Color fill, Color hero)
         {
             var g = bar;
             g.Clear();
@@ -111,7 +111,15 @@ namespace DuckAndCover.UI
                     g.Fill(cell, A(UITheme.TextDim, 0.17f));
                     g.Line(cell, 1.3f, A(UITheme.TextDim, 0.90f), true, 0f);
                 }
-                if (part > 0f) g.Fill(Cell(left, pitch, 0f, part), fill, part >= 1f ? 5f : 0f);
+                // Cells past the hero's own maximum hold stolen health: another colour, and a diamond over each.
+                bool stolen = i * HealthPerCell >= own - 0.5f;
+                if (part > 0f) g.Fill(Cell(left, pitch, 0f, part), stolen ? UITheme.Visor : fill, part >= 1f ? 5f : 0f);
+                if (stolen)
+                {
+                    float r = 4.5f * pitch / 28f;
+                    g.Fill(VisorGraphic.Regular(left + pitch * 0.5f, 146f, r + 1.3f, 4, 90f), A(UITheme.Tint, 0.9f));
+                    g.Fill(VisorGraphic.Regular(left + pitch * 0.5f, 146f, r, 4, 90f), UITheme.Text);
+                }
             }
             // Three slashes in the hero's colour after the name, and a hairline to the bar's end.
             float x = Mathf.Max(293f, HealthX + UIKit.WidthOf(heroName) + 14f), end = HealthX + pitch * cells + 4f;
@@ -183,77 +191,6 @@ namespace DuckAndCover.UI
             g.Dot(cx, cy - h * 0.5f, 1.1f, UITheme.Warning);
         }
 
-        // ---- The weapon ----
-
-        const float AmmoRight = 1753f, RoundsRight = 1829f, RoundsY = 185f, RoundsWidth = 270f;
-        VisorGraphic rounds, reload;
-        Text ammoText, magazineText, weaponText, reloadText;
-        object roundsKey, reloadKey;
-
-        void BuildWeapon(Transform f)
-        {
-            var rule = UIKit.Lines(f, "WeaponRule");
-            Color line = A(UITheme.Visor, 0.83f);
-            rule.Line(new[] { new Vector2(1446f, 73f), new Vector2(1626f, 73f), new Vector2(1638f, 85f), new Vector2(1836f, 85f) }, 1.65f, line, false, 4f);
-            rule.Fill(VisorGraphic.Regular(1632f, 79f, 4f, 4, 90f), UITheme.Visor, 3f);
-            rule.Commit();
-            rounds = UIKit.Lines(f, "Rounds");
-            reload = UIKit.Lines(f, "Reload");
-            ammoText = UIKit.Type(f, "Ammo", AmmoRight, 109f, 1, Face.DisplayItalic, 77, UITheme.Text, 2.5f);
-            magazineText = UIKit.Type(f, "Magazine", 1830f, 111f, 1, Face.DisplayItalic, 32, UITheme.TextDim);
-            weaponText = UIKit.Type(f, "Weapon", 1834f, 54f, 1, Face.DisplayItalic, 21, UITheme.Text, 1f);
-            reloadText = UIKit.Type(f, "ReloadText", 1650f, 125f, 1, Face.Display, 21, UITheme.Text, 1f);
-        }
-
-        void ShowWeapon(HudModel m)
-        {
-            weaponText.text = m.weapon;
-            int mag = Mathf.Max(1, m.magazine);
-            bool low = m.ammo * 4 <= mag;
-            Color live = m.ammo <= 0 ? UITheme.Danger : low ? UITheme.Warning : m.healRounds ? UITheme.Health : UITheme.Visor;
-            if (Changed(ref roundsKey, (m.ammo, mag, m.noAmmo, live)))
-            {
-                ammoText.text = m.noAmmo ? "" : m.ammo.ToString(CultureInfo.InvariantCulture);
-                ammoText.color = live == UITheme.Visor ? UITheme.Text : live;
-                magazineText.text = m.noAmmo ? "" : "/ " + mag.ToString(CultureInfo.InvariantCulture);
-                DrawRounds(m.noAmmo ? 0 : mag, m.ammo, live);
-            }
-            string says = m.noAmmo ? "" : m.reloading ? "RELOADING" : m.ammo <= 0 ? "PRESS R" : m.healRounds ? "HEALING ROUNDS" : "";
-            reloadText.text = says;
-            reloadText.color = m.healRounds && !m.reloading ? UITheme.Health : UITheme.Text;
-            bool warn = !m.noAmmo && !m.reloading && low && m.ammo > 0;
-            if (!Changed(ref reloadKey, (m.reloading && !m.noAmmo, warn && says == "", m.reloading ? Mathf.RoundToInt(m.reloadShare * 316f) : 0))) return;
-            var g = reload;
-            g.Clear();
-            if (m.reloading && !m.noAmmo)
-            {
-                g.Fill(VisorGraphic.Slanted(1490f, 103f, 158f, 6f, 2f), A(UITheme.Tint, 0.75f));
-                g.Line(VisorGraphic.Slanted(1490f, 103f, 158f, 6f, 2f), 1f, UITheme.TextDim, true, 0f);
-                float share = Mathf.Clamp01(m.reloadShare);
-                if (share > 0f) g.Fill(VisorGraphic.Slanted(1490f, 103f, 158f * share, 6f, 2f), UITheme.Visor, 4f);
-            }
-            if (warn && says == "") Warning(g, 1634f, 151f, 20f);
-            g.Commit();
-        }
-
-        /// <summary>A mark for each round, spent ones hollow, right to left. Magazines past 40 share 20 marks.</summary>
-        void DrawRounds(int magazine, int ammo, Color live)
-        {
-            var g = rounds;
-            g.Clear();
-            int marks = magazine <= 40 ? magazine : 20;
-            int full = magazine <= 0 ? 0 : magazine == marks ? ammo : Mathf.CeilToInt(ammo * marks / (float)magazine);
-            float pitch = marks > 1 ? Mathf.Min(10f, RoundsWidth / (marks - 1)) : 10f, size = pitch / 10f;
-            for (int i = 0; i < marks; i++)
-            {
-                float x = RoundsRight - pitch * i;
-                g.Dot(x, RoundsY, 4.15f * size, A(UITheme.Tint, 0.69f));
-                if (i < full) g.Dot(x, RoundsY, 3.7f * size, live, 3f);
-                else g.Ring(x, RoundsY, 3.1f * size, 1.35f, A(UITheme.TextDim, 0.79f));
-            }
-            g.Commit();
-        }
-
         // ---- The ability slots ----
 
         const float SlotWidth = 118f, SlotHeight = 68f, SlotSlant = 12f, SlotBottom = 72f, SlotPitch = 158f;
@@ -262,7 +199,7 @@ namespace DuckAndCover.UI
         sealed class Slot
         {
             public VisorGraphic lines;
-            public Text key, big, small, name, extra;
+            public Text key, big, small, name, strength, strengthMax;
             public object drawn;
         }
         readonly Slot[] slots = new Slot[3];
@@ -279,7 +216,8 @@ namespace DuckAndCover.UI
                     big = UIKit.Type(f, "AbilityTime" + i, cx, 94f, 0, Face.DisplayItalic, CooldownSize, UITheme.Text),
                     small = UIKit.Type(f, "AbilityNote" + i, cx, 79f, 0, Face.Display, 17, UITheme.Visor, 1f),
                     name = UIKit.Type(f, "AbilityName" + i, cx, 46f, 0, Face.Display, 20, UITheme.Text, 0.45f),
-                    extra = UIKit.Type(f, "AbilityExtra" + i, cx + 54f, 118f, 1, Face.Display, 17, UITheme.Visor),
+                    strength = UIKit.Type(f, "ShieldStrength" + i, cx - 28f, 192f, -1, Face.DisplayItalic, 23, UITheme.Text),
+                    strengthMax = UIKit.Type(f, "ShieldFull" + i, cx + 45f, 193f, 1, Face.DisplayItalic, 18, UITheme.Visor),
                 };
             }
         }
@@ -297,7 +235,7 @@ namespace DuckAndCover.UI
             string big = m.state == SlotState.Cooldown ? Tenths(m.left) : "";
             float share = m.state == SlotState.Held || m.state == SlotState.Ready ? m.strength : m.total > 0f ? Mathf.Clamp01(m.left / m.total) : 0f;
             string small = m.state == SlotState.Held ? "HELD" : m.state == SlotState.Passive ? "PASSIVE" : m.state == SlotState.Active ? (m.left > 0f ? Tenths(m.left) : "CAST") : "";
-            if (!Changed(ref s.drawn, (m.state, m.abilityId, m.key, m.title, (big, small, m.extra), Mathf.RoundToInt(share * 226f), (m.charges, m.maxCharges)))) return;
+            if (!Changed(ref s.drawn, (m.state, m.abilityId, m.key, m.title, (big, small, m.notches, m.maxNotches), (Mathf.RoundToInt(share * 226f), Mathf.CeilToInt(m.strength * m.strengthMax), m.strengthMax, m.broken), (m.charges, m.maxCharges)))) return;
 
             var g = s.lines;
             g.Clear();
@@ -306,7 +244,10 @@ namespace DuckAndCover.UI
             s.big.text = big;
             s.small.text = small;
             s.small.color = m.state == SlotState.Passive ? UITheme.Text : UITheme.Visor;
-            s.extra.text = empty || blocked ? "" : m.extra ?? "";
+            bool shield = !empty && m.strengthMax > 0f;
+            s.strength.text = !shield ? "" : m.broken ? "BROKEN" : Mathf.CeilToInt(m.strength * m.strengthMax).ToString(CultureInfo.InvariantCulture);
+            s.strength.color = m.broken ? UITheme.Warning : UITheme.Text;
+            s.strengthMax.text = shield && !m.broken ? "/ " + Mathf.RoundToInt(m.strengthMax).ToString(CultureInfo.InvariantCulture) : "";
             UIKit.Fit(s.name, Face.Display, empty ? "" : m.title, cx, 46f, 164f, 20, 16);
             if (empty) { g.Commit(); return; }
 
@@ -361,9 +302,7 @@ namespace DuckAndCover.UI
                     Draw(106f, 1f, UITheme.Text);
                     g.Segment(shape[0], shape[1], 2.5f, A(hero, 0.96f), 7f);
                     g.Segment(new Vector2(cx - 44f, 81f), new Vector2(cx - 31f, 81f), 1.5f, A(light, 0.83f), 0f);
-                    if (m.maxCharges <= 1 && string.IsNullOrEmpty(m.extra)) g.Segment(new Vector2(cx + 30f, 131f), new Vector2(cx + 43f, 131f), 1.5f, A(light, 0.83f), 0f);
-                    // A shield that took damage and isn't whole again yet.
-                    if (m.strength > 0f && m.strength < 0.999f) Rail(g, cx, m.strength, hero);
+                    if (m.maxCharges <= 1) g.Segment(new Vector2(cx + 30f, 131f), new Vector2(cx + 43f, 131f), 1.5f, A(light, 0.83f), 0f);
                     break;
                 case SlotState.Held:
                     Draw(112f, 0.72f, UITheme.Text);
@@ -397,7 +336,38 @@ namespace DuckAndCover.UI
                     if (c < m.charges) g.Fill(VisorGraphic.Regular(x, 125f, 5f, 4, 90f), light, 3f);
                     else g.Line(VisorGraphic.Regular(x, 125f, 5f, 4, 90f), 1.3f, UITheme.TextDim, true, 0f);
                 }
+            if (shield) ShieldChip(g, cx, m, icon);
+            if (m.maxNotches > 0) Notches(g, cx, m.notches, m.maxNotches, hero);
             g.Commit();
+        }
+
+        /// <summary>Above a held shield's slot: what it can still take, kept there while it is down, and a cross when it broke.</summary>
+        static void ShieldChip(VisorGraphic g, float cx, SlotModel m, HudArt.Icon icon)
+        {
+            g.Fill(VisorGraphic.Slanted(cx - 66f, 184f, 125f, 30f, 7f), A(UITheme.Tint, 0.74f));
+            g.Segment(new Vector2(cx - 62f, 184f), new Vector2(cx + 54f, 184f), 1.6f, m.broken ? UITheme.Warning : A(UITheme.TextDim, 0.65f), 0f);
+            if (m.broken)
+            {
+                g.Segment(new Vector2(cx - 54f, 191f), new Vector2(cx - 41f, 208f), 2.7f, UITheme.Warning, 0f);
+                g.Segment(new Vector2(cx - 54f, 208f), new Vector2(cx - 41f, 191f), 2.7f, UITheme.Warning, 0f);
+                return;
+            }
+            if (icon != null) g.Glyph(icon.glyph, cx - 47f, 199f, icon.scale * 0.43f, UITheme.Visor);
+            float share = Mathf.Clamp01(m.strength);
+            if (share > 0f) g.Segment(new Vector2(cx - 62f, 184f), new Vector2(cx - 62f + 116f * share, 184f), 2.5f, UITheme.Visor, 4f);
+        }
+
+        /// <summary>A row of cuts above a slot, filled as they are earned.</summary>
+        static void Notches(VisorGraphic g, float cx, int earned, int most, Color hero)
+        {
+            g.Fill(VisorGraphic.Slanted(cx - 66f, 170f, 127f, 20f, 5f), A(UITheme.Tint, 0.75f));
+            float pitch = 115.5f / most;
+            for (int i = 0; i < most; i++)
+            {
+                var cut = VisorGraphic.Slanted(cx - 58f + pitch * i, 174f, pitch * 0.6f, 12f, 3f);
+                if (i < earned) g.Fill(cut, hero, 3f);
+                g.Line(cut, 1.3f, i < earned ? UITheme.Text : A(UITheme.TextDim, 0.8f), true, 0f);
+            }
         }
 
         /// <summary>The strip along a slot's foot: time or strength left.</summary>

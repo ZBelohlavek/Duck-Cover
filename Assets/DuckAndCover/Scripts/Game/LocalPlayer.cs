@@ -86,7 +86,9 @@ namespace DuckAndCover.Game
         int choiceSentLevel = -1;
         float abilityBlockUntil;
 
-        float nextFireAt;
+        float nextFireAt, shotGap;
+        /// <summary>How far the wait after the latest shot or swing is, 0..1; 1 = the weapon can go again.</summary>
+        public float ShotBeat => shotGap <= 0f ? 1f : 1f - Mathf.Clamp01((nextFireAt - Time.time) / shotGap);
         int shotsSent;
         int shotBaseline = -1;
         float switchBlockUntil;
@@ -628,7 +630,8 @@ namespace DuckAndCover.Game
             if (Time.time < nextFireAt || Time.time < switchBlockUntil) return false;
             var cam = Camera.main;
             if (cam == null) return false;
-            nextFireAt = Time.time + def.fireInterval / fireRate;
+            shotGap = def.fireInterval / fireRate;
+            nextFireAt = Time.time + shotGap;
             if (!def.NoAmmo()) shotsSent++;
 
             Vec3 origin = (transform.position + Vector3.up * eyeHeight).ToVec3();

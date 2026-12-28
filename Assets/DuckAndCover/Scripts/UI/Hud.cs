@@ -137,6 +137,8 @@ namespace DuckAndCover.UI
             model.health = unit == null ? 0f : unit.health;
             model.maxHealth = unit == null ? 1f : Mathf.Max(1f, unit.stats.Get(StatIds.MaxHealth));
 
+            model.stolen = unit == null ? 0f : Stolen(HeroData.Abilities, unit, out _);
+
             // Health that fell since the last look: show the cells it took and where it came from.
             if (lastHealth >= 0f && model.health < lastHealth - 0.5f)
             {
@@ -191,6 +193,9 @@ namespace DuckAndCover.UI
             model.reloading = local.Reloading;
             var state = snapshot.Weapons(me.id);
             var def = state == null || runner.Weapons == null ? null : runner.Weapons.Weapon(state.CurrentId);
+            model.gauge = def == null ? WeaponGauge.Dots : WeaponGauges.For(def.id, def.kind == WeaponKind.Melee, model.magazine);
+            model.swing = local.ShotBeat;
+            model.reloadLeft = state == null ? 0f : state.reloadLeft;
             model.reloadShare = def == null || def.reloadSeconds <= 0f ? 0f : 1f - Mathf.Clamp01(state.reloadLeft / def.reloadSeconds);
         }
 
@@ -205,6 +210,7 @@ namespace DuckAndCover.UI
             var rules = runner.ClientRules;
             bool basePassive = unit != null && !string.IsNullOrEmpty(unit.passiveId);
             bool blocked = unit != null && (unit.HasStatus(AbilityLibrary.SilenceStatus) || unit.HasStatus(AbilityLibrary.StunStatus));
+            model.showsRoundKind = false;
             for (int i = 0; i < Keys.Length; i++)
             {
                 model.slots[i] = default; // SlotState.Empty
@@ -220,9 +226,14 @@ namespace DuckAndCover.UI
                     if (passive != null) model.slots[i] = new SlotModel { state = SlotState.Passive, abilityId = passive.id, title = passive.displayName.ToUpperInvariant() };
                     continue;
                 }
-                var def = AbilityParams.Resolve(baseDef, unit.changes, lib, rules.minCooldownSeconds).def;
+                var resolved = AbilityParams.Resolve(baseDef, unit.changes, lib, rules.minCooldownSeconds);
+                var def = resolved.def;
                 slotDefs[i] = def;
                 model.slots[i] = ReadSlot(snapshot, me, unit, slot, def, Keys[i], blocked && !def.breaksControl, rules);
+                var shield = def.held ? lib.HeldObject(def) : null;
+                if (shield != null) model.slots[i].strengthMax = resolved.objects.TryGetValue(shield.id, out var changed) ? changed.health : shield.health;
+                foreach (var effect in def.effects)
+                    if (effect.kind == EffectKinds.HealRounds && resolved.IsOn(effect)) model.showsRoundKind = true;
             }
         }
 
@@ -233,9 +244,9 @@ namespace DuckAndCover.UI
                 key = key, abilityId = def.id, title = def.displayName.ToUpperInvariant(),
                 charges = slot.charges, maxCharges = Mathf.Max(1, def.charges),
                 strength = def.held ? Mathf.Clamp01(slot.raised ? ShieldShare(snapshot, slot) : slot.reserve) : 0f,
+                notches = Mathf.Min(slot.notches, def.maxNotches), maxNotches = def.maxNotches,
+                broken = def.held && !slot.raised && slot.charges <= 0,
             };
-            // Notches earned by kills (the goblin's knife): the damage they add.
-            if (slot.notches > 0 && def.maxNotches > 0) s.extra = "+" + Mathf.RoundToInt(Mathf.Min((float)slot.notches, def.maxNotches) * def.notchDamage);
 
             float rate = Mathf.Max(0.01f, AbilityRunner.RechargeRate(unit.stats.Get(StatIds.CooldownRate), def.cooldown, rules.abilityCooldownFloor));
             float wait = slot.charges > 0 ? 0f : slot.rechargeLeft / rate;
@@ -322,6 +333,28 @@ namespace DuckAndCover.UI
 
             if (unit.stealthed) list.Add(new StatusModel { text = "CLOAKED", kind = StatusKind.Plain });
             else if (unit.ambushLeft > 0f) list.Add(new StatusModel { text = "AMBUSH", left = unit.ambushLeft, kind = StatusKind.Warning });
+
+            float stolen = Stolen(lib, unit, out float stolenLeft);
+            if (stolen > 0f) list.Add(new StatusModel { text = "STOLEN +" + Mathf.RoundToInt(stolen), left = stolenLeft, kind = StatusKind.Plain });
+        }
+
+        /// <summary>Maximum health the player has taken from others for a while (a status of their own that adds it), and when the first of it goes back.</summary>
+        static float Stolen(AbilityLibrary lib, HeroUnit unit, out float left)
+        {
+            float sum = 0f;
+            left = 0f;
+            foreach (var s in unit.statuses)
+            {
+                var def = lib.Status(s.statusId);
+                if (def == null || def.negative || s.sourceId != unit.playerId) continue;
+                foreach (var m in def.stats)
+                {
+                    if (m == null || m.stat != StatIds.MaxHealth || m.op != ModOp.Add || m.value <= 0f) continue;
+                    sum += m.value * s.stacks * (def.scaleWithStrength ? s.strength : 1f);
+                    if (left <= 0f || s.timeLeft < left) left = s.timeLeft;
+                }
+            }
+            return sum;
         }
 
         /// <summary>A mark on someone that shows them through walls, from one player (or from anyone, with -1), or null.</summary>

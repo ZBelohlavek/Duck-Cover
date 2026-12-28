@@ -113,7 +113,8 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
   `Data/Modes`; the Unity side in `Game` and `UI`.
 - Visor HUD, second version (Dec 27, from Zach's mockups): one HUD for every hero, drawn from data, and a reticle for
   each hero with its own states. Ability icons and reticles are the ones from the eight hero sheets. The "sight" states
-  show once a hero has an aim view (`AimView.Fraction`). Still to come: the sheets' own weapon readouts for each hero.
+  show once a hero has an aim view (`AimView.Fraction`). Each hero's weapon has its own readout (`WeaponGauge`); Nocturne's
+  dart count and Bolete's growing bomb appear once their weapons have those magazines.
 
 ## Playable milestones
 

@@ -89,6 +89,7 @@ nothing. If Game needs something from UI, raise an event instead of adding a ref
   add a field to `HudModel`, fill it in `Hud`, draw it in `HudView`. The view never reads the match. Icons are data
   in `Data/Resources/Hud/icons.json` (by ability id, every ability needs one); reticles are one file per hero in
   `Data/Resources/Hud/Reticles` (by state, see `ReticleStates` in `HudArt.cs`; a missing one falls back to `shared.json`).
+  The weapon readout is `HudView.Weapon.cs`; `WeaponGauges.For` picks the drawing by weapon id, so a new weapon falls back to dots.
   `Hud.PickReticle` chooses the state from `AimProbe` (only what is drawn on this screen) and `Core/Combat/AimCues`
   (would this swing or ability land?); `AimCueTests` checks those answers against the rules, so extend both together.
 - **Unity pitfalls:**

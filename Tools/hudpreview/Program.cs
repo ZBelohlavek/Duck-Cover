@@ -154,6 +154,11 @@ namespace HudPreviewTool
             yield return ("12-nocturne", Nocturne(), TwoHeads);
             foreach (float aim in new[] { 0.4f, 0.6f, 1f }) yield return ("13-lancer-aim-" + (int)(aim * 100f), Aiming(aim), TwoHeads);
             yield return ("14-bulwark-aim-50", Bracing(), TwoHeads);
+            yield return ("15-bulwark-broken", Broken(), TwoHeads);
+            yield return ("16-mender-damage", Reloading(Mender(), false, 0.55f, 1.4f), TwoHeads);
+            yield return ("17-gashrak-swing", Swinging(), TwoHeads);
+            yield return ("18-bolete-growing", Reloading(Bolete(), false, 0.45f, 0.9f), TwoHeads);
+            yield return ("19-nocturne-reload", Reloading(Nocturne(), false, 0.6f, 1.6f), TwoHeads);
         }
 
         static SlotModel Ready(string key, string id, string title) => new SlotModel { state = SlotState.Ready, key = key, abilityId = id, title = title, charges = 1, maxCharges = 1 };
@@ -173,6 +178,8 @@ namespace HudPreviewTool
                 weapon = weapon, ammo = ammo, magazine = magazine, header = true, clock = "09:42", scoreA = 312, scoreB = 268, scoreToWin = 1000,
                 goal = "KING OF THE HILL // 1000",
             };
+            m.gauge = id == "bulwark" ? WeaponGauge.Shells : id == "mender" || id == "rigger" || id == "skulk" ? WeaponGauge.Marks :
+                      id == "warchief" ? WeaponGauge.Swing : id == "bolete" ? WeaponGauge.Cap : id == "vampire" ? WeaponGauge.Orb : WeaponGauge.Dots;
             m.slots[0] = e;
             m.slots[1] = f;
             m.slots[2] = x;
@@ -274,7 +281,7 @@ namespace HudPreviewTool
 
         static HudModel Bulwark()
         {
-            var held = new SlotModel { state = SlotState.Held, key = "E", abilityId = "bulwark_rampart", title = "RAMPART", strength = 0.62f, charges = 1, maxCharges = 1 };
+            var held = new SlotModel { state = SlotState.Held, key = "E", abilityId = "bulwark_rampart", title = "RAMPART", strength = 0.7f, strengthMax = 900f, charges = 1, maxCharges = 1 };
             var m = Hero("bulwark", "BULWARK", 260f, 300f, "SHOTGUN", 4, 6, held, Runs("F", "bulwark_drone", "PATCH DRONE", 6.8f, 10f), Ready("X", "bulwark_bulkhead", "BULKHEAD"));
             m.zones.Clear();
             m.scoreA = 1;
@@ -293,11 +300,42 @@ namespace HudPreviewTool
             return m;
         }
 
+        static HudModel Broken()
+        {
+            var m = Bulwark();
+            var e = Wait("E", "bulwark_rampart", "RAMPART", 3.2f, 5f);
+            e.strengthMax = 900f;
+            e.broken = true;
+            m.slots[0] = e;
+            m.reticle = ReticleStates.Normal;
+            m.ammo = 1;
+            return m;
+        }
+
+        static HudModel Reloading(HudModel m, bool healing, float share, float seconds)
+        {
+            m.healRounds = healing;
+            m.reticle = ReticleStates.Normal;
+            m.reloading = true;
+            m.ammo = 0;
+            m.reloadShare = share;
+            m.reloadLeft = seconds * (1f - share);
+            return m;
+        }
+
+        static HudModel Swinging()
+        {
+            var m = Gashrak();
+            m.swing = 0.36f;
+            return m;
+        }
+
         static HudModel Skulk()
         {
             var knife = Ready("X", "skulk_knife", "SERRATED KNIFE");
-            knife.extra = "+9";
-            var m = Hero("skulk", "SKULK", 200f, 200f, "SCRAP RIFLE", 20, 20, Ready("E", "skulk_shrapnel", "SHRAPNEL CHARGE"),
+            knife.notches = 4;
+            knife.maxNotches = 10;
+            var m = Hero("skulk", "SKULK", 200f, 200f, "SPEARGUN", 14, 20, Ready("E", "skulk_shrapnel", "SHRAPNEL CHARGE"),
                          new SlotModel { state = SlotState.Passive, abilityId = "skulk_jungle_stalker", title = "JUNGLE STALKER" }, knife);
             m.zones.Clear();
             m.scoreA = 3;
@@ -315,6 +353,7 @@ namespace HudPreviewTool
         {
             var m = Hero("mender", "MENDER", 180f, 200f, "MENDING SIDEARM", 13, 18, Wait("E", "mender_canister", "MENDING CANISTER", 12.6f, 14f), Ready("F", "mender_purge", "PURGE"), Wait("X", "mender_rounds", "MENDING ROUNDS", 3.2f, 6f));
             m.healRounds = true;
+            m.showsRoundKind = true;
             m.reticle = ReticleStates.WoundedAlly;
             return m;
         }
@@ -340,6 +379,12 @@ namespace HudPreviewTool
         static HudModel Bolete() => Hero("bolete", "BOLETE", 200f, 200f, "SPORE BOMBS", 1, 1, Ready("E", "bolete_bloom", "BLOOM CAP"), Ready("F", "bolete_rot", "ROT SPORE"), Ready("X", "bolete_frenzy", "FRENZY CAP"));
 
         /// <summary>The longest health bar in the game: 250 and three stolen helpings of 30.</summary>
-        static HudModel Nocturne() => Hero("vampire", "NOCTURNE", 340f, 340f, "BLOOD DARTS", 16, 16, Ready("E", "vampire_grasp", "GRASPING CLAW"), Ready("F", "vampire_bats", "BAT SWARM"), Ready("X", "vampire_sweep", "CRIMSON SWEEP"));
+        static HudModel Nocturne()
+        {
+            var m = Hero("vampire", "NOCTURNE", 275f, 310f, "BLOOD DARTS", 11, 16, Ready("E", "vampire_grasp", "GRASPING CLAW"), Ready("F", "vampire_bats", "BAT SWARM"), Ready("X", "vampire_sweep", "CRIMSON SWEEP"));
+            m.stolen = 60f;
+            m.status.Add(new StatusModel { text = "STOLEN +60", left = 18.4f, kind = StatusKind.Plain });
+            return m;
+        }
     }
 }

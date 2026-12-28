@@ -12,11 +12,34 @@ namespace DuckAndCover.UI
         public string key, title, abilityId;
         /// <summary>Seconds left, and out of how many (a cooldown, or an effect that is running).</summary>
         public float left, total;
-        /// <summary>A held ability's strength (a shield's health), 0 to 1. Shown while held, and while it isn't full.</summary>
-        public float strength;
+        /// <summary>A held ability's strength (a shield's health): 0 to 1, and in points when full (0 = not a held ability).</summary>
+        public float strength, strengthMax;
+        /// <summary>The held ability's shield broke and isn't back yet.</summary>
+        public bool broken;
         public int charges, maxCharges;
-        /// <summary>A small extra beside the slot's icon ("+9" for the knife's notches), or null.</summary>
-        public string extra;
+        /// <summary>Notches earned by kills (the goblin's knife), out of how many (0 = the ability has none).</summary>
+        public int notches, maxNotches;
+    }
+
+    /// <summary>How the weapon's readout draws what is left: dots, shotgun shells, slanted marks, the vampire's ball of blood, a growing mushroom, or a melee swing.</summary>
+    public enum WeaponGauge { Dots, Shells, Marks, Orb, Cap, Swing }
+
+    public static class WeaponGauges
+    {
+        public static WeaponGauge For(string weaponId, bool melee, int magazine)
+        {
+            if (melee) return WeaponGauge.Swing;
+            switch (weaponId)
+            {
+                case "shotgun": return WeaponGauge.Shells;
+                case "smg":
+                case "scrap_rifle":
+                case "mender_sidearm": return WeaponGauge.Marks;
+                case "blood_darts": return WeaponGauge.Orb;
+                case "spore_bombs": return magazine <= 1 ? WeaponGauge.Cap : WeaponGauge.Dots; // only a single bomb grows back
+                default: return WeaponGauge.Dots;
+            }
+        }
     }
 
     /// <summary>One line above the ability slots: an effect on the player or on their target, with its time left.</summary>
@@ -70,6 +93,8 @@ namespace DuckAndCover.UI
         /// <summary>Experience since this level began, and how much this level takes. 0 needed = the top level.</summary>
         public float xp, xpNeeded;
         public float health, maxHealth = 1f;
+        /// <summary>How much of the maximum is taken from others for a while (Grasping Claw).</summary>
+        public float stolen;
         /// <summary>Seconds since health came back, and since it was lost (large = long ago).</summary>
         public float sinceHealed = 99f, sinceHurt = 99f;
         /// <summary>Health before the latest loss.</summary>
@@ -83,7 +108,13 @@ namespace DuckAndCover.UI
         /// <summary>The weapon spends nothing: no count and no rounds.</summary>
         public bool noAmmo;
         public bool healRounds, reloading;
-        public float reloadShare;
+        /// <summary>The hero can load healing rounds, so the readout always says which kind is in.</summary>
+        public bool showsRoundKind;
+        /// <summary>How far the reload is, 0 to 1, and the seconds it still takes.</summary>
+        public float reloadShare, reloadLeft;
+        public WeaponGauge gauge;
+        /// <summary>How far a melee swing is through its beat, 0 to 1; 1 = ready to swing again.</summary>
+        public float swing = 1f;
 
         public readonly SlotModel[] slots = new SlotModel[3];
         public readonly List<StatusModel> status = new List<StatusModel>();

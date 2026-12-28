@@ -129,6 +129,7 @@ namespace UnityEngine
         public static float Sqrt(float v) => (float)Math.Sqrt(v);
         public static float Sin(float v) => (float)Math.Sin(v);
         public static float Tan(float v) => (float)Math.Tan(v);
+        public static float SmoothStep(float from, float to, float t) { t = Clamp01(t); return from + (to - from) * t * t * (3f - 2f * t); }
         public static float Cos(float v) => (float)Math.Cos(v);
         public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
         public static int CeilToInt(float v) => (int)Math.Ceiling(v);
