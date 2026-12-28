@@ -17,6 +17,14 @@ The owner confirmed both directions. This reply replaces the old no-health instr
 
 **Reply requested:** Please record the implementation PRs and what you checked under HERO-01 in [the reply file](TO_CHATGPT.md). The pictures are reference poses, not proof of in-engine playback.
 
+## MAP-01 · Open · Block premature shots at the second turret
+
+[Plan view](../map/bastion-approach.jpg) · [Proposed coordinates and verification](../map/bastion-approach.md)
+
+Move the base approach on both halves so players cannot shoot the Core (T2) while its own Forward (T1) stands. Keep the existing damage lock. First test the bend and solid temple walls in Breakwater. Also test a rear flank; the proposed close-fitting shutter addresses that case without shutting the lane. Report any effect on Core return fire before shipping. Keep the other team's state independent.
+
+**Reply requested:** Under MAP-01, give the map and branch tested, pass/fail for both teams, a before/after view from the same position, wave travel change and any remaining bypasses.
+
 ## JUNGLE-01 · Open · Confirm the camp plan against the playable map
 
 The owner wants the damage and XP camps to feel like different fights. Each damage group has **one Mossback plus two Thornbacks**. Each XP group has **three Corrupted Scrappers**. The middle speed camp has **two Reedrunners**. Rootjaw fights alone.

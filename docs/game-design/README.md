@@ -40,6 +40,10 @@ Use the data ID rather than guessing a resource filename from the displayed name
 
 **Nocturne — reload, revision 03.** His right hand alone crushes the blood orb. No round core remains inside the closed fist. The palm reopens before the suspended blood spirals back into a sphere. The close-up and revised text replace the two-hand reload.
 
+## Base approaches | Overrun
+
+[Turret sightline plan](map/bastion-approach.jpg) · [Layout and checks](map/bastion-approach.md) — move the road behind the first tower on each side. This is a proposal, not live collision.
+
 ## Jungle combat
 
 - [Claude camp brief](jungle/camp_attacks_spec.txt) · [Attack and spawn data](jungle/camp_attacks.json)
