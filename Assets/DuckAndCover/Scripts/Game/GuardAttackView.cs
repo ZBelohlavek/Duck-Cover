@@ -175,17 +175,17 @@ namespace DuckAndCover.Game
             switch (typeId)
             {
                 case LaneRuleset.CampGuard:
-                    Glow(root.transform, PrimitiveType.Cube, "Spine", Vector3.up * 0.35f, new Vector3(0.12f, 0.7f, 0.12f), White);
+                    Shard(root.transform, "Spine", Vector3.zero, Quaternion.identity, new Vector3(0.2f, 0.8f, 0.2f), White);
                     break;
                 case LaneRuleset.CampRunner:
-                    Glow(root.transform, PrimitiveType.Cube, "Beak", Vector3.forward * 0.2f, new Vector3(0.08f, 0.08f, 0.5f), Water);
+                    Shard(root.transform, "Beak", Vector3.zero, Ahead, new Vector3(0.14f, 0.6f, 0.14f), Water);
                     break;
                 case LaneRuleset.CampBrute:
                     Glow(root.transform, PrimitiveType.Sphere, "Fist", Vector3.zero, Vector3.one * 0.6f, Pink);
                     break;
                 case LaneRuleset.CampBoss:
-                    Glow(root.transform, PrimitiveType.Cube, "Tusk", Vector3.forward * 0.4f, new Vector3(0.22f, 0.22f, 1.2f), Ivory);
-                    Glow(root.transform, PrimitiveType.Sphere, "Tip", Vector3.forward * 1.05f, Vector3.one * 0.32f, White);
+                    Shard(root.transform, "Tusk", Vector3.zero, Ahead, new Vector3(0.4f, 1.6f, 0.4f), Ivory);
+                    Shard(root.transform, "Tip", Vector3.forward * 1.0f, Ahead, new Vector3(0.3f, 0.7f, 0.3f), White);
                     break;
                 default:
                     Glow(root.transform, PrimitiveType.Sphere, "Muzzle", Vector3.zero, Vector3.one * 0.3f, Pink);
@@ -243,19 +243,20 @@ namespace DuckAndCover.Game
             };
             if (shot.typeId == LaneRuleset.CampGuard)
             {
-                Glow(root.transform, PrimitiveType.Cube, "Quill", Vector3.zero, new Vector3(0.14f, 0.14f, 0.7f), Pink);
-                Glow(root.transform, PrimitiveType.Cube, "Core", Vector3.forward * 0.2f, new Vector3(0.08f, 0.17f, 0.4f), White);
+                Shard(root.transform, "Quill", Vector3.back * 0.35f, Ahead, new Vector3(0.2f, 0.9f, 0.2f), Pink);
+                Shard(root.transform, "Core", Vector3.forward * 0.1f, Ahead, new Vector3(0.14f, 0.5f, 0.14f), White);
                 Glow(root.transform, PrimitiveType.Cube, "Trail", Vector3.back * 0.9f, new Vector3(0.04f, 0.04f, 1.2f), Pink);
             }
             else if (IsWave(shot.typeId))
             {
-                // A blade across the whole width that can hit, bent back at the ends.
-                Color c = shot.typeId == LaneRuleset.CampRunner ? Water : Ivory;
-                float w = attack.halfWidth, tall = shot.typeId == LaneRuleset.CampRunner ? 0.9f : 0.5f + w * 0.6f;
-                for (int side = -1; side <= 1; side += 2)
+                // A crest of shards across the whole width that can hit, swept back at the ends.
+                bool water = shot.typeId == LaneRuleset.CampRunner;
+                float w = attack.halfWidth, tall = water ? 0.7f : 0.8f + w * 0.5f;
+                for (int i = -2; i <= 2; i++)
                 {
-                    var blade = Glow(root.transform, PrimitiveType.Cube, "Blade", new Vector3(side * w * 0.5f, tall * 0.5f, -0.18f), new Vector3(w * 1.1f, tall, 0.1f), c);
-                    blade.transform.localRotation = Quaternion.Euler(0f, side * 28f, 0f);
+                    float off = Mathf.Abs(i) * 0.5f;
+                    Shard(root.transform, "Crest", new Vector3(i * w * 0.45f, -0.1f, -0.35f * off), Quaternion.Euler(water ? 50f : 28f, 0f, -14f * i),
+                        new Vector3(0.16f + w * 0.3f, tall * (1f - 0.4f * off), 0.16f + w * 0.2f), water ? Water : i % 2 == 0 ? Ivory : White);
                 }
             }
             else
@@ -282,9 +283,8 @@ namespace DuckAndCover.Game
             if (f.sinceSpike < 0.7f) return;
             f.sinceSpike = 0f;
             float side = Mathf.Sin(f.at.x * 7f + f.at.z * 11f) * f.halfWidth * 0.7f;
-            var spike = Paint.Block(transform, "GuardSpike", f.go.transform.position + f.go.transform.rotation * new Vector3(side, 0.15f, -0.3f),
-                new Vector3(0.28f, 0.6f, 0.28f), f.typeId == LaneRuleset.CampBoss ? Root : Ivory, false);
-            spike.transform.rotation = f.go.transform.rotation * Quaternion.Euler(25f, 40f, side * 40f);
+            var spike = Shard(transform, "GuardSpike", f.go.transform.position + f.go.transform.rotation * new Vector3(side, -0.1f, -0.3f),
+                f.go.transform.rotation * Quaternion.Euler(25f, 40f, side * 40f), new Vector3(0.3f, 0.75f, 0.3f), f.typeId == LaneRuleset.CampBoss ? Pink : Ivory);
             Destroy(spike, 0.3f);
         }
 
@@ -304,9 +304,9 @@ namespace DuckAndCover.Game
 
         void Spark(Vector3 at)
         {
-            var spark = Glow(transform, PrimitiveType.Sphere, "GuardHit", at, Vector3.one * 0.45f, White);
+            var spark = Glow(transform, PrimitiveType.Sphere, "GuardHit", at, Vector3.one * 0.26f, White);
             Destroy(spark, 0.1f);
-            var ring = Glow(transform, PrimitiveType.Cube, "GuardHit", at, new Vector3(0.9f, 0.08f, 0.08f), Pink);
+            var ring = Glow(transform, PrimitiveType.Cube, "GuardHit", at, new Vector3(0.6f, 0.05f, 0.05f), Pink);
             ring.transform.rotation = Quaternion.Euler(0f, 45f, 35f);
             Destroy(ring, 0.12f);
         }
@@ -481,12 +481,9 @@ namespace DuckAndCover.Game
 
         static void Spike(Transform parent, Vector3 at, float tall, float tilt, float turn)
         {
-            var spike = new GameObject("Spike");
-            spike.transform.SetParent(parent, false);
-            spike.transform.localPosition = at;
-            spike.transform.localRotation = Quaternion.Euler(0f, turn, tilt);
-            Glow(spike.transform, PrimitiveType.Cube, "Crystal", Vector3.up * tall * 0.4f, new Vector3(0.2f, tall * 0.8f, 0.2f), Pink);
-            Glow(spike.transform, PrimitiveType.Cube, "Tip", Vector3.up * tall * 0.75f, new Vector3(0.1f, tall * 0.5f, 0.1f), White);
+            var turned = Quaternion.Euler(0f, turn, tilt);
+            Shard(parent, "Spike", at + Vector3.down * 0.15f, turned, new Vector3(0.42f, tall * 1.25f, 0.42f), Pink);
+            Shard(parent, "SpikeTip", at + turned * (Vector3.up * tall * 0.55f), turned, new Vector3(0.26f, tall * 0.6f, 0.26f), White);
         }
 
         // ---- Glowing shapes ----
@@ -497,6 +494,13 @@ namespace DuckAndCover.Game
         static GameObject Glow(Transform parent, PrimitiveType type, string name, Vector3 at, Vector3 size, Color color)
         {
             var go = Paint.Shape(type, parent, name, at, size, color, false);
+            var renderer = go.GetComponent<Renderer>();
+            if (renderer != null) renderer.sharedMaterial = Lit(color);
+            return go;
+        }
+
+        static Material Lit(Color color)
+        {
             Color32 key = color;
             if (!pixels.TryGetValue(key, out var pixel) || pixel == null)
             {
@@ -506,9 +510,50 @@ namespace DuckAndCover.Game
                 pixel.Apply();
                 pixels[key] = pixel;
             }
-            var renderer = go.GetComponent<Renderer>();
-            if (renderer != null) renderer.sharedMaterial = Paint.Textured(pixel, true);
+            return Paint.Textured(pixel, true);
+        }
+
+        /// <summary>Points a shard, which stands on its lower tip, along its parent's facing.</summary>
+        static readonly Quaternion Ahead = Quaternion.Euler(90f, 0f, 0f);
+        static Mesh shard;
+
+        /// <summary>A four-sided crystal, pointed at both ends and widest a third of the way up, 1 m tall before <paramref name="size"/>.</summary>
+        static GameObject Shard(Transform parent, string name, Vector3 at, Quaternion turn, Vector3 size, Color color)
+        {
+            if (shard == null) shard = BuildShard();
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.transform.localRotation = turn;
+            go.transform.localScale = size;
+            go.AddComponent<MeshFilter>().sharedMesh = shard;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Lit(color);
             return go;
+        }
+
+        static Mesh BuildShard()
+        {
+            var points = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            Vector3 top = Vector3.up, bottom = Vector3.zero;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 a = Spot(90f * i, 0.5f) + Vector3.up * 0.33f, b = Spot(90f * (i + 1), 0.5f) + Vector3.up * 0.33f;
+                foreach (var p in new[] { a, b, top, b, a, bottom })
+                {
+                    triangles.Add(points.Count);
+                    points.Add(p);
+                    uvs.Add(new Vector2(0.5f, 0.5f));
+                }
+            }
+            var mesh = new Mesh { name = "GuardShard" };
+            mesh.SetVertices(points);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
     }
 }

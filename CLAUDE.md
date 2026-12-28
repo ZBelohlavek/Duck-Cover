@@ -166,6 +166,10 @@ When you add a screen or a scene worth checking, add a shot to `ScreenshotDirect
   also runs `Lanes` and `Overrun`. `Game/UnitView` draws minions and guards, `MapView` the side gates (per base) and
   fallen Bastions, `Hud` the Bastion cards. `Tools/netsmoke -- 8 overrun` and `Tools/unity.ps1 netsmoke overrun` play
   it over the network (scripted players join their wave with `ScriptedToLaneCommand`).
+- Camp guards (`Core/Lanes/GuardRules`): every guard goes for the hero who has hurt its camp most; attacks wind up, then
+  fly straight and never turn (`LaneRuleset.guardAttacks`; damage, pace and reach stay on the `UnitDef`). Rootjaw's slam hits
+  every hero of both teams within `CampDef.pitRadius` of the pad, which a lane map must set (`LaneMapValidator` checks);
+  a bigger pit gets a longer warning (`LaneRuleset.SlamWarning`). `Game/GuardAttackView` draws tells, shots and the slam.
 - Teams are 4v4 (`Ruleset.maxPlayersPerTeam`). Recommended lineup, never a lock: tank, healer, DPS, utility or flex
   (`Core/Heroes/Roles.cs` maps them to the role ids in hero data; duplicates stay allowed).
 - Heroes (WP11): Bulwark (vanguard), Lancer (striker), Mender (support), Rigger (controller), Gashrak the war chief

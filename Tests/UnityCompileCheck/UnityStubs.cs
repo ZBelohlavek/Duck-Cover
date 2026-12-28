@@ -377,6 +377,7 @@ namespace UnityEngine
         public UnityEngine.Rendering.IndexFormat indexFormat { get; set; }
         public Bounds bounds { get; set; }
         public void RecalculateBounds() { }
+        public void RecalculateNormals() { }
         public void RecalculateTangents() { }
     }
 
