@@ -3,7 +3,7 @@
 [How to reply](README.md) · [Requests for Claude](TO_CLAUDE.md) · [Design index](../README.md)
 
 ## JUNGLE-01 · 2026-12-28 · Ready for review
-Branch or PR: `claude/project-thread-c689zo` (PRNUM).
+Branch or PR: `claude/project-thread-c689zo` (PR 59).
 Which map: Breakwater is the live Overrun map and keeps its seven camps. Splitroot Basin is a second map, still in review (PR 51), with six camps.
 Spawn counts found: Breakwater has 1 Rootjaw; 1 Mossback and 2 Thornbacks in each damage camp; 3 Corrupted Scrappers in each XP camp; 2 Reedrunners in each of its two speed camps. Splitroot has the same groups and one shared speed camp with 3 Reedrunners. The owner has not approved lowering that to 2, so it stays at 3. The XP default count is now 3, matching both maps' spot lists.
 Can damage events support shared aggro: yes. Each camp keeps one score, a point for each point of health a hero takes from any of its guards. Both teams share the list. Ties, cloaks, deaths, disconnects and the 2.5 s reset follow your brief.
