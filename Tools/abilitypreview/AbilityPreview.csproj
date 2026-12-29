@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plays abilities on the real rules and draws them with the game's own effect code, without Unity.
+       See README.md. Before=<folder> compiles another copy of AbilityView.cs instead (to compare). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <StartupObject>AbilityPreview.Preview</StartupObject>
+    <DefineConstants Condition="'$(Before)' != ''">$(DefineConstants);BEFORE</DefineConstants>
+    <NoWarn>CS0649;CS0169;CS0414;CS0067</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Game>../../Assets/DuckAndCover/Scripts</Game>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MiniUnity.cs;GameStandIns.cs;Preview.cs;Clips.cs" />
+    <Compile Include="$(Game)/Core/**/*.cs" />
+    <Compile Include="../../Tests/CoreSim/**/*.cs" Exclude="../../Tests/CoreSim/obj/**;../../Tests/CoreSim/bin/**" />
+    <Compile Include="$(Game)/Game/VecExtensions.cs;$(Game)/Game/HeroData.cs;$(Game)/Game/Env/EnvArt.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Before)' == ''">
+    <Compile Include="$(Game)/Game/AbilityView.cs;$(Game)/Game/Abilities/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Before)' != ''">
+    <Compile Include="$(Before)/AbilityView.cs" />
+  </ItemGroup>
+</Project>

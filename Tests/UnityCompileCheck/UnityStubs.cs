@@ -36,6 +36,7 @@ namespace UnityEngine
         public GameObject gameObject => null;
         public string tag { get; set; }
         public T GetComponent<T>() => default;
+        public T[] GetComponentsInChildren<T>() => new T[0];
     }
 
     public class Collider : Component
@@ -237,6 +238,10 @@ namespace UnityEngine
         public Vector3 forward { get; set; }
         public Transform parent { get; set; }
         public Vector3 TransformPoint(Vector3 position) => position;
+        public Vector3 InverseTransformPoint(Vector3 position) => position;
+        public Vector3 TransformDirection(Vector3 direction) => direction;
+        public Vector3 right { get; set; }
+        public Vector3 up { get; set; }
         public void SetParent(Transform parent) { }
         public void SetParent(Transform parent, bool worldPositionStays) { }
         public void SetPositionAndRotation(Vector3 position, Quaternion rotation) { }
@@ -258,12 +263,16 @@ namespace UnityEngine
         public float sqrMagnitude => 0f;
         public Vector3 normalized => this;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
+        public static float Dot(Vector3 lhs, Vector3 rhs) => 0f;
+        public static float Distance(Vector3 a, Vector3 b) => 0f;
+        public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Min(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 Max(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 operator *(float d, Vector3 a) => a;
         public static Vector3 operator -(Vector3 a) => a;
         public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator /(Vector3 a, float d) => a;
         public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
     }
 
@@ -294,8 +303,10 @@ namespace UnityEngine
     public struct Quaternion
     {
         public float x, y, z, w;
+        public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => lhs;
         public static Quaternion identity => new Quaternion { w = 1 };
         public static Quaternion Euler(float x, float y, float z) => identity;
+        public static Quaternion Inverse(Quaternion rotation) => rotation;
         public static Quaternion LookRotation(Vector3 forward) => identity;
         public static Quaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection) => identity;
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => point;
@@ -338,6 +349,7 @@ namespace UnityEngine
         public static Camera main => null;
         public bool orthographic { get; set; }
         public float fieldOfView { get; set; }
+        public float aspect { get; set; }
         public float nearClipPlane { get; set; }
         public float farClipPlane { get; set; }
         public RenderTexture targetTexture { get; set; }
@@ -376,6 +388,9 @@ namespace UnityEngine
         public Bounds bounds { get; set; }
         public void RecalculateBounds() { }
         public void RecalculateTangents() { }
+        public void SetColors(List<Color32> inColors) { }
+        public void Clear() { }
+        public void MarkDynamic() { }
     }
 
     public sealed class MeshFilter : Component
@@ -405,6 +420,8 @@ namespace UnityEngine
         public bool enabled { get; set; }
         public Material material { get; set; }
         public Material sharedMaterial { get; set; }
+        public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode { get; set; }
+        public bool receiveShadows { get; set; }
     }
 
     public class MeshRenderer : Renderer { }
@@ -425,6 +442,7 @@ namespace UnityEngine
     public sealed class Texture2D : Texture
     {
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
+        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain, bool linear) { }
         public void ReadPixels(Rect source, int destX, int destY) { }
         public void SetPixel(int x, int y, Color color) { }
         public void SetPixels(Color[] colors) { }
@@ -503,6 +521,7 @@ namespace UnityEngine
         public static float Max(float a, float b) => a;
         public static int Max(int a, int b) => a;
         public static float Min(float a, float b) => a;
+        public static int Min(int a, int b) => a;
         public static float Lerp(float a, float b, float t) => a;
         public static float LerpAngle(float a, float b, float t) => a;
         public static float MoveTowards(float current, float target, float maxDelta) => target;
@@ -619,6 +638,8 @@ namespace UnityEngine.Rendering
     public abstract class RenderPipelineAsset : ScriptableObject { }
 
     public enum AmbientMode { Skybox = 0, Trilight = 1, Flat = 3, Custom = 4 }
+
+    public enum ShadowCastingMode { Off = 0, On = 1, TwoSided = 2, ShadowsOnly = 3 }
 
     public enum IndexFormat { UInt16 = 0, UInt32 = 1 }
 

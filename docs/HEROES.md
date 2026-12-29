@@ -47,9 +47,9 @@ Left (Z) is the **Guardian** path: a stronger, wider, faster Rampart that sends 
 
 Health 200. Weapons: Rifle and pistol.
 
-- **E: Slip.** Dash 6 m along your aim. Cooldown 13 s.
+- **E: Slip.** Dash 6 m along your aim in 0.35 s, slow enough to follow and shoot at. Cooldown 13 s.
 - **F: Tracer Mark.** Fire a tracer round at the enemy you aim at: 35 damage, and for 5 seconds they take 15% more damage and show through walls to your team. Cooldown 14 s.
-- **X: Incendiary Grenade.** Throw a grenade where you aim: 25 damage to enemies within 3 m, and it leaves a 4 m fire for 5 seconds that burns enemies standing in it for 12 damage a second. Cooldown 18 s.
+- **X: Incendiary Grenade.** Hold X to see where it lands (only you see the circle), let go to throw; a quick tap throws at once. 25 damage to enemies within 3 m, and it leaves a 4 m fire for 5 seconds that burns enemies standing in it for 12 damage a second. Cooldown 18 s.
 
 Left (Z) is the **gun path**, built around dominating whoever Tracer Mark hits: harder, longer-reaching shots and life steal. Right (V) is the **control path**: fire that keeps burning, slows and knockbacks for enemies who get too close.
 

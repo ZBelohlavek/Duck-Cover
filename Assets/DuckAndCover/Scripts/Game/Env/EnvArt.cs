@@ -104,7 +104,7 @@ namespace DuckAndCover.Game
                     var mesh = SubMesh(name + " " + key, pos, nrm, uv, idx);
                     if (mesh == null) continue;
                     if (first) { bounds = mesh.bounds; first = false; } else bounds.Encapsulate(mesh.bounds);
-                    var material = key == "body" ? Body(albedo, normal) : Glow(glow, strength);
+                    var material = key.StartsWith("body", StringComparison.Ordinal) ? Body(albedo, normal) : Glow(glow, strength);
                     parts.Add(new PartData { key = key, mesh = mesh, material = material });
                 }
                 return new Piece { parts = parts.ToArray(), bounds = bounds };
@@ -182,7 +182,7 @@ namespace DuckAndCover.Game
 
         /// <summary>
         /// Puts a piece in the scene under <paramref name="parent"/>: one child per part, named by its material
-        /// key ("body", "crystal_n", "team_a", ...). Returns null if the piece is missing.
+        /// key ("body", "crystal_n", "team_a", ...; a piece in several painted parts has "body0", "body1", ...). Returns null if the piece is missing.
         /// </summary>
         public static GameObject Place(Transform parent, string name, Vector3 position, Quaternion rotation, Vector3 scale)
         {

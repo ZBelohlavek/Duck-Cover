@@ -119,6 +119,7 @@ namespace DuckAndCover.Core
                 if (hasScript && knownScripts != null && !knownScripts.Contains(a.scriptId)) errors.Add(w + "no script registered as '" + a.scriptId + "'");
                 if (!hasScript && (a.effects == null || a.effects.Length == 0)) errors.Add(w + "has no effects and no script");
                 ValidateEffects(a.effects, w, errors, 0);
+                if (a.holdToAim && (a.held || t.shape != Shapes.Sphere || t.origin != Origins.AimPoint)) errors.Add(w + "holdToAim only works on an aimed sphere that is not held");
                 if (a.held)
                 {
                     if (a.passive) errors.Add(w + "a held ability can't be a passive");

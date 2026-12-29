@@ -64,6 +64,11 @@ namespace DuckAndCover.Core
         /// <summary>A held ability: the hero can't fire their weapon while it is up.</summary>
         public bool blocksWeapon;
         /// <summary>
+        /// Thrown on letting go of the key: while it is down the player (nobody else) sees where the throw will
+        /// land. Only the player's own machine reads it; the rules see one ordinary use.
+        /// </summary>
+        public bool holdToAim;
+        /// <summary>
         /// Usable while stunned or silenced (a rage that shakes off control). A talent turns it on with the
         /// param "breaksControl" (op set, value 1).
         /// </summary>

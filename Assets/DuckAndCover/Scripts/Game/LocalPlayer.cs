@@ -13,7 +13,7 @@ namespace DuckAndCover.Game
     ///
     /// Keys: WASD move, mouse look, Shift sprint, Ctrl or C crouch, Space jump (vaults a low wall
     /// when facing one), left mouse fire, R reload, 1/2 or the wheel or Q switch weapon,
-    /// E, F and X the hero's three abilities, hold Z or V to take the left or right upgrade
+    /// E, F and X the hero's three abilities (a grenade: hold to see where it lands, let go to throw), hold Z or V to take the left or right upgrade
     /// on offer (a stand-in until the level-up prompt, WP12), Esc frees the mouse.
     ///
     /// Abilities are requests too: the server decides, and a dash or knockback comes back as a
@@ -28,6 +28,8 @@ namespace DuckAndCover.Game
         public bool scripted;
         /// <summary>The screenshot run moves the camera itself (to look at the scene from outside).</summary>
         public bool freeCamera;
+        /// <summary>The screenshot run holds the throw in this slot. -1 for none.</summary>
+        public int poseThrowSlot = -1;
 
         // ---- What the HUD reads ----
         public bool Active { get; private set; }
@@ -259,6 +261,7 @@ namespace DuckAndCover.Game
                 else if (key.wasReleasedThisFrame || !focused && heldDown[i]) LowerAbility(i, def.id);
                 heldDown[i] = focused && key.isPressed;
             }
+            HoldAbilityThrow(keyboard, focused, unit);
             if (!focused || Time.time < abilityBlockUntil) return;
             int slot = -1;
             bool basePassive = !string.IsNullOrEmpty(unit.passiveId);
@@ -267,11 +270,42 @@ namespace DuckAndCover.Game
             else if (keyboard.xKey.wasPressedThisFrame) slot = AbilityKeys.SlotFor(AbilityKeys.X, unit.slots.Count, basePassive);
             if (slot < 0 || slot >= unit.slots.Count) return;
             var chosen = HeroData.Abilities.Ability(unit.slots[slot].abilityId);
-            if (chosen != null && chosen.held) return; // handled above
+            if (chosen != null && (chosen.held || chosen.holdToAim && slot == throwSlot)) return; // handled above
             UseAbility(slot, unit.slots[slot].abilityId);
         }
 
         readonly bool[] heldDown = new bool[8];
+        /// <summary>The slot whose throw is being held, or -1.</summary>
+        int throwSlot = -1;
+
+        /// <summary>
+        /// Thrown abilities (<see cref="AbilityDef.holdToAim"/>): the key held shows where the throw will land, letting
+        /// go throws, so a quick tap throws at once. A stun, a silence or losing the mouse puts it away unspent.
+        /// </summary>
+        void HoldAbilityThrow(Keyboard keyboard, bool focused, HeroUnit unit)
+        {
+            bool able = focused && !unit.HasStatus(AbilityLibrary.StunStatus) && !unit.HasStatus(AbilityLibrary.SilenceStatus);
+            for (int i = 0; i < unit.slots.Count; i++)
+            {
+                var key = AbilityKey(keyboard, i, unit);
+                var def = key == null ? null : HeroData.Abilities.Ability(unit.slots[i].abilityId);
+                bool ready = def != null && def.holdToAim && able && unit.slots[i].charges > 0;
+                if (ready && key.wasPressedThisFrame) throwSlot = i;
+                if (throwSlot != i) continue;
+                if (ready && key.wasReleasedThisFrame) UseAbility(i, def.id);
+                if (!ready || !key.isPressed) throwSlot = -1;
+            }
+            if (throwSlot >= unit.slots.Count) throwSlot = -1;
+        }
+
+        /// <summary>The slot of the throw this player is holding now, and where they look and throw from. False when there is none.</summary>
+        public bool HeldThrow(out int slot, out Vec3 origin, out Vec3 direction)
+        {
+            slot = poseThrowSlot >= 0 ? poseThrowSlot : throwSlot;
+            origin = (transform.position + Vector3.up * eyeHeight).ToVec3();
+            direction = MoveMath.AimDirection(yaw, pitch);
+            return Active && slot >= 0;
+        }
 
         /// <summary>E is the first ability, F the second, X the last; a hero with a base passive has no F.</summary>
         static UnityEngine.InputSystem.Controls.KeyControl AbilityKey(Keyboard keyboard, int slot, HeroUnit unit)

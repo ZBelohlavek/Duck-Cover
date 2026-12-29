@@ -1,0 +1,205 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Draws one clip written by Preview.cs. Unity looks along +z with x to the right; three.js along -z, so z is flipped.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+const HERO_SCALE = 1.8 / 2.06; // one factor for the whole cast: Lancer's head is at 2.06 in the models
+const W = 960, H = 540;
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(renderer.domElement);
+// Light adds up in linear space and is turned to sRGB at the end, as in the game.
+const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+const post = new THREE.Scene();
+post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: target.texture } },
+  vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ vec3 c = clamp(texture2D(t, v).rgb, 0., 1.); gl_FragColor = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.); }' })));
+const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+const loader = new GLTFLoader(), heroes = {};
+const hero = name => heroes[name] ??= loader.loadAsync('/glb/' + name + '.glb');
+
+function noise(size, base, spread, spots) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'); g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, size, size);
+  let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < spots; i++) {
+    const s = 4 + r() * 60, x = r() * size, y = r() * size, k = (r() - .5) * spread;
+    g.fillStyle = `rgba(${base.map(b => Math.max(0, Math.min(255, b + k))).join(',')},.35)`;
+    for (const dx of [0, -size, size]) for (const dy of [0, -size, size]) { g.beginPath(); g.ellipse(x + dx, y + dy, s, s * .6, r() * 3, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+// What Resources/AbilityFx/AbilityReveal.shader does: a clear body with a bright rim, only where something is in front.
+const reveal = () => new THREE.ShaderMaterial({ uniforms: { middle: { value: 0 } }, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
+  vertexShader: `varying vec3 n; varying vec3 e; uniform float middle;
+  #include <common>
+  #include <skinning_pars_vertex>
+  void main(){
+    #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    vec4 view = modelViewMatrix * vec4(transformed, 1.);
+    n = normalMatrix * objectNormal; e = -view.xyz;
+    gl_Position = projectionMatrix * view;
+    vec4 near = projectionMatrix * vec4(view.xy, min(middle, -.05), 1.);
+    gl_Position.z = near.z / near.w * gl_Position.w;
+  }`,
+  fragmentShader: `varying vec3 n; varying vec3 e;
+  vec3 lin(vec3 s){ return pow(s, vec3(2.2)); }
+  void main(){ float r = smoothstep(.55, .95, 1. - clamp(dot(normalize(n), normalize(e)), 0., 1.));
+    gl_FragColor = mix(vec4(lin(vec3(.45, .62, 1.)), .16), vec4(lin(vec3(.62, .93, 1.)), .95), r); }` });
+
+// And AbilitySheen.shader: the same rim in a buff's colour, over the body.
+const sheen = () => { const m = reveal(); m.depthFunc = THREE.LessEqualDepth; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
+  m.uniforms = { color: { value: new THREE.Color() } };
+  m.vertexShader = m.vertexShader.replace('uniform float middle;', '').replace(/vec4 near[^]*$/, '}');
+  m.fragmentShader = `varying vec3 n; varying vec3 e; uniform vec3 color;
+  void main(){ float r = smoothstep(.45, .95, 1. - clamp(dot(normalize(n), normalize(e)), 0., 1.));
+    gl_FragColor = vec4(mix(color, vec3(1.), r * r * .35), mix(.10, .95, r)); }`; return m; };
+
+const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(.5, 20, 14), tube = new THREE.CylinderGeometry(.5, .5, 2, 28);
+const shapes = { '#Cube': box, '#Sphere': ball, '#Cylinder': tube };
+const fxShader = { vertexShader: `attribute vec4 tint; varying vec4 c; varying vec2 u;
+  vec3 lin(vec3 s){ return mix(s / 12.92, pow((s + .055) / 1.055, vec3(2.4)), step(.04045, s)); }
+  void main(){ c = vec4(lin(tint.rgb), tint.a); u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z -= .0002 * gl_Position.w; }`,
+  fragmentShader: 'varying vec4 c; varying vec2 u; uniform sampler2D t; void main(){ gl_FragColor = c * texture2D(t, u).r; }' };
+
+let clip, bytes, scene, camera, bodies, pool, dynamic, textures, meshes;
+
+window.load = async (url) => {
+  clip = await (await fetch(url + '.json')).json();
+  bytes = await (await fetch(url + '.bin')).arrayBuffer();
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9cc4d8);
+  scene.fog = new THREE.Fog(0x9cc4d8, 25, 70);
+  camera = new THREE.PerspectiveCamera(clip.fov, W / H, .1, 200);
+  camera.position.set(clip.camera[0], clip.camera[1], -clip.camera[2]);
+  camera.lookAt(clip.look[0], clip.look[1], -clip.look[2]);
+  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x6b6450, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+  sun.position.set(6, 14, 2); sun.target.position.set(0, 0, -4); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 }); sun.shadow.bias = -.001; sun.shadow.normalBias = .03;
+  scene.add(sun, sun.target);
+  // Half sandy path, half grass: the two grounds an effect has to read on.
+  const sand = noise(512, [168, 146, 110], 60, 500), grass = noise(512, [92, 118, 66], 60, 500);
+  sand.repeat.set(12, 12); grass.repeat.set(12, 12);
+  for (const [t, x] of [[sand, 40], [grass, -40]]) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ map: t }));
+    g.rotation.x = -Math.PI / 2; g.position.x = x - .3; g.receiveShadow = true; scene.add(g);
+  }
+  const stone = noise(256, [188, 160, 120], 50, 160);
+  for (const w of clip.walls) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w[3], w[4], w[5]), new THREE.MeshLambertMaterial({ map: stone }));
+    m.position.set(w[0], w[1], -w[2]); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  bodies = {};
+  for (const b of clip.frames[0].bodies) {
+    const gltf = await hero(b.hero);
+    const root = new THREE.Group(), model = clone(gltf.scene);
+    model.scale.multiplyScalar(HERO_SCALE); root.add(model); scene.add(root);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; o.material.metalness = 0; o.material.vertexColors = false; o.material.side = THREE.DoubleSide; } });
+    const glass = [], solid = [], rims = [], clear = reveal(), rim = sheen();
+    model.traverse(o => { if (o.isMesh) solid.push(o); });
+    for (const o of solid) for (const [look, into, order] of [[clear, glass, 15], [rim, rims, 9]]) {
+      const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, look) : new THREE.Mesh(o.geometry, look);
+      g.position.copy(o.position); g.quaternion.copy(o.quaternion); g.scale.copy(o.scale);
+      o.parent.add(g); if (o.isSkinnedMesh) g.bind(o.skeleton, o.bindMatrix);
+      g.frustumCulled = false; g.renderOrder = order; g.visible = false; into.push(g);
+    }
+    const mixer = new THREE.AnimationMixer(model), actions = {};
+    for (const a of gltf.animations) actions[a.name] = mixer.clipAction(a);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.06, .15), new THREE.MeshBasicMaterial({ color: 0x0a0d14, fog: false }));
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: b.friend ? 0x4ce06a : 0xf04438, fog: false }));
+    scene.add(back, bar);
+    let hips = null; model.traverse(o => { if (!hips && o.isBone && /hip|pelvis/i.test(o.name)) hips = o; });
+    root.updateMatrixWorld(true);
+    const rest = hips ? hips.getWorldPosition(new THREE.Vector3()).applyMatrix4(root.matrixWorld.clone().invert()) : null;
+    bodies[b.id] = { solid, rims, glass, hips, rest, root, model, mixer, actions, back, bar };
+  }
+  pool = []; dynamic = {}; meshes = {};
+  textures = await Promise.all(clip.textures.map(async t => {
+    if (t.file) { const x = await new THREE.TextureLoader().loadAsync('/file' + t.file); x.colorSpace = THREE.SRGBColorSpace; return x; }
+    const x = new THREE.DataTexture(new Uint8Array(bytes, t.at, t.width * t.height * 4), t.width, t.height);
+    x.colorSpace = t.width === 1 ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    if (t.width > 1) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; }
+    x.needsUpdate = true; return x;
+  }));
+  window.lead = -clip.frames[0].t; // the first frame comes this long before the key press
+  return clip.frames.length;
+};
+
+function geometry(m) {
+  const g = new THREE.BufferGeometry(); let at = m.at; const n = m.vertices;
+  const take = (k) => { const a = new Float32Array(bytes, at, n * k).slice(); at += n * k * 4; return a; };
+  const p = take(3); for (let i = 2; i < p.length; i += 3) p[i] = -p[i];
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  if (m.hasNormals) { const q = take(3); for (let i = 2; i < q.length; i += 3) q[i] = -q[i]; g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); }
+  g.setAttribute('uv', new THREE.BufferAttribute(take(2), 2));
+  if (m.hasColors) { g.setAttribute('tint', new THREE.BufferAttribute(new Uint8Array(bytes, at, n * 4).slice(), 4, true)); at += n * 4; }
+  const index = new Uint32Array(bytes, at, m.indices).slice();
+  for (let i = 0; i < index.length; i += 3) { const t = index[i]; index[i] = index[i + 1]; index[i + 1] = t; }
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+}
+
+const looped = { idle: 1, run: 1 };
+window.frame = (i, quality = .9) => {
+  const f = clip.frames[i];
+  camera.position.set(f.eye[0], f.eye[1], -f.eye[2]); camera.lookAt(f.ahead[0], f.ahead[1], -f.ahead[2]);
+  for (const b of f.bodies) {
+    const s = bodies[b.id], a = s.actions[b.move] ?? s.actions.idle;
+    for (const k in s.actions) if (s.actions[k] !== a) s.actions[k].stop();
+    a.play(); a.paused = true;
+    const long = a.getClip().duration;
+    a.time = looped[b.move] ? b.time % long : Math.min(long - .001, Math.max(0, b.time));
+    if (!looped[b.move] && b.time > long && s.actions.idle) { a.stop(); s.actions.idle.play(); s.actions.idle.paused = true; s.actions.idle.time = (b.time - long) % s.actions.idle.getClip().duration; }
+    s.model.position.set(0, 0, 0); s.root.position.set(0, 0, 0); s.root.rotation.y = 0;
+    s.mixer.update(0);
+    if (b.move === 'war_leap' && s.hips) { // the rules move him: take the clip's own travel out
+      s.root.updateMatrixWorld(true);
+      const p = s.hips.getWorldPosition(new THREE.Vector3());
+      s.model.position.set(s.rest.x - p.x, b.y > .05 ? s.rest.y - p.y : 0, s.rest.z - p.z);
+    }
+    for (const g of s.glass) g.visible = !!b.revealed;
+    for (const g of s.rims) { g.visible = !!b.sheen; if (b.sheen) g.material.uniforms.color.value.setRGB(b.sheen[0], b.sheen[1], b.sheen[2], THREE.SRGBColorSpace); }
+    for (const o of s.solid) o.visible = !(b.sheen && b.sheen[3]);
+    if (s.glass.length) { camera.updateMatrixWorld(); s.glass[0].material.uniforms.middle.value = new THREE.Vector3(b.x, b.y + 1.1, -b.z).applyMatrix4(camera.matrixWorldInverse).z + b.revealed; }
+    s.root.visible = b.seen; s.root.position.set(b.x, b.y, -b.z); s.root.rotation.y = Math.PI - b.yaw * Math.PI / 180;
+    for (const m of [s.back, s.bar]) { m.visible = b.seen; m.quaternion.copy(camera.quaternion); m.position.set(b.x, b.y + 2.12, -b.z); }
+    s.bar.scale.x = Math.max(.001, b.health);
+    s.bar.position.add(new THREE.Vector3(-(1 - b.health) / 2, 0, .01).applyQuaternion(camera.quaternion));
+  }
+  for (const o of pool) scene.remove(o);
+  pool = [];
+  for (const k in dynamic) { dynamic[k].geometry.dispose(); scene.remove(dynamic[k]); }
+  dynamic = {};
+  for (const d of f.draws) {
+    if (d.fx) {
+      const over = d.fx.includes('ThroughWalls');
+      const m = new THREE.Mesh(geometry(d.mesh), new THREE.ShaderMaterial({ ...fxShader, uniforms: { t: { value: textures[d.texture] } }, transparent: true, depthWrite: false, depthTest: !over,
+        side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }));
+      m.frustumCulled = false; m.renderOrder = over ? 20 : 10; dynamic[d.fx] = m; scene.add(m);
+      continue;
+    }
+    const g = shapes[d.mesh] ?? (meshes[d.mesh] ??= geometry(clip.meshes[d.mesh]));
+    const color = new THREE.Color().setRGB(...d.c, THREE.SRGBColorSpace), map = d.texture >= 0 ? textures[d.texture] : null;
+    const m = new THREE.Mesh(g, d.glow ? new THREE.MeshBasicMaterial({ map }) : new THREE.MeshLambertMaterial({ color, map }));
+    m.position.set(d.p[0], d.p[1], -d.p[2]); m.quaternion.set(-d.q[0], -d.q[1], d.q[2], d.q[3]); m.scale.set(...d.s); m.castShadow = true;
+    pool.push(m); scene.add(m);
+  }
+  renderer.setRenderTarget(target); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(post, flat);
+  return renderer.domElement.toDataURL('image/jpeg', quality);
+};
+window.ready = true;
+</script>
