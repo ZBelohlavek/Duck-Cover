@@ -146,8 +146,9 @@ namespace DuckAndCover.Core
                 if (o.trigger != Triggers.None && (o.effects == null || o.effects.Length == 0)) errors.Add(w + "a pulse or trigger needs effects");
                 if (o.maxPerOwner < 0 || o.maxTargets < 0) errors.Add(w + "maxPerOwner and maxTargets can't be negative");
                 if (o.lifetime == 0f && o.health == 0f && o.maxPerOwner == 0) errors.Add(w + "would last forever: give it a lifetime, health or maxPerOwner");
-                if (o.hitRadius < 0f || o.expandFrom < 0f || o.expandFrom > 1f || o.expandTime < 0f || o.reflect < 0f || o.regen < 0f || o.regenDelay < 0f)
-                    errors.Add(w + "hitRadius, expandTime, reflect, regen and regenDelay can't be negative, and expandFrom is a share (0 to 1)");
+                if (o.hitRadius < 0f || o.expandFrom < 0f || o.expandFrom > 1f || o.expandTime < 0f || o.riseTime < 0f || o.reflect < 0f || o.regen < 0f || o.regenDelay < 0f)
+                    errors.Add(w + "hitRadius, expandTime, riseTime, reflect, regen and regenDelay can't be negative, and expandFrom is a share (0 to 1)");
+                if (o.blocksBothTeams && !o.IsSolid) errors.Add(w + "blocksBothTeams needs blocksShots, a width and a height");
                 if (o.hitRadius > 0f && o.health <= 0f) errors.Add(w + "a ball shots can hit needs health");
                 ValidateEffects(o.effects, w, errors, 1);
             }

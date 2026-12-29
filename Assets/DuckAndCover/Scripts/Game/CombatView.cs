@@ -270,6 +270,8 @@ namespace DuckAndCover.Game
                 Vec3 d = SpreadPattern.Direction(direction, i, def.pellets, def.spreadDegrees);
                 float reach = def.range;
                 if (PhysicsWorld.Cast(origin, d, reach, out var wall)) reach = wall.distance;
+                var placed = client.Snapshot == null || client.Snapshot.abilities == null ? null : client.Snapshot.abilities.objects;
+                if (SolidObjects.Raycast(placed, origin, d, reach, o => SolidObjects.LetsThrough(o, client.Team, rules.friendlyFire), out var cover)) reach = cover.distance;
                 foreach (var pair in bodies)
                 {
                     var b = pair.Value;

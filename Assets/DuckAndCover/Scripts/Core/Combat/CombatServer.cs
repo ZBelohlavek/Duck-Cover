@@ -55,13 +55,9 @@ namespace DuckAndCover.Core
             Units.Attach();
             // Placed barriers and gates stop shots and rays; shots hurt placed objects.
             World.Objects = Abilities.State.objects;
-            // Units shoot through their own team's barriers too, so ask the damage rules for the team.
+            // Units shoot through their own team's barriers too (not through solid cover like Bulkhead), so ask the damage rules for the team.
             World.PassesObject = (shooterId, o) =>
-            {
-                if (!Damage.IsKnown(shooterId)) return false;
-                var team = Damage.TeamOf(shooterId);
-                return team != TeamId.None && team == o.team && !Rules.friendlyFire;
-            };
+                Damage.IsKnown(shooterId) && SolidObjects.LetsThrough(o, Damage.TeamOf(shooterId), Rules.friendlyFire);
             Weapons.DamageObject = (objectId, amount, attackerId) => Abilities.DamageObject(objectId, amount, attackerId);
             Weapons.FireCheck = Abilities.WeaponBlocked;
             // Objects that move with their owner (a raised shield, a drone) follow the movement rules' copy.

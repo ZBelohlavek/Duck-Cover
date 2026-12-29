@@ -12,6 +12,13 @@ namespace DuckAndCover.Core
     public static class SolidObjects
     {
         /// <summary>
+        /// Whether a team's shots, ability rays and sight go through an object: their own side's do, unless
+        /// friendly fire is on or the object is cover for nobody in particular (<see cref="ObjectDef.blocksBothTeams"/>).
+        /// </summary>
+        public static bool LetsThrough(ObjectState o, TeamId team, bool friendlyFire) =>
+            team != TeamId.None && team == o.team && !friendlyFire && !o.def.blocksBothTeams;
+
+        /// <summary>
         /// The nearest solid object along the ray within <paramref name="max"/>, skipping those
         /// <paramref name="skip"/> names. Balls that shots can hit (drones) count unless
         /// <paramref name="wallsOnly"/>, which line of sight uses.
@@ -69,8 +76,8 @@ namespace DuckAndCover.Core
             Vec3 forward = o.facing.Magnitude < 1e-4f ? Vec3.Forward : o.facing.Normalized;
             Vec3 up = Vec3.Up;
             Vec3 right = Vec3.Cross(up, forward).Normalized;
-            Vec3 center = o.position + up * (o.def.height * 0.5f);
-            Vec3 half = new Vec3(o.Width * 0.5f, o.def.height * 0.5f, ObjectDef.SolidDepth * 0.5f);
+            Vec3 center = o.position + up * (o.Height * 0.5f);
+            Vec3 half = new Vec3(o.Width * 0.5f, o.Height * 0.5f, ObjectDef.SolidDepth * 0.5f);
 
             // Into the box's own axes: x across, y up, z through.
             Vec3 rel = origin - center;

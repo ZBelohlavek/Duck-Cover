@@ -282,14 +282,14 @@ static class BulwarkKitTests
         Check.Near(0f, wall.position.y, "standing on the floor", 0.01f);
         h.Run(0.6f);
         Check.Near(9f, wall.Width, "9 m wide once it has risen", 0.01f);
-        Check.Near(4000f, wall.health, "Reinforced Bulkhead: twice the strength", 0.01f);
+        Check.Near(900f, wall.health, "Reinforced Bulkhead: twice the strength", 0.01f);
 
         float before = h.Health(A1);
         h.FireAt(B1, h.ChestOf(A1));
         Check.Near(before, h.Health(A1), "enemy shots stop on it");
         float b1 = h.Health(B1);
         h.FireAt(A2, h.ChestOf(B1));
-        Check.True(h.Health(B1) < b1, "his team shoots through");
+        Check.Near(b1, h.Health(B1), "and so do his team's");
         h.Run(11f);
         Check.True(Held(h, "bulwark_bulkhead") != null, "Reinforced: still up at 11.6 s");
         h.Run(1f);
@@ -301,6 +301,63 @@ static class BulwarkKitTests
         var wide = Held(w, "bulwark_bulkhead");
         Check.Near(13f, wide.Width, "Wide Bulkhead: 4 m wider", 0.01f);
         Check.Near(4.5f, wide.def.height, "and 1 m taller", 0.01f);
+    }
+
+    [Test]
+    static void BulkheadIsSolidToBothTeamsAndOnlyEnemiesBreakIt()
+    {
+        var h = Lineup();
+        h.Place(A2, 3f, 0f);
+        h.Tick();
+        Check.True(h.Use(A1, Bulkhead, new Vec3(0f, 0f, 6f) - h.Eye(A1)).IsAccepted, "Bulkhead");
+        var wall = Held(h, "bulwark_bulkhead");
+        Check.Near(9f, wall.Width, "full width from the start", 0.01f);
+        Check.True(wall.Height < 1f, "rising out of the ground");
+        h.Run(0.1f);
+        Check.Near(3.5f * 0.875f, wall.Height, "most of the way after 0.1 s", 0.02f);
+        h.Run(0.15f);
+        Check.Near(3.5f, wall.Height, "standing after 0.2 s", 0.01f);
+
+        foreach (var (from, to, who) in new[] { (A1, B1, "Bulwark"), (A2, B1, "his teammate"), (B1, A1, "the enemy") })
+        {
+            float before = h.Health(to);
+            Check.True(h.FireAt(from, h.ChestOf(to)).IsAccepted, who + " fires");
+            Check.Near(before, h.Health(to), who + " can't shoot through it");
+            Check.False(h.Combat.World.HasLineOfSightFor(from, h.Eye(from), to, h.S.tick), who + " can't see through it");
+            h.Run(1f);
+        }
+        Check.True(h.UseAt(A2, 1, B1).IsAccepted, "a teammate's Tracer Mark");
+        Check.False(h.Unit(B1).HasStatus("lancer_marked"), "stops on it too");
+        var hits = h.Of<ObjectDamagedEvent>().Where(e => e.objectId == wall.id).ToList();
+        Check.True(hits.Count > 0 && hits.All(e => e.attackerId == B1), "only the enemy's shot hurt it");
+        Check.Near(wall.health, hits.Last().healthLeft, "what it has left is on the event and the wall", 0.01f);
+        Check.True(wall.health < 450f && Math.Abs(wall.def.health - 1.5f * h.Combat.Damage.MaxHealth(A1)) < 0.01f, "1.5 times Bulwark's 300 to start with");
+
+        // Over the top is still open.
+        Vec3 above = new Vec3(0f, 4f, 0f);
+        Check.False(h.Combat.World.RaycastFrom(A1, above, new Vec3(0f, 0f, 1f), 14f, h.S.tick, out _), "a ray over the top passes");
+
+        h.Abilities.DamageObject(wall.id, wall.health + 1f, B1);
+        Check.True(Held(h, "bulwark_bulkhead") == null, "the enemy breaks it before its 8 s are up");
+        Check.True(h.Of<ObjectRemovedEvent>().Any(e => e.objectId == wall.id && e.reason == "destroyed" && e.byPlayerId == B1), "destroyed, not expired");
+        float open = h.Health(B1);
+        h.FireAt(A2, h.ChestOf(B1));
+        Check.True(h.Health(B1) < open, "and the lane is open again");
+    }
+
+    [Test]
+    static void BulkheadAimedAtAnotherWallsTopStandsOnTheGround()
+    {
+        var h = new HeroHarness(new Dictionary<int, string> { [A1] = "bulwark", [A2] = "bulwark", [B1] = "lancer" });
+        h.Map.Wall(new Vec3(0f, -0.5f, 0f), new Vec3(200f, 1f, 200f));
+        h.Place(A1, 0f, 0f);
+        h.Tick();
+        h.Use(A1, Bulkhead, new Vec3(0f, 0f, 6f) - h.Eye(A1));
+        h.Run(0.3f);
+        var first = Held(h, "bulwark_bulkhead");
+        var def = first.def.Clone();
+        var second = h.Abilities.SpawnObject(def, A2, first.position + Vec3.Up * 3.5f, "bulwark_bulkhead", first.facing);
+        Check.Near(0f, second.position.y, "not on top of the first", 0.02f);
     }
 
     // ---- Shotgun ----
