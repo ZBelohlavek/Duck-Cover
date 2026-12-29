@@ -15,6 +15,8 @@ namespace DuckAndCover.Core
         public bool contested;
         public float respawnIn;
         public TeamId takenBy = TeamId.None;
+        /// <summary>Rootjaw's slam: seconds until it lands (0 = none coming) and how long its warning is in all.</summary>
+        public float slamIn, slamSeconds;
     }
 
     /// <summary>Waves and camps as clients see them (WP15). Minion bodies are in <see cref="MatchSnapshot.units"/>.</summary>

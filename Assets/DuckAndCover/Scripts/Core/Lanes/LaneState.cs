@@ -44,6 +44,8 @@ namespace DuckAndCover.Core
         public TeamId takenBy = TeamId.None;
         /// <summary>Heroes who hurt its guards or stood on its pad since it last came back.</summary>
         public List<int> helpers = new List<int>();
+        /// <summary>Rootjaw's slam: seconds until it lands (0 = none coming) and how long its warning is in all.</summary>
+        public float slamIn, slamSeconds;
 
         public CampState Clone()
         {

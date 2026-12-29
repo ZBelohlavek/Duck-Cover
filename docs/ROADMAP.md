@@ -86,6 +86,9 @@ WP17 (Salvage and build pads) was dropped on Nov 18.
   (neutral guards, then a pad held like a point; Juggernaut, damage, experience and speed rewards). `UnitDef` gained
   attack fields. Tests in `LaneTests.cs`; `dotnet run --project Tests/CoreSim -- report waves` runs waves on a test
   lane with no heroes and ends with whether they stalled in the middle. Bastions (the far end of the lane) are WP16.
+  Camp guards fight through `GuardRules`: one score per camp of who hurt it, telegraphed attacks that can be dodged, and
+  Rootjaw's slam on everyone in its pit (`CampDef.pitRadius`). `GuardAttackView` draws them. Tests in `GuardTests.cs`;
+  `report guards` prints what a hero takes standing still and strafing.
 - WP16: `Core/Overrun`. `OverrunServer` sits on a `LaneServer`, spawns the map's four Bastions as anchored units with
   their own shield layer, and decides who may hurt them through `DamageRules.DamageGate` (minions always, heroes only
   with one of their own minions within 12 m, nothing on a Core while its Forward stands; `RestoreGate` keeps their

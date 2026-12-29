@@ -138,6 +138,11 @@ namespace DuckAndCover.Core
         public TeamId half = TeamId.None;
         /// <summary>Where its guards stand (feet). Empty: the camp kind's number of guards around the pad.</summary>
         public List<Vec3> guardSpots = new List<Vec3>();
+        /// <summary>
+        /// The Juggernaut camp's pit: Rootjaw's slam hits every hero within this many metres of the pad's centre
+        /// (on its floor or in the air over it). 0 = no pit, so no slam. Keep it on ground heroes can leave.
+        /// </summary>
+        public float pitRadius;
 
         public bool OnPad(Vec3 feet)
         {

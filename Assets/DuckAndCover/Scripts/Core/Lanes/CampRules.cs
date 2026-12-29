@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace DuckAndCover.Core
 {
     /// <summary>
-    /// Neutral camps (WP15). Each camp starts with neutral guards that stand their ground and shoot
-    /// heroes who come near their pad. With every guard down the pad opens, and a team takes it by
+    /// Neutral camps (WP15). Each camp starts with neutral guards that stand their ground and fight
+    /// heroes who come near their pad (<see cref="GuardRules"/>). With every guard down the pad opens, and a team takes it by
     /// standing on it alone for the kind's capture time (an enemy on the pad freezes it, an empty pad
     /// drains it), as on a control point. Taking it gives the reward:
     /// <list type="bullet">
@@ -24,10 +24,11 @@ namespace DuckAndCover.Core
         readonly IGameEvents events;
         readonly LaneState state;
         readonly List<CampDef> defs;
-        readonly Dictionary<int, float> guardCooldown = new Dictionary<int, float>();
         bool started;
 
         public LaneRuleset Rules { get; }
+        /// <summary>Who the guards go for, their attacks and Rootjaw's slam.</summary>
+        public GuardRules Guards { get; }
         /// <summary>Pays the Experience camp's reward. Without it the reward is only announced.</summary>
         public ProgressionRules Progression { get; set; }
 
@@ -43,6 +44,7 @@ namespace DuckAndCover.Core
             Rules = rules;
             this.state = state;
             defs = camps;
+            Guards = new GuardRules(match, combat, waves, events, rules);
         }
 
         public CampDef Def(string id)
@@ -51,12 +53,13 @@ namespace DuckAndCover.Core
             return null;
         }
 
-        /// <summary>Hurting a guard makes a hero a helper of its camp.</summary>
+        /// <summary>Hurting a guard makes a hero a helper of its camp and draws its guards.</summary>
         public void OnEvent(GameEvent e)
         {
             if (!(e is DamagedEvent d) || UnitIds.IsUnit(d.attackerId) || d.attackerId < 0) return;
             if (!state.guardCamp.TryGetValue(d.targetId, out var camp)) return;
             if (!camp.helpers.Contains(d.attackerId)) camp.helpers.Add(d.attackerId);
+            Guards.OnGuardHurt(camp, d.attackerId, d.amount);
         }
 
         public void Tick(float dt)
@@ -72,6 +75,7 @@ namespace DuckAndCover.Core
                     SpawnGuards(c, d);
                 }
             }
+            Guards.TickShots(dt);
             foreach (var c in state.camps)
             {
                 var d = Def(c.id);
@@ -79,11 +83,12 @@ namespace DuckAndCover.Core
                 switch (c.phase)
                 {
                     case CampPhase.Guarded:
-                        GuardsFight(c, d, dt);
+                        Guards.Tick(c, d, dt);
                         bool anyUp = false;
                         foreach (int g in c.guardIds) if (Units.IsAlive(g)) anyUp = true;
                         if (!anyUp)
                         {
+                            Guards.Reset(c);
                             c.phase = CampPhase.Open;
                             c.progress = 0f;
                             c.progressTeam = TeamId.None;
@@ -128,7 +133,6 @@ namespace DuckAndCover.Core
                 if (id < 0) continue;
                 ids.Add(id);
                 state.guardCamp[id] = c;
-                guardCooldown[id] = 0f;
             }
             c.guardIds = ids.ToArray();
             c.phase = CampPhase.Guarded;
@@ -136,36 +140,6 @@ namespace DuckAndCover.Core
             c.progressTeam = TeamId.None;
             c.contested = false;
             c.helpers.Clear();
-        }
-
-        /// <summary>Guards don't move: each shoots the closest hero near its camp that it can hit.</summary>
-        void GuardsFight(CampState c, CampDef d, float dt)
-        {
-            foreach (int g in c.guardIds)
-            {
-                var u = Units.Unit(g);
-                if (u == null || !u.alive) continue;
-                var def = Units.Library.Unit(u.typeId);
-                float cd = guardCooldown.TryGetValue(g, out var left) ? Math.Max(0f, left - dt) : 0f;
-                guardCooldown[g] = cd;
-                if (def == null || def.attackDamage <= 0f || cd > 0f) continue;
-                int best = -1;
-                float bestDist = float.MaxValue;
-                foreach (var p in M.players)
-                {
-                    if (p.team == TeamId.None || !M.IsAlive(p.id) || combat.Movement.Motion(p.id) == null) continue;
-                    Vec3 at = waves.PlayerFeet(p.id);
-                    if (LaneDef.Flat(at - d.pad).Magnitude > Rules.guardLeash) continue;
-                    float dist = Vec3.Distance(waves.BodyChest(p.id), Hitboxes.Chest(combat.Rules, u.Pose()));
-                    if (dist > def.attackRange || dist >= bestDist || !waves.CanHit(g, p.id)) continue;
-                    best = p.id;
-                    bestDist = dist;
-                }
-                if (best < 0) continue;
-                u.yaw = WaveRules.Yaw(LaneDef.Flat(waves.PlayerFeet(best) - u.position));
-                combat.Damage.Damage(g, best, def.attackDamage, LaneRuleset.AttackId);
-                guardCooldown[g] = def.attackSeconds;
-            }
         }
 
         // ---- The pad ----
@@ -228,7 +202,7 @@ namespace DuckAndCover.Core
             c.contested = false;
             c.takenBy = team;
             c.respawnIn = k.respawnSeconds;
-            foreach (int g in c.guardIds) { state.guardCamp.Remove(g); guardCooldown.Remove(g); }
+            foreach (int g in c.guardIds) state.guardCamp.Remove(g);
             c.guardIds = new int[0];
 
             var heroes = new List<int>();

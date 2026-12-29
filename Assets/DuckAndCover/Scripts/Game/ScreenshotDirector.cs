@@ -85,6 +85,11 @@ namespace DuckAndCover.Game
             new Shot("30-ov-wave", WatchTheWave, 0.8f),
             new Shot("31-ov-clash", WatchTheClash, 5.5f),
             new Shot("32-ov-lane", PlayerJoinsTheWave, 1.2f),
+            // Rootjaw's camp, watched by two dummies and the player: a guard's blow on its way, the slam's warning
+            // over the whole pit, then the slam.
+            new Shot("32b-ov-guard", FightRootjaw, 1.35f),
+            new Shot("32c-ov-slam-warning", WatchTheSlam, 1.9f),
+            new Shot("32d-ov-slam", LetTheSlamLand, 0.65f),
             new Shot("33-ov-gate", KnockDownForwardB, MapView.ShiftSeconds + 1f),
         };
 
@@ -339,6 +344,54 @@ namespace DuckAndCover.Game
             runner.Combat.Movement.Teleport(runner.Client.PlayerId, feet, 0f);
             local.freeCamera = false;
             local.LookAt(0f, 6f);
+        }
+
+        /// <summary>The player and both dummies stand round Rootjaw (server teleports), and one dummy has hurt it most.</summary>
+        static void FightRootjaw()
+        {
+            if (!OverrunRunning(out var runner)) return;
+            HideHud = true;
+            runner.Speed = 1f;
+            var camp = Breakwater.Build().camps.Find(c => c.kind == CampKind.Juggernaut);
+            var state = runner.Lanes.State.Camp(camp.id);
+            if (state == null || state.guardIds.Length == 0) { Debug.LogError("Duck and Cover: the capture found no Rootjaw."); return; }
+            int first = CombatServer.FirstDummyId;
+            runner.Combat.Movement.Teleport(first, camp.pad + new Vec3(6f, 0f, 3f), 240f);
+            runner.Combat.Movement.Teleport(first + 1, camp.pad + new Vec3(4f, 0f, -5f), 320f);
+            runner.Combat.Movement.Teleport(runner.Client.PlayerId, camp.pad + new Vec3(-3f, 0f, -6f), 20f);
+            runner.Combat.Damage.Damage(first, state.guardIds[0], 50f, "capture");
+            var at = camp.pad.ToVector3();
+            WatchFrom(at + new Vector3(10f, 9f, -11f), at + new Vector3(0f, 0.5f, 0f));
+            CombatView.Instance.StartCoroutine(Expect(() => runner.Lanes.Camps.Guards.Leader(state) == first, 0.5f, "Rootjaw to go for the dummy that hurt it"));
+        }
+
+        /// <summary>Match time runs faster to the slam's warning and stops just before it lands. The heroes are kept alive for it.</summary>
+        static void WatchTheSlam()
+        {
+            if (!OverrunRunning(out var runner)) return;
+            HideHud = true;
+            CombatView.Instance.StartCoroutine(HoldBeforeTheSlam(runner));
+        }
+
+        static IEnumerator HoldBeforeTheSlam(SessionRunner runner)
+        {
+            var camp = runner.Lanes.State.camps.Find(c => c.kind == CampKind.Juggernaut);
+            float until = Time.realtimeSinceStartup + 1.8f;
+            while (Time.realtimeSinceStartup < until && (camp.slamIn <= 0f || camp.slamIn > 0.45f))
+            {
+                runner.Speed = camp.slamIn > 0f ? 2f : 10f;
+                foreach (var p in runner.Match.State.players) runner.Combat.Damage.Heal(p.id, p.id, 200f);
+                yield return null;
+            }
+            runner.Speed = 0f;
+            if (camp.slamIn <= 0f) Debug.LogError("Duck and Cover: the capture expected Rootjaw's slam warning.");
+        }
+
+        static void LetTheSlamLand()
+        {
+            if (!OverrunRunning(out var runner)) return;
+            HideHud = true;
+            runner.Speed = 1f;
         }
 
         /// <summary>

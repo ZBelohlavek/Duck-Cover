@@ -466,6 +466,11 @@ namespace DuckAndCover.Core
             {
                 lane.Project(c.pad, 0f, float.MaxValue, out float off);
                 if (off < map.laneWidth * 0.5f + c.padRadius + 2f) e.Add("camp " + c.id + " sits on the lane: camps are in the jungle");
+                if (c.kind == CampKind.Juggernaut)
+                {
+                    if (c.pitRadius <= c.padRadius) e.Add("camp " + c.id + " needs a pitRadius wider than its pad: Rootjaw's slam hits everyone inside it");
+                    else if (off < map.laneWidth * 0.5f + c.pitRadius) e.Add("camp " + c.id + "'s pit reaches the lane");
+                }
             }
         }
 

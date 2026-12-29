@@ -82,6 +82,7 @@ namespace DuckAndCover.Core
                 {
                     id = c.id, kind = c.kind, phase = c.phase, progress = c.progress, progressTeam = c.progressTeam,
                     contested = c.contested, respawnIn = c.respawnIn, takenBy = c.takenBy,
+                    slamIn = c.slamIn, slamSeconds = c.slamSeconds,
                 });
             foreach (var b in State.boosts) snap.boosts.Add(new CampBoost { playerId = b.playerId, kind = b.kind, timeLeft = b.timeLeft });
             s.lanes = snap;

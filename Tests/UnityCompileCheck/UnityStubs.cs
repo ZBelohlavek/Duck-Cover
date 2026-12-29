@@ -253,6 +253,7 @@ namespace UnityEngine
         public static Vector3 up => new Vector3(0, 1, 0);
         public static Vector3 right => new Vector3(1, 0, 0);
         public static Vector3 down => new Vector3(0, -1, 0);
+        public static Vector3 back => new Vector3(0, 0, -1);
         public static Vector3 forward => new Vector3(0, 0, 1);
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
@@ -299,6 +300,7 @@ namespace UnityEngine
         public static Quaternion LookRotation(Vector3 forward) => identity;
         public static Quaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection) => identity;
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => point;
+        public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => lhs;
     }
 
     public struct Color
@@ -375,6 +377,7 @@ namespace UnityEngine
         public UnityEngine.Rendering.IndexFormat indexFormat { get; set; }
         public Bounds bounds { get; set; }
         public void RecalculateBounds() { }
+        public void RecalculateNormals() { }
         public void RecalculateTangents() { }
     }
 
