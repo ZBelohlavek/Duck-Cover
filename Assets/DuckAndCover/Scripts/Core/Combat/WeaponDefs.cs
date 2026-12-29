@@ -71,11 +71,15 @@ namespace DuckAndCover.Core
         public float arcDegrees = 0f;
         /// <summary>Most enemies one swing hits, nearest first. 0 = everyone in the swing.</summary>
         public int maxTargets = 0;
+        /// <summary>From the click to the blow, at the weapon's own swing rate (a faster swing lands sooner). Turning or walking meanwhile takes the blow along. 0 = at once.</summary>
+        public float contactSeconds = 0f;
 
         // ---- Projectile ----
         public float projectileSpeed = 30f;
         /// <summary>Downward pull on the projectile, m/s². 0 flies straight.</summary>
         public float projectileGravity = 9f;
+        /// <summary>Degrees above the crosshair a thrown projectile leaves at, so it arcs up before it falls.</summary>
+        public float loftDegrees = 0f;
         /// <summary>Full splash damage at the centre, falling to <see cref="splashMinShare"/> at the edge.</summary>
         public float splashRadius = 0f;
         public float splashDamage = 0f;
@@ -110,8 +114,25 @@ namespace DuckAndCover.Core
             double v2 = (double)projectileSpeed * projectileSpeed, g = projectileGravity;
             double root = v2 * v2 - g * (g * x * x + 2.0 * d.y * v2);
             double angle = root < 0.0 ? Math.PI / 4.0 : Math.Atan((v2 - Math.Sqrt(root)) / (g * x));
+            angle = Math.Max(-SteepestThrow, angle - loftDegrees * Math.PI / 180.0); // the throw adds the loft back
             Vec3 across = flat * (1f / x);
             return (across * (float)Math.Cos(angle) + Vec3.Up * (float)Math.Sin(angle)).Normalized;
+        }
+
+        const double SteepestThrow = 89.0 * Math.PI / 180.0;
+
+        /// <summary>Thrown by hand: holding fire aims the throw and shows its arc, and letting go throws.</summary>
+        public bool Thrown => kind == WeaponKind.Projectile && loftDegrees > 0f;
+
+        /// <summary>The direction a projectile leaves in when the thrower aims along <paramref name="aim"/>: raised by the loft.</summary>
+        public Vec3 ThrowDirection(Vec3 aim)
+        {
+            var flat = new Vec3(aim.x, 0f, aim.z);
+            float across = flat.Magnitude;
+            if (loftDegrees == 0f || across < 1e-4f) return aim;
+            double angle = Math.Atan2(aim.y, across);
+            angle = Math.Max(angle, Math.Min(SteepestThrow, angle + loftDegrees * Math.PI / 180.0));
+            return (flat * ((float)Math.Cos(angle) / across) + Vec3.Up * (float)Math.Sin(angle)).Normalized;
         }
 
         /// <summary>Furthest a lobbed projectile carries on flat ground (v²/g); a straight weapon's range.</summary>
@@ -135,6 +156,7 @@ namespace DuckAndCover.Core
             string me = "weapon '" + id + "'";
             if (string.IsNullOrEmpty(id)) e.Add("a weapon has no id");
             if (fireInterval <= 0f) e.Add(me + ": fireInterval must be positive");
+            if (contactSeconds < 0f || contactSeconds >= fireInterval) e.Add(me + ": contactSeconds must be 0 or more and less than fireInterval");
             if (magazine < 1) e.Add(me + ": magazine must be at least 1");
             if (reloadSeconds < 0f) e.Add(me + ": reloadSeconds can't be negative");
             if (kind == WeaponKind.Melee)
@@ -157,6 +179,7 @@ namespace DuckAndCover.Core
             else
             {
                 if (projectileSpeed <= 0f) e.Add(me + ": projectileSpeed must be positive");
+                if (loftDegrees < 0f || loftDegrees > 45f) e.Add(me + ": loftDegrees must be 0..45");
                 if (damage < 0f || splashDamage < 0f || splashRadius < 0f) e.Add(me + ": damage numbers can't be negative");
                 if (damage <= 0f && splashDamage <= 0f) e.Add(me + ": a projectile needs damage or splash");
                 if (splashMinShare < 0f || splashMinShare > 1f) e.Add(me + ": splashMinShare must be 0..1");
@@ -247,10 +270,10 @@ namespace DuckAndCover.Core
     }
 
     /// <summary>
-    /// The weapons and the starter heroes' loadouts (WP11): a rifle, an SMG, a shotgun, a pistol, a
-    /// grenade launcher (no hero carries it yet), Skulk's scrap rifle (his only gun), the war chief's greataxe (a melee
+    /// The weapons and the starter heroes' loadouts (WP11), one weapon per hero: a rifle, an SMG, a shotgun, a pistol
+    /// and a grenade launcher (no hero carries these two), Skulk's speargun (id scrap_rifle), the war chief's greataxe (a melee
     /// weapon), the Mender's sidearm (it heals only with the healing rounds his Mending Rounds load), Bolete's spore bombs
-    /// and the vampire's Blood Darts (endless thrown darts: no ammo, no reload). Loadouts are keyed by
+    /// and the vampire's Blood Darts (shot from a ball of blood in his hand; to reload he crushes it and summons a new one). Loadouts are keyed by
     /// hero id; heroId "" is the default. Data/Weapons/starter_weapons.json is the same table as data; a
     /// test keeps them equal.
     /// </summary>
@@ -271,25 +294,25 @@ namespace DuckAndCover.Core
                 new WeaponDef { id = "launcher", displayName = "Grenade launcher", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.75f, magazine = 4, reloadSeconds = 2.4f,
                     damage = 45f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 32f, projectileGravity = 9f,
                     splashRadius = 3.5f, splashDamage = 70f, splashMinShare = 0.3f },
-                new WeaponDef { id = "scrap_rifle", displayName = "Scrap Rifle", automatic = true, fireInterval = 0.15f, magazine = 20, reloadSeconds = 1.9f,
+                new WeaponDef { id = "scrap_rifle", displayName = "Speargun", automatic = true, fireInterval = 0.15f, magazine = 20, reloadSeconds = 1.9f,
                     damage = 22f, headMultiplier = 1.6f, legsMultiplier = 0.85f, range = 130f, falloffStart = 25f, falloffEnd = 55f, falloffMinShare = 0.55f },
-                new WeaponDef { id = "greataxe", displayName = "Greataxe", kind = WeaponKind.Melee, automatic = true, fireInterval = 0.75f, magazine = 1, reloadSeconds = 0f,
-                    damage = 60f, headMultiplier = 1f, legsMultiplier = 1f, range = 3.2f, arcDegrees = 100f },
+                new WeaponDef { id = "greataxe", displayName = "Greataxe", kind = WeaponKind.Melee, automatic = true, fireInterval = 0.96f, contactSeconds = 0.36f, magazine = 1, reloadSeconds = 0f,
+                    damage = 77f, headMultiplier = 1f, legsMultiplier = 1f, range = 3.2f, arcDegrees = 100f },
                 new WeaponDef { id = "mender_sidearm", displayName = "Mending sidearm", automatic = true, fireInterval = 0.16f, magazine = 18, reloadSeconds = 1.4f,
                     damage = 15f, headMultiplier = 1.5f, legsMultiplier = 0.85f, range = 60f, falloffStart = 15f, falloffEnd = 35f, falloffMinShare = 0.5f },
-                new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 6, reloadSeconds = 2f,
-                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 24f, projectileGravity = 12f,
+                new WeaponDef { id = "spore_bombs", displayName = "Spore bombs", kind = WeaponKind.Projectile, automatic = false, fireInterval = 0.7f, magazine = 1, reloadSeconds = 0.9f,
+                    damage = 10f, headMultiplier = 1f, legsMultiplier = 1f, projectileSpeed = 18f, projectileGravity = 10f, loftDegrees = 8f,
                     splashRadius = 2.5f, splashDamage = 25f, splashMinShare = 0.4f },
-                new WeaponDef { id = "blood_darts", displayName = "Blood Darts", kind = WeaponKind.Projectile, automatic = true, fireInterval = 0.25f, magazine = 1, reloadSeconds = 0f, endless = true,
+                new WeaponDef { id = "blood_darts", displayName = "Blood Darts", kind = WeaponKind.Projectile, automatic = true, fireInterval = 0.25f, magazine = 16, reloadSeconds = 1.6f,
                     damage = 28f, headMultiplier = 1.75f, legsMultiplier = 0.85f, projectileSpeed = 75f, projectileGravity = 0f },
             },
             loadouts =
             {
-                new WeaponLoadout { heroId = "", weapons = new[] { "rifle", "pistol" } },
-                new WeaponLoadout { heroId = "bulwark", weapons = new[] { "shotgun", "pistol" } },
-                new WeaponLoadout { heroId = "lancer", weapons = new[] { "rifle", "pistol" } },
+                new WeaponLoadout { heroId = "", weapons = new[] { "rifle" } },
+                new WeaponLoadout { heroId = "bulwark", weapons = new[] { "shotgun" } },
+                new WeaponLoadout { heroId = "lancer", weapons = new[] { "rifle" } },
                 new WeaponLoadout { heroId = "mender", weapons = new[] { "mender_sidearm" } },
-                new WeaponLoadout { heroId = "rigger", weapons = new[] { "smg", "pistol" } },
+                new WeaponLoadout { heroId = "rigger", weapons = new[] { "smg" } },
                 new WeaponLoadout { heroId = "skulk", weapons = new[] { "scrap_rifle" } },
                 new WeaponLoadout { heroId = "warchief", weapons = new[] { "greataxe" } },
                 new WeaponLoadout { heroId = "bolete", weapons = new[] { "spore_bombs" } },

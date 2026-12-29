@@ -87,6 +87,7 @@ namespace DuckAndCover.Core
 
         void Equip(WeaponState s, string[] ids)
         {
+            swings.RemoveAll(x => x.cmd.playerId == s.playerId);
             s.weapons = (string[])ids.Clone();
             s.ammo = new int[ids.Length];
             s.magazines = new int[ids.Length];
@@ -156,12 +157,14 @@ namespace DuckAndCover.Core
                 if (Vec3.Distance(eye, cmd.origin) > Rules.shotOriginTolerance) return CommandResult.Reject("shot from too far away from the player");
             }
 
+            if (m != null && (m.sprinting || Lowered(cmd.playerId) > Rules.sprintRaiseSlack + 1e-3f)) return CommandResult.Reject("sprinting");
+
             s.fireCredit -= 1f;
             s.shotsFired++;
             if (BeforeShot != null) BeforeShot(cmd.playerId);
             if (melee)
             {
-                Swing(cmd, w, dir);
+                StartSwing(cmd, w, dir, m);
                 return CommandResult.Accepted;
             }
             if (!noAmmo) s.ammo[s.current]--;
@@ -241,31 +244,98 @@ namespace DuckAndCover.Core
             HurtObjects(cmd.playerId, objects, objectAmounts);
         }
 
+        /// <summary>A melee swing on its way to the blow.</summary>
+        sealed class PendingSwing
+        {
+            public FireCommand cmd;
+            public WeaponDef weapon;
+            public Vec3 level;
+            public float left;
+            /// <summary>How far behind the server the swinger sees the others.</summary>
+            public int lagTicks;
+            /// <summary>Where the swinger stood and looked at the click.</summary>
+            public Vec3 from;
+            public float yaw;
+        }
+
+        readonly List<PendingSwing> swings = new List<PendingSwing>();
+
+        void StartSwing(FireCommand cmd, WeaponDef w, Vec3 dir, PlayerMotion m)
+        {
+            Vec3 level = new Vec3(dir.x, 0f, dir.z);
+            if (level.Magnitude < 1e-4f) level = Vec3.Forward; // looking straight up or down: swing ahead
+            level = level.Normalized;
+            float seconds = w.contactSeconds * FireInterval(cmd.playerId, w) / w.fireInterval;
+            Publish(new MeleeStartedEvent
+            {
+                playerId = cmd.playerId, weaponId = w.id, origin = cmd.origin, direction = level,
+                reach = Reach(cmd.playerId, w), arcDegrees = w.arcDegrees, seconds = seconds,
+            });
+            int tick = RewindTick(cmd.tick);
+            if (seconds <= 0f)
+            {
+                Swing(cmd.playerId, w, cmd.origin, level, tick);
+                return;
+            }
+            swings.Add(new PendingSwing
+            {
+                cmd = cmd, weapon = w, level = level, left = seconds, lagTicks = State.tick - tick,
+                from = m == null ? Vec3.Zero : m.position, yaw = m == null ? 0f : m.yaw,
+            });
+        }
+
         /// <summary>
-        /// A melee swing, judged against bodies as the swinger saw them: every enemy (player or unit) whose
+        /// Swings that reach their blow land where the swinger stands and looks by then. Dying or being
+        /// stunned first stops them.
+        /// </summary>
+        void TickSwings(float dt)
+        {
+            for (int i = 0; i < swings.Count; i++)
+            {
+                var p = swings[i];
+                int id = p.cmd.playerId;
+                bool stopped = CanAct(id) != null;
+                p.left -= dt;
+                if (!stopped && p.left > 1e-4f) continue;
+                swings.RemoveAt(i);
+                i--;
+                if (stopped) continue;
+                Vec3 origin = p.cmd.origin, level = p.level;
+                var m = movement.Motion(id);
+                if (m != null)
+                {
+                    origin += m.position - p.from;
+                    double turn = (m.yaw - p.yaw) * Math.PI / 180.0;
+                    float cos = (float)Math.Cos(turn), sin = (float)Math.Sin(turn);
+                    level = new Vec3(level.x * cos + level.z * sin, 0f, level.z * cos - level.x * sin);
+                }
+                Swing(id, p.weapon, origin, level, Math.Max(0, State.tick - p.lagTicks));
+            }
+        }
+
+        float Reach(int playerId, WeaponDef w) => w.range * Math.Max(0.1f, combat.Stat(playerId, StatIds.WeaponRange));
+
+        /// <summary>
+        /// A melee blow, judged against bodies as the swinger saw them: every enemy (player or unit) whose
         /// chest is within the weapon's reach (times the weaponRange stat) of the swinger's eye, inside the
         /// arc around their level aim and no more than <see cref="Ruleset.meleeReachUp"/> above or below,
         /// with nothing of the map or an enemy barrier in between. Nearest first, up to maxTargets. Every hit
         /// is a body hit with no falloff. An enemy object straight ahead within reach (a shield, a drone, a
         /// wall) takes the swing too, and a solid one stops it from reaching anyone behind.
         /// </summary>
-        void Swing(FireCommand cmd, WeaponDef w, Vec3 dir)
+        void Swing(int playerId, WeaponDef w, Vec3 origin, Vec3 level, int tick)
         {
-            int tick = RewindTick(cmd.tick);
-            float reach = w.range * Math.Max(0.1f, combat.Stat(cmd.playerId, StatIds.WeaponRange));
-            Vec3 level = new Vec3(dir.x, 0f, dir.z);
-            if (level.Magnitude < 1e-4f) level = Vec3.Forward; // looking straight up or down: swing ahead
-            level = level.Normalized;
+            float reach = Reach(playerId, w);
             float halfArc = w.arcDegrees * 0.5f;
 
             var found = new List<int>();
             var dist = new List<float>();
-            foreach (int id in world.PlayersInSphere(cmd.origin, reach + Rules.meleeReachUp, tick))
+            foreach (int id in world.PlayersInSphere(origin, reach + Rules.meleeReachUp, tick))
             {
-                if (id == cmd.playerId || !combat.IsAlive(id) || IsTeammate(cmd.playerId, id)) continue;
+                if (id == playerId || !combat.IsAlive(id) || IsTeammate(playerId, id)) continue;
                 if (!world.History.PoseAt(id, tick, out var pose)) continue;
                 Vec3 chest = Hitboxes.Chest(Rules, pose);
-                Vec3 to = chest - cmd.origin;
+                Vec3 to = chest - origin;
                 if (Math.Abs(to.y) > Rules.meleeReachUp) continue;
                 Vec3 flat = new Vec3(to.x, 0f, to.z);
                 float d = flat.Magnitude;
@@ -277,7 +347,7 @@ namespace DuckAndCover.Core
                     double angle = Math.Acos(Math.Max(-1f, Math.Min(1f, cos))) * 180.0 / Math.PI;
                     if (angle > halfArc) continue;
                 }
-                if (!world.HasLineOfSightFor(cmd.playerId, cmd.origin, id, tick)) continue;
+                if (!world.HasLineOfSightFor(playerId, origin, id, tick)) continue;
                 int k = 0;
                 while (k < dist.Count && (dist[k] < d || (dist[k] == d && found[k] < id))) k++;
                 found.Insert(k, id);
@@ -285,24 +355,24 @@ namespace DuckAndCover.Core
             }
             if (w.maxTargets > 0 && found.Count > w.maxTargets) found.RemoveRange(w.maxTargets, found.Count - w.maxTargets);
 
-            float scale = WeaponDamage(cmd.playerId);
+            float scale = WeaponDamage(playerId);
             var objects = new List<int>();
             var objectAmounts = new List<float>();
-            if (world.RaycastFrom(cmd.playerId, cmd.origin, level, reach, tick, out var hit, PassThrough(cmd.playerId)) && hit.kind == HitKind.Device)
+            if (world.RaycastFrom(playerId, origin, level, reach, tick, out var hit, PassThrough(playerId)) && hit.kind == HitKind.Device)
                 Add(objects, objectAmounts, hit.deviceId, w.damage * scale);
 
             Publish(new MeleeSwungEvent
             {
-                playerId = cmd.playerId, weaponId = w.id, origin = cmd.origin, direction = level,
+                playerId = playerId, weaponId = w.id, origin = origin, direction = level,
                 reach = reach, arcDegrees = w.arcDegrees, hitIds = found.ToArray(),
             });
             foreach (int id in found)
             {
                 Vec3 away = level;
-                if (world.History.PoseAt(id, tick, out var at)) away = at.position - cmd.origin;
-                AfterHit(cmd.playerId, id, combat.Damage(cmd.playerId, id, w.damage * scale, w.id), away);
+                if (world.History.PoseAt(id, tick, out var at)) away = at.position - origin;
+                AfterHit(playerId, id, combat.Damage(playerId, id, w.damage * scale, w.id), away);
             }
-            HurtObjects(cmd.playerId, objects, objectAmounts);
+            HurtObjects(playerId, objects, objectAmounts);
         }
 
         /// <summary>A weapon's heal on a teammate, with the cleansing that the weaponCleanse stat adds.</summary>
@@ -387,7 +457,7 @@ namespace DuckAndCover.Core
             var p = new ProjectileState
             {
                 id = nextProjectileId++, ownerId = cmd.playerId, weaponId = w.id,
-                position = cmd.origin, velocity = dir * w.projectileSpeed, gravity = w.projectileGravity,
+                position = cmd.origin, velocity = w.ThrowDirection(dir) * w.projectileSpeed, gravity = w.projectileGravity,
             };
             projectiles.Add(p);
             Publish(new ProjectileLaunchedEvent
@@ -428,8 +498,15 @@ namespace DuckAndCover.Core
 
         // ---- Hero stats (traits, talents, statuses) ----
 
-        /// <summary>Seconds a reload takes for this player: the weapon's, divided by their reloadSpeed stat.</summary>
-        public float ReloadSeconds(int playerId, WeaponDef w) => w.reloadSeconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.ReloadSpeed));
+        /// <summary>
+        /// Seconds a reload takes for this player: the weapon's, divided by their reloadSpeed stat. With one shot a
+        /// load the reload is the time between shots, so their fireRate stat shortens it too.
+        /// </summary>
+        public float ReloadSeconds(int playerId, WeaponDef w)
+        {
+            float seconds = w.reloadSeconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.ReloadSpeed));
+            return Magazine(playerId, w) > 1 ? seconds : seconds / Math.Max(0.1f, combat.Stat(playerId, StatIds.FireRate));
+        }
 
         /// <summary>Seconds between shots for this player: the weapon's, divided by their fireRate stat.</summary>
         public float FireInterval(int playerId, WeaponDef w) => w.fireInterval / Math.Max(0.1f, combat.Stat(playerId, StatIds.FireRate));
@@ -551,10 +628,23 @@ namespace DuckAndCover.Core
             }
         }
 
+        /// <summary>Seconds until each player's weapon is up again after a sprint.</summary>
+        readonly Dictionary<int, float> lowered = new Dictionary<int, float>();
+
+        float Lowered(int playerId) => lowered.TryGetValue(playerId, out float left) ? left : 0f;
+
+        void TrackSprint(int playerId, float dt)
+        {
+            var m = movement.Motion(playerId);
+            if (m != null && m.sprinting) lowered[playerId] = Rules.sprintRaiseSeconds;
+            else if (lowered.ContainsKey(playerId)) lowered[playerId] = Math.Max(0f, lowered[playerId] - dt);
+        }
+
         public void Tick(float dt)
         {
             foreach (var s in states)
             {
+                TrackSprint(s.playerId, dt);
                 var w = Current(s);
                 if (w == null) continue;
                 if (s.switchLeft > 0f) s.switchLeft = Math.Max(0f, s.switchLeft - dt);
@@ -568,6 +658,7 @@ namespace DuckAndCover.Core
                     s.magazines[i] = Magazine(s.playerId, Library.Weapon(s.weapons[i]));
                 s.fireCredit = Math.Min(Rules.fireBurstShots, s.fireCredit + dt / FireInterval(s.playerId, w));
             }
+            TickSwings(dt);
             TickProjectiles(dt);
         }
 
@@ -578,9 +669,7 @@ namespace DuckAndCover.Core
                 var p = projectiles[i];
                 p.age += dt;
                 Vec3 before = p.position;
-                Vec3 v0 = p.velocity;
-                p.velocity = v0 - Vec3.Up * (p.gravity * dt);
-                Vec3 after = before + (v0 + p.velocity) * (0.5f * dt);
+                Vec3 after = ThrowArc.Step(before, ref p.velocity, p.gravity, dt);
                 Vec3 step = after - before;
                 float len = step.Magnitude;
                 bool done = false;

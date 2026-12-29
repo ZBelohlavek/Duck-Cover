@@ -32,6 +32,7 @@ static class WarchiefKitTests
         h.NoShield(B1);
         float before = h.Health(B1);
         Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing");
+        h.Run(0.4f);
         return before - h.Health(B1);
     }
 
@@ -64,18 +65,59 @@ static class WarchiefKitTests
         h.Forget();
         float b1 = h.Health(B1), b2 = h.Health(B2), a2 = h.Health(A2);
         Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing");
-        Check.Near(b1 - 60f, h.Health(B1), "60 to the enemy on the left", 0.01f);
-        Check.Near(b2 - 60f, h.Health(B2), "and the one on the right: one swing cleaves", 0.01f);
+        h.Run(0.4f);
+        Check.Near(b1 - 77f, h.Health(B1), "77 to the enemy on the left", 0.01f);
+        Check.Near(b2 - 77f, h.Health(B2), "and the one on the right: one swing cleaves", 0.01f);
         Check.Near(a2, h.Health(A2), "the teammate in front is untouched");
         var swung = h.Last<MeleeSwungEvent>();
         Check.True(swung != null && swung.hitIds.Length == 2, "clients are told who the swing reached");
         Check.Equal(0, h.Of<ShotFiredEvent>().Count, "a swing is no shot");
 
-        Check.False(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swings faster than 0.75 s apart are refused");
-        for (int i = 0; i < 5; i++) { h.Run(0.8f); Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing " + (i + 2)); }
+        Check.False(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swings faster than 0.96 s apart are refused");
+        for (int i = 0; i < 5; i++) { h.Run(1f); Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing " + (i + 2)); }
         Check.Equal(1, h.Combat.Weapons.Weapons(A1).CurrentAmmo, "swings never spend the magazine");
         Check.False(h.Combat.Weapons.Weapons(A1).Reloading, "and never reload");
         Check.False(h.Combat.Apply(new ReloadCommand { playerId = A1 }).IsAccepted, "there is nothing to reload");
+    }
+
+    [Test]
+    static void TheBlowLandsWhenTheAxeGetsThere()
+    {
+        var h = Duel();
+        h.NoShield(B1);
+        h.Run(1f);
+        float before = h.Health(B1);
+        Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing");
+        Check.Near(0.36f, h.Last<MeleeStartedEvent>().seconds, "clients are told when it lands", 0.001f);
+        h.Run(0.25f);
+        Check.Near(before, h.Health(B1), "nothing while the axe is on its way");
+        h.Run(0.15f);
+        Check.Near(before - 77f, h.Health(B1), "77 when it gets there", 0.01f);
+
+        h.Run(1f);
+        before = h.Health(B1);
+        h.FireAt(A1, h.Eye(A1) + Ahead * 2f);
+        h.Run(0.1f);
+        h.Place(B1, 0f, 9f);
+        h.Run(0.4f);
+        Check.Near(before, h.Health(B1), "whoever got away in time is not hit", 0.01f);
+
+        h.Place(B1, 2.5f, 0f);
+        h.Run(1f);
+        before = h.Health(B1);
+        h.FireAt(A1, h.Eye(A1) + Ahead * 2f);
+        h.M(A1).yaw += 90f;
+        h.Run(0.4f);
+        Check.Near(before - 77f, h.Health(B1), "turning to the right takes the blow there", 0.01f);
+        h.M(A1).yaw -= 90f;
+
+        h.Place(B1, 0f, 2f);
+        h.Run(1f);
+        before = h.Health(B1);
+        h.FireAt(A1, h.Eye(A1) + Ahead * 2f);
+        h.Abilities.ApplyStatus(A1, AbilityLibrary.StunStatus, B1, 1f, 0.2f);
+        h.Run(0.5f);
+        Check.Near(before, h.Health(B1), "a stun stops the swing", 0.01f);
     }
 
     [Test]
@@ -88,7 +130,7 @@ static class WarchiefKitTests
         h.Place(B1, 2.5f, 0.3f);
         Check.Near(0f, Swing(h), "beside him, outside the 100 degree arc");
         h.Place(B1, 0f, 3.3f);
-        Check.Near(60f, Swing(h), "3.3 m ahead: the 3.2 m reach plus the body", 0.01f);
+        Check.Near(77f, Swing(h), "3.3 m ahead: the 3.2 m reach plus the body", 0.01f);
         h.Map.Wall(new Vec3(0f, 1f, 1.5f), new Vec3(4f, 3f, 0.2f));
         Check.Near(0f, Swing(h), "a wall in between stops the axe");
     }
@@ -103,7 +145,8 @@ static class WarchiefKitTests
         float before = h.Health(unit);
         h.Run(1f);
         Check.True(h.FireAt(A1, h.Eye(A1) + Ahead * 2f).IsAccepted, "swing");
-        Check.Near(before - 60f, h.Health(unit), "a minion in front takes the swing", 0.01f);
+        h.Run(0.4f);
+        Check.Near(before - 77f, h.Health(unit), "a minion in front takes the swing", 0.01f);
     }
 
     [Test]
@@ -179,12 +222,12 @@ static class WarchiefKitTests
     {
         var h = Duel();
         float plain = Swing(h);
-        Check.Near(60f, plain, "a plain swing", 0.01f);
+        Check.Near(77f, plain, "a plain swing", 0.01f);
         h.Unit(A1).health = 100f;
         Check.True(h.Use(A1, Rage, Ahead).IsAccepted, "Rage");
         h.Run(2f);
         Check.Near(130f, h.Health(A1), "15 health a second", 1f);
-        Check.Near(72f, Swing(h), "20% more damage", 0.01f);
+        Check.Near(92.4f, Swing(h), "20% more damage", 0.01f);
         h.Run(5f);
         Check.Near(plain, Swing(h), "gone after 6 seconds", 0.01f);
     }
@@ -195,14 +238,14 @@ static class WarchiefKitTests
     static void BruiserHitsHarderInRage()
     {
         var h = Duel(2f, "warchief_heavy_hands", "warchief_blood_up", "warchief_long_reach", "warchief_long_rage", "warchief_battle_hunger");
-        Check.Near(60f * 1.06f, Swing(h), "Heavy Hands", 0.01f);
+        Check.Near(77f * 1.06f, Swing(h), "Heavy Hands", 0.01f);
         h.Place(B1, 0f, 3.8f);
-        Check.Near(60f * 1.06f, Swing(h), "Long Reach: 3.8 m is in reach now", 0.01f);
+        Check.Near(77f * 1.06f, Swing(h), "Long Reach: 3.8 m is in reach now", 0.01f);
         h.Place(B1, 0f, 2f);
         h.Unit(A1).health = 100f;
         Check.True(h.Use(A1, Rage, Ahead).IsAccepted, "Rage");
         float hit = Swing(h);
-        Check.Near(60f * 1.06f * 1.3f, hit, "Blood Up: 30% more in Rage", 0.05f);
+        Check.Near(77f * 1.06f * 1.3f, hit, "Blood Up: 30% more in Rage", 0.05f);
         h.Run(6f);
         Check.True(h.Unit(A1).HasStatus("warchief_rage"), "Long Rage: still up after 7 seconds");
         h.Run(1.1f);
@@ -228,7 +271,7 @@ static class WarchiefKitTests
         Check.Near(0.15f, h.Stat(A1, StatIds.LifeSteal), "Blood Rage: 15% life steal in Rage", 0.001f);
         float healthBefore = h.Health(A1);
         float hit = Swing(h);
-        Check.Near(60f * 1.4f, hit, "Berserker: 40% more damage in Rage", 0.05f);
+        Check.Near(77f * 1.4f, hit, "Berserker: 40% more damage in Rage", 0.05f);
         Check.True(h.Health(A1) > healthBefore + 15f * 0.8f + hit * 0.14f, "the swing heals him on top of the regen");
     }
 

@@ -141,6 +141,35 @@ static class WeaponTests
     }
 
     [Test]
+    static void NobodyFiresWhileSprinting()
+    {
+        var h = Bare();
+        h.Arm(A1, "rifle");
+        CommandResult Go(bool sprint)
+        {
+            var m = h.M(A1);
+            return h.Combat.Apply(new MoveCommand { playerId = A1, position = m.position + new Vec3(0f, 0f, 0.05f), yaw = m.yaw, placement = m.placement, sprinting = sprint });
+        }
+        Check.True(Go(true).IsAccepted, "sprint");
+        h.Tick();
+        var shot = h.FireAt(A1, h.ChestOf(B1));
+        Check.False(shot.IsAccepted, "no shot at a sprint");
+        Check.Equal("sprinting", shot.reason, "and says why");
+        Check.Equal(Def("rifle").magazine, h.W(A1).CurrentAmmo, "no round is spent");
+        Check.True(h.Combat.Apply(new ReloadCommand { playerId = A1 }).reason.Contains("full"), "reloading is still up to the magazine");
+
+        Check.True(Go(false).IsAccepted, "slow to a walk");
+        Check.False(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "the weapon still has to come up");
+        h.Run(h.R.sprintRaiseSeconds);
+        Check.True(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "then it fires");
+
+        h.Arm(A1, "greataxe");
+        Go(true);
+        h.Tick();
+        Check.Equal("sprinting", h.FireAt(A1, h.ChestOf(B1)).reason, "a melee swing is an attack too");
+    }
+
+    [Test]
     static void MagazineSizeStat()
     {
         var rifle = Def("rifle");
@@ -432,11 +461,12 @@ static class WeaponTests
     static void LoadoutsFollowTheHero()
     {
         var h = new CombatHarness(toPlay: false);
-        Check.Equal("rifle,pistol", string.Join(",", h.W(A1).weapons), "the default loadout");
+        Check.Equal("rifle", string.Join(",", h.W(A1).weapons), "the default loadout");
         h.Match.Apply(new PickHeroCommand { playerId = A1, heroId = "bulwark" });
-        Check.Equal("shotgun,pistol", string.Join(",", h.W(A1).weapons), "the Bulwark carries a shotgun");
+        Check.Equal("shotgun", string.Join(",", h.W(A1).weapons), "the Bulwark carries only a shotgun");
         h.Match.Apply(new PickHeroCommand { playerId = B1, heroId = "mender" });
         Check.Equal("mender_sidearm", string.Join(",", h.W(B1).weapons), "the Mender only a healing sidearm");
+        foreach (var l in StarterWeapons.File().loadouts) Check.Equal(1, l.weapons.Length, "one weapon and no sidearm for '" + l.heroId + "'");
         Check.False(h.Combat.Weapons.SetLoadout(A1, new[] { "laser" }).IsAccepted, "unknown weapons are refused");
     }
 

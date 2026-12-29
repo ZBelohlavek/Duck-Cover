@@ -46,19 +46,74 @@ static class BoleteKitTests
     }
 
     [Test]
+    static void EachBombGrowsBackAndAFrenzyGrowsItFaster()
+    {
+        var h = Field("bolete_kindred_frenzy");
+        var w = h.Combat.Weapons.Library.Weapon("spore_bombs");
+        Check.True(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "a throw");
+        Check.True(h.Combat.Weapons.Weapons(A1).Reloading, "the next one starts to grow at once");
+        Check.False(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "and can't be thrown before it has grown");
+        h.Run(w.reloadSeconds + 0.1f);
+        Check.Equal(1, h.Combat.Weapons.Weapons(A1).CurrentAmmo, "one bomb in hand again");
+        float plain = h.Combat.Weapons.ReloadSeconds(A1, w);
+        Check.Near(w.reloadSeconds, plain, "the weapon's own time");
+        Check.True(h.UseAt(A1, Frenzy, A2).IsAccepted, "Kindred Frenzy: his own fire rate goes up");
+        Check.Near(1.25f, h.Stat(A1, StatIds.FireRate), "by a quarter");
+        Check.Near(plain / 1.25f, h.Combat.Weapons.ReloadSeconds(A1, w), "a faster fire rate grows it faster: it is the time between shots");
+        var rifle = h.Combat.Weapons.Library.Weapon("rifle");
+        Check.Near(rifle.reloadSeconds, h.Combat.Weapons.ReloadSeconds(A1, rifle), "a weapon with a real magazine reloads as before");
+    }
+
+    [Test]
+    static void TheArcShownEndsWhereTheBombLands()
+    {
+        // The path a player sees while holding a throw must end where the server's bomb goes off.
+        foreach (float up in new[] { -0.6f, -0.1f, 0f, 0.3f, 0.8f })
+        {
+            var h = Field();
+            var w = h.Combat.Weapons.Library.Weapon("spore_bombs");
+            Vec3 eye = h.Eye(A1);
+            Vec3 aim = new Vec3(0.2f, up, 1f).Normalized;
+            bool lands = ThrowArc.Trace(eye, w.ThrowDirection(aim) * w.projectileSpeed, w.projectileGravity, HeroHarness.Dt, h.R.projectileMaxSeconds,
+                (Vec3 from, Vec3 d, float length, out HitInfo hit) => h.Combat.World.RaycastFrom(A1, from, d, length, h.Match.State.tick, out hit), out var landing, out float seconds);
+            Check.True(h.Combat.Apply(new FireCommand { playerId = A1, tick = h.S.tick, weaponId = w.id, origin = eye, direction = aim }).IsAccepted, "thrown");
+            h.Run(h.R.projectileMaxSeconds + 0.2f);
+            var burst = h.Of<ProjectileExplodedEvent>().First();
+            Check.True(Vec3.Distance(burst.point, landing.point) < 0.02f, "aimed " + up + ": shown at " + landing.point + ", landed at " + burst.point);
+            if (lands) Check.True(Vec3.Distance(ThrowArc.At(eye, w.ThrowDirection(aim) * w.projectileSpeed, w.projectileGravity, seconds), landing.point) < 0.05f, "and the drawn curve goes through it");
+        }
+    }
+
+    [Test]
     static void SporeBombsAreLobbedAndBurstOnEnemiesOnly()
     {
         var h = Field();
         var w = h.Combat.Weapons.Library.Weapon("spore_bombs");
         Check.Equal(WeaponKind.Projectile, w.kind, "a thrown projectile");
         Check.True(w.projectileGravity > 0f, "that falls");
+        // Hang time: thrown level it climbs first, and stays up for about a second before it lands.
+        var level = w.ThrowDirection(new Vec3(0f, 0f, 1f));
+        float climb = level.y * w.projectileSpeed;
+        Check.True(climb > 0f, "that leaves above the crosshair");
+        float seconds = (climb + (float)System.Math.Sqrt(climb * climb + 2f * w.projectileGravity * 1.6f)) / w.projectileGravity;
+        Check.True(seconds > 0.8f && seconds < 1.2f, "and hangs in the air for most of a second, not " + seconds);
+        Check.True(w.Reach > 30f, "and still reaches 30 m");
+        // Up close it still goes where the crosshair is: aimed at a chest 5 m away, it doesn't clear the head.
+        float over = 5f * level.y / level.z - 0.5f * w.projectileGravity * (float)System.Math.Pow(5f / (level.z * w.projectileSpeed), 2);
+        Check.True(over < 0.45f, "and doesn't sail over someone 5 m away: " + over);
+        Check.Near(1f, w.ThrowDirection(new Vec3(0f, 1f, 0f)).y, "straight up stays straight up");
         // Area damage stays below single-target damage: a bomb's best (direct hit plus burst) is less a second than Mender's sidearm.
         var sidearm = h.Combat.Weapons.Library.Weapon("mender_sidearm");
-        float Sustained(WeaponDef x, float perShot) => perShot * x.magazine / (x.magazine * x.fireInterval + x.reloadSeconds);
+        // The reload starts on the last shot, so a load takes one interval less than it has shots, plus the reload.
+        float Sustained(WeaponDef x, float perShot) => perShot * x.magazine / ((x.magazine - 1) * x.fireInterval + x.reloadSeconds);
         Check.True((w.damage + w.splashDamage) / w.fireInterval < sidearm.damage / sidearm.fireInterval, "bombs hit less hard a second than Mender's sidearm");
         Check.True(Sustained(w, w.damage + w.splashDamage) < Sustained(sidearm, sidearm.damage), "with reloads too");
+        // One bomb a load, grown again in the time that keeps his damage where six bombs and a 2 s reload had it (38 a second).
+        Check.Equal(1, w.magazine, "one bomb at a time");
+        Check.True(Sustained(w, w.damage + w.splashDamage) > 36f && Sustained(w, w.damage + w.splashDamage) < 41f, "about 39 damage a second");
+        Check.True(w.Thrown, "aimed by holding fire");
         var aim = w.AimAt(h.Eye(A1), h.ChestOf(B1));
-        Check.True(aim.y > (h.ChestOf(B1) - h.Eye(A1)).Normalized.y + 0.01f, "so it is thrown above the line to the target");
+        Check.True(w.ThrowDirection(aim).y > (h.ChestOf(B1) - h.Eye(A1)).Normalized.y + 0.01f, "so it is thrown above the line to the target");
 
         // A second enemy 1.5 m beside the first, and a teammate beside him too.
         h.Place(B2, 1.5f, 12f);

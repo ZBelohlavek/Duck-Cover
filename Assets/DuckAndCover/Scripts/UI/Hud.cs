@@ -513,7 +513,7 @@ namespace DuckAndCover.UI
             int cells = mag <= 40 ? mag : 20;
             var g = ammoRow;
             g.Clear();
-            if (local.NoAmmo) { g.Commit(); return; } // a swing or endless darts spend nothing: no ammo bar
+            if (local.NoAmmo) { g.Commit(); return; } // a swing or an endless weapon spends nothing: no ammo bar
             g.SegmentedBar(1884f - 300f, 164f, 300f, 14f, 3f, cells, cells > 24 ? 2f : 3f, (float)local.Ammo / mag,
                            local.HealRounds ? UITheme.Health : local.Ammo * 4 <= mag ? UITheme.Warning : UITheme.Visor, UITheme.VisorFaint, true);
             g.Commit();

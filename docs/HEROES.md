@@ -124,8 +124,9 @@ Health 275. Weapon: Greataxe, melee only (no gun). A bruiser who closes the gap 
 while his axe works. Gashrak is a working name.
 
 - **Left mouse: Greataxe.** A swing hits every enemy (heroes and minions) within 3.2 m in a 100 degree arc in front of
-  him for 60, once every 0.75 s. No ammo and no reload. Walls and enemy shields stop it; a shield or drone straight ahead
-  takes the hit instead.
+  him for 77, once every 0.96 s. The blow lands 0.36 s after the click, when the axe gets there, where he stands and
+  looks by then; a stun first stops it. No ammo and no reload. Walls and enemy shields stop it; a shield or drone
+  straight ahead takes the hit instead.
 - **E: War Leap.** Leap up to 12 m to where you aim (onto the floor below it, so aiming at a wall or the sky still lands).
   Where he lands, 0.8 s later, enemies within 3.5 m take 30 damage and are knocked up: thrown into the air and stunned for
   0.75 seconds. Cooldown 14 s.
@@ -156,7 +157,7 @@ harmful effect.
 
 ## Skulk (striker)
 
-Health 200. Weapon: Scrap Rifle, his only gun (automatic, 22 damage a round, 20 rounds). A goblin jungler: fast in the
+Health 200. Weapon: Speargun (quick short bolts: automatic, 22 damage a bolt, 20 bolts). A goblin jungler: fast in the
 jungle, fed by camp kills, and finishing enemies up close with a knife that gets sharper with every kill.
 
 - **E: Shrapnel Charge.** Toss a charge up to 8 m ahead. After 0.6 seconds it bursts, dealing 40 damage to each enemy within 3 m. Cooldown 14 s.
@@ -194,11 +195,13 @@ enemies take more damage, and notches worth more.
 Health 200. Weapon: Spore bombs. A fungal healer: he lobs spore bombs, grows mushrooms that heal his team, rots the
 enemy and grows a frenzy mushroom out of a teammate.
 
-- **Primary: Spore bombs.** Lob a spotted spore bomb in an arc (it falls, so aim above far targets). It bursts where it
-  lands: 10 damage on a direct hit plus a 25 damage burst that reaches 2.5 m (down to 40% at the edge). Six bombs a
-  load, one every 0.7 s, 2 s to reload. Bombs never hurt or heal teammates. Because a burst can catch several enemies,
-  one bomb does less damage a second than Mender's sidearm does to one target: at most 50 a second on direct hits
-  (34 counting reloads) against the sidearm's 94 (63).
+- **Primary: Spore bombs.** Throw a spotted spore bomb like a grenade. It leaves 8 degrees above the crosshair at 18 m/s and
+  hangs in the air: it stays close to the crosshair out to 10 m, and thrown level it lands about 15 m away after 0.9 s. Aim higher for far targets; over level ground
+  it reaches about 33 m. It bursts where it lands: 10 damage on a direct hit plus a 25 damage burst that reaches 2.5 m (down to 40% at the edge). He has one
+  bomb at a time: the next grows out of his palm in 0.9 s, faster with a higher fire rate. Hold fire to aim, with his left hand as a guide and the arc and
+  landing spot shown, and let go to throw; a quick tap throws straight away. Bombs never hurt or heal teammates. Because a burst can catch several enemies,
+  one bomb does less damage a second than Mender's sidearm does to one target: at most 39 a second on direct hits
+  against the sidearm's 94 (63 counting reloads).
 - **E: Bloom Cap.** Plant a healing mushroom where you aim. For 6 seconds, you and teammates within 3.5 m of it heal 18
   health a second, and keep healing for a second after stepping out. Cooldown 14 s.
 - **F: Rot Spore.** Throw a rotten spore pod where you aim. It bursts a second later: enemies within 3.5 m are poisoned
@@ -231,12 +234,13 @@ object's pulse, which reaches the owner only while they stand in it (Heart of th
 `splashRadius` stat. Bots and tests aim lobbed weapons on their arc with `WeaponDef.AimAt`.
 ## Nocturne, the vampire lord (striker)
 
-Health 250. Weapon: Blood Darts, thrown from his hands (no gun). A brawler who drains what he hits: he grabs a foe,
+Health 250. Weapon: Blood Darts, shot from a ball of blood he holds in one hand (no gun). A brawler who drains what he hits: he grabs a foe,
 steals their health and sweeps through a crowd to heal. Nocturne is a working name.
 
-- **Left mouse: Blood Darts.** Each chop of a hand throws one red dart: 28 damage, four throws a second. Darts fly fast
-  (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. No ammo
-  and no reload: the throwing rhythm is the only limit.
+- **Left mouse: Blood Darts.** The ball of blood in his right hand shoots red darts: 28 damage, four a second. Darts fly fast
+  (75 m/s) and straight, so they can be seen and dodged, and a dart counts where it strikes: 1.75x to the head. Sixteen
+  darts a load, then 1.6 s to reload: he crushes the ball in his fist and a new one swells in his palm. That
+  is 112 damage a second while shooting and 80 counting reloads.
 - **E: Grasping Claw.** A huge claw lunges up to 6 m where you aim and seizes the enemy nearest that spot (within 1.5 m):
   45 damage, a 2 m pull toward him, and he steals 30 of their max health for 30 seconds (they lose it; he gains it, and
   the health with it). Each grab refreshes the steal and adds to it, up to 3 times (90). A miss steals nothing. The
@@ -259,7 +263,7 @@ with the darts, and an execute on the grab.
 |---|---|---|
 | 2 trait | **Thick Blood**: +25 max health. | **Keen Eye**: Your head hits deal 10% more damage. |
 | 4 talent | **Deep Siphon**: Crimson Sweep heals you for 60% of its damage instead of 40%. | **Long Flight**: Bat Swarm flies 3 m further. |
-| 6 trait | **Thirst**: Heal for 8% of the damage your darts deal. | **Quick Hands**: You throw darts 8% faster. |
+| 6 trait | **Thirst**: Heal for 8% of the damage your darts deal. | **Quick Hands**: You shoot darts 8% faster. |
 | 8 ultimate | **Wide Sweep**: Crimson Sweep reaches 1.5 m further and sweeps 180 degrees instead of 120. | **Quick Sweep**: Crimson Sweep recovers 3 seconds sooner. |
 | 10 passive | **Blood Bank**: Healing you receive is 10% stronger. | **Night Runner**: Move 8% faster. |
 | 12 talent | **Greedy Grasp**: Grasping Claw steals 45 max health a grab instead of 30. | **Twin Flight**: Bat Swarm holds two charges. |
@@ -281,7 +285,7 @@ as `Tests/CoreSim/Tests/WaveKitTests.cs` checks it:
   Bloom Cap heals his own minions.
 - **Gashrak** cleaves: every swing hits every minion in front of him, so he clears a wave fastest of all from up
   close, but has to walk into it to do so.
-- **Skulk** clears with the Scrap Rifle and Shrapnel Charge, and every minion his knife finishes notches it for the match.
+- **Skulk** clears with the Speargun and Shrapnel Charge, and every minion his knife finishes notches it for the match.
 - **Gashrak** cleaves: every swing hits every minion in front of him, so he clears a wave fastest of all from up
   close, but has to walk into it to do so.
 - **Rigger** slips past a lane: minions and Bastions don't shoot him while he is cloaked, so he can get behind a wave

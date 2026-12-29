@@ -4,7 +4,7 @@ using DuckAndCover.Core;
 using static HeroHarness;
 
 /// <summary>
-/// Skulk, the goblin jungler: his Scrap Rifle, Shrapnel Charge (E), the Jungle Stalker passive (in F's
+/// Skulk, the goblin jungler: his Speargun, Shrapnel Charge (E), the Jungle Stalker passive (in F's
 /// place: faster in the jungle, rewards for finishing camp creatures) and Serrated Knife (X), whose kills
 /// add notches for the match. His two paths: Jungle (left) and Headhunter (right). Also the rules he
 /// brings for everyone: the jungle condition, the arc shape and kill rewards.
@@ -73,7 +73,7 @@ static class SkulkKitTests
         var unit = h.Unit(A1);
         Check.Equal("skulk_shrapnel,skulk_knife", string.Join(",", unit.slots.Select(s => s.abilityId)), "E and X in the slots");
         Check.Equal("skulk_jungle_stalker", unit.passiveId, "Jungle Stalker is his base passive");
-        Check.Equal("scrap_rifle", h.Combat.Weapons.Weapons(A1).weapons[0], "the Scrap Rifle in hand");
+        Check.Equal("scrap_rifle", h.Combat.Weapons.Weapons(A1).weapons[0], "the Speargun in hand");
         Check.Equal(1, h.Combat.Weapons.Weapons(A1).weapons.Length, "and no other gun");
         Check.True(h.Abilities.AbilityIn(A1, Knife).cooldown > 0f, "the knife runs on a cooldown");
         Check.Equal(AbilityKeys.E, AbilityKeys.ForSlot(Shrapnel, 2, true), "E is Shrapnel Charge");

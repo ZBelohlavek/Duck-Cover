@@ -12,7 +12,7 @@ namespace DuckAndCover.Game
     /// requests: this draws the tracer at once, and the server decides what was hit.
     ///
     /// Keys: WASD move, mouse look, Shift sprint, Ctrl or C crouch, Space jump (vaults a low wall
-    /// when facing one), left mouse fire, R reload, 1/2 or the wheel or Q switch weapon,
+    /// when facing one), left mouse fire (hold to aim a thrown weapon, let go to throw), R reload, 1/2 or the wheel or Q switch weapon,
     /// E, F and X the hero's three abilities, hold Z or V to take the left or right upgrade
     /// on offer (a stand-in until the level-up prompt, WP12), Esc frees the mouse.
     ///
@@ -28,6 +28,12 @@ namespace DuckAndCover.Game
         public bool scripted;
         /// <summary>The screenshot run moves the camera itself (to look at the scene from outside).</summary>
         public bool freeCamera;
+        /// <summary>The screenshot run holds the weapon as in a sprint.</summary>
+        public bool poseSprint;
+        /// <summary>The screenshot run holds a throw.</summary>
+        public bool poseAim;
+        /// <summary>The screenshot run looks through the weapon's sight.</summary>
+        public bool poseSight;
 
         // ---- What the HUD reads ----
         public bool Active { get; private set; }
@@ -40,7 +46,7 @@ namespace DuckAndCover.Game
         public int Magazine { get; private set; }
         /// <summary>The weapon in hand is a melee weapon: no ammo to show, nothing to reload.</summary>
         public bool Melee { get; private set; }
-        /// <summary>The weapon in hand spends no ammo (a melee weapon, or endless thrown darts): no ammo to show, nothing to reload.</summary>
+        /// <summary>The weapon in hand spends no ammo (a melee weapon, or an endless one): no ammo to show, nothing to reload.</summary>
         public bool NoAmmo { get; private set; }
         public string WeaponName { get; private set; } = "";
         public bool Reloading { get; private set; }
@@ -50,6 +56,15 @@ namespace DuckAndCover.Game
         public float LastHitAt { get; private set; } = -10f;
         public bool LastHitWasHead { get; private set; }
         public bool LastHitEliminated { get; private set; }
+        /// <summary>Fire is held on a weapon that is thrown by hand: the free hand points and the arc shows.</summary>
+        public bool Aiming { get; private set; }
+        const float PathWithoutFocus = 0.72f;
+        /// <summary>How clearly the path of a throw shows: 0 = not at all. Holding fire shows it, and the right mouse button alone does too, or brightens it.</summary>
+        public float ThrowPath { get; private set; }
+        /// <summary>The weapon being aimed (while <see cref="ThrowPath"/> is above 0).</summary>
+        public WeaponDef Aimed { get; private set; }
+        /// <summary>Where the player looks and throws from.</summary>
+        public Vec3 Eye => (transform.position + Vector3.up * eyeHeight).ToVec3();
         public float Yaw => yaw;
         public float Pitch => pitch;
         /// <summary>The upgrade key being held (0 left, 1 right, -1 none) and how far along the hold is, 0..1.</summary>
@@ -60,7 +75,8 @@ namespace DuckAndCover.Game
         public const float ChoiceHoldSeconds = 0.35f;
 
         CharacterController controller;
-        Transform viewModel;
+        WeaponView weaponView;
+        bool wasReloading;
         CombatView view;
         SessionClient client;
         Ruleset rules;
@@ -90,6 +106,18 @@ namespace DuckAndCover.Game
         int shotsSent;
         int shotBaseline = -1;
         float switchBlockUntil;
+        /// <summary>After a shot the legs stay at a walk this long, so clicking with Shift held doesn't bob the weapon up and down.</summary>
+        const float AfterShotSeconds = 0.35f;
+        /// <summary>When the weapon is up again after a sprint, and whether a click is waiting for it.</summary>
+        float weaponUpAt;
+        bool shotWaiting;
+        /// <summary>Fire went down on this weapon and has not been let go, so letting go throws.</summary>
+        bool throwHeld;
+        float noSprintUntil;
+        /// <summary>How far the sight is up, at an even pace (0..1). <see cref="AimView.Fraction"/> is the eased one that is drawn.</summary>
+        float sight;
+        /// <summary>The camera's field of view from the hip, kept while it is zoomed. 0 = not zoomed.</summary>
+        float hipFieldOfView;
         int wantedSlot = -1;
 
         public static LocalPlayer Create(CombatView view)
@@ -112,7 +140,7 @@ namespace DuckAndCover.Game
         {
             Bind(null);
             ReleaseCursor();
-            if (viewModel != null) Destroy(viewModel.gameObject);
+            if (weaponView != null) Destroy(weaponView.gameObject);
             if (Instance == this) Instance = null;
         }
 
@@ -185,6 +213,7 @@ namespace DuckAndCover.Game
             pushVelocity = moves ? dir.normalized * (pushed.distance / seconds) : Vector3.zero;
             pushLeft = seconds;
             pushLifting = pushed.lift > 0f;
+            if (pushed.mode == PushDirections.Leap && weaponView != null) weaponView.Leap(seconds);
             if (pushLifting) velocity.y = Mathf.Sqrt(2f * rules.gravity * pushed.lift);
             vaultTime = -1f;
         }
@@ -196,13 +225,18 @@ namespace DuckAndCover.Game
             if (Active == on) return;
             Active = on;
             controller.enabled = on;
-            if (viewModel != null) viewModel.gameObject.SetActive(on && !freeCamera);
+            if (weaponView != null) weaponView.gameObject.SetActive(on && !freeCamera);
             if (!on)
             {
                 ReleaseCursor();
                 Crouched = false;
                 Sprinting = false;
+                shotWaiting = false;
+                throwHeld = false;
+                Aiming = false;
+                ThrowPath = 0f;
                 vaultTime = -1f;
+                LowerSight();
             }
         }
 
@@ -231,13 +265,20 @@ namespace DuckAndCover.Game
             bool held = unit != null && (unit.HasStatus(AbilityLibrary.StunStatus) || unit.HasStatus(AbilityLibrary.RootStatus));
             float speedScale = held ? 0f : unit == null ? 1f : Mathf.Max(rules.minMoveSpeed, unit.stats.Get(StatIds.MoveSpeed));
 
+            Sight(mouse, focused, held);
             Look(mouse, focused);
             Move(keyboard, focused, speedScale);
             PlaceCamera();
             Report();
             bool stunned = unit != null && unit.HasStatus(AbilityLibrary.StunStatus);
             fireRate = unit == null ? 1f : Mathf.Max(0.1f, unit.stats.Get(StatIds.FireRate));
-            Weapons(keyboard, mouse, focused, snapshot.Weapons(me.id), stunned || WeaponHeldBack(unit));
+            bool shieldUp = WeaponHeldBack(unit);
+            if (weaponView != null) weaponView.Guard(shieldUp);
+            Aiming = false;
+            ThrowPath = 0f;
+            Weapons(keyboard, mouse, focused, snapshot.Weapons(me.id), stunned || shieldUp);
+            if (!Aiming && !shotWaiting) throwHeld = throwHeld && TriggerHeld() && !stunned;
+            if (weaponView != null) weaponView.Aim(Aiming);
             Abilities(keyboard, focused, unit);
             Choices(keyboard, focused, snapshot, me);
         }
@@ -373,8 +414,10 @@ namespace DuckAndCover.Game
         {
             if (!focused || mouse == null || scripted) return;
             Vector2 delta = mouse.delta.ReadValue();
-            yaw = Mathf.Repeat(yaw + delta.x * mouseSensitivity, 360f);
-            pitch = Mathf.Clamp(pitch - delta.y * mouseSensitivity, -89f, 89f);
+            // Slower by as much as the view is closer, so a hand's move crosses the same stretch of screen.
+            float turn = mouseSensitivity / Magnification;
+            yaw = Mathf.Repeat(yaw + delta.x * turn, 360f);
+            pitch = Mathf.Clamp(pitch - delta.y * turn, -89f, 89f);
         }
 
         void Move(Keyboard keyboard, bool focused, float speedScale)
@@ -385,7 +428,7 @@ namespace DuckAndCover.Game
             {
                 input.forward = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
                 input.right = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
-                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag;
+                input.sprint = keyboard.leftShiftKey.isPressed && !CarryingFlag && !TriggerHeld() && !shotWaiting && !SightWanted(Mouse.current) && Time.time >= noSprintUntil;
                 input.crouch = keyboard.leftCtrlKey.isPressed || keyboard.cKey.isPressed;
                 input.jump = keyboard.spaceKey.wasPressedThisFrame;
             }
@@ -438,7 +481,10 @@ namespace DuckAndCover.Game
 
             bool grounded = controller.isGrounded;
             velocity = MoveMath.Step(rules, velocity.ToVec3(), input, grounded, speedScale, dt).ToVector3();
+            bool wasSprinting = Sprinting;
             Sprinting = grounded && MoveMath.IsSprinting(rules, input) && speedScale > 0f;
+            if (Sprinting) weaponUpAt = Time.time + rules.sprintRaiseSeconds;
+            else if (wasSprinting) sendTimer = 0f; // tell the server at once, so the first shot isn't refused
             var flags = controller.Move(velocity * dt);
             if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f;
             TryLaunch();
@@ -518,33 +564,107 @@ namespace DuckAndCover.Game
         {
             var cam = Camera.main;
             if (cam == null) return;
-            if (viewModel == null) viewModel = BuildViewModel(cam.transform);
-            if (viewModel.gameObject.activeSelf == freeCamera) viewModel.gameObject.SetActive(!freeCamera);
-            if (freeCamera) return;
+            if (weaponView == null) weaponView = WeaponView.Create(cam.transform);
+            if (weaponView.gameObject.activeSelf == freeCamera) weaponView.gameObject.SetActive(!freeCamera);
+            if (freeCamera)
+            {
+                LowerSight();
+                return;
+            }
+            Zoom(cam);
             cam.transform.SetPositionAndRotation(transform.position + Vector3.up * eyeHeight, Quaternion.Euler(pitch, yaw, 0f));
         }
 
-        static Transform BuildViewModel(Transform camera)
+        // ---- Looking through the sight ----
+
+        /// <summary>The right mouse button is down on a weapon with a sight. Like firing, that ends a sprint.</summary>
+        bool SightWanted(Mouse mouse)
         {
-            var root = new GameObject("ViewModel").transform;
-            root.SetParent(camera, false);
-            root.localPosition = new Vector3(0.22f, -0.2f, 0.45f);
-            var dark = new Color(0.10f, 0.11f, 0.13f);
-            Paint.Block(root, "Barrel", new Vector3(0f, 0.03f, 0.18f), new Vector3(0.05f, 0.05f, 0.5f), dark, false);
-            Paint.Block(root, "Body", new Vector3(0f, 0f, -0.05f), new Vector3(0.07f, 0.11f, 0.32f), new Color(0.93f, 0.78f, 0.25f), false);
-            Paint.Block(root, "Grip", new Vector3(0f, -0.1f, -0.12f), new Vector3(0.05f, 0.14f, 0.07f), dark, false);
-            return root;
+            return weaponView != null && weaponView.HasSight && (poseSight || !scripted && mouse != null && mouse.rightButton.isPressed);
         }
 
-        /// <summary>Where shots leave from on screen: the end of the gun in the player's hands.</summary>
+        /// <summary>
+        /// Raise or lower the sight. It only changes what the player sees and how fast the mouse turns: shots,
+        /// spread and walking stay as they are. Reloading and sprinting lower it, and it comes back by itself after.
+        /// </summary>
+        void Sight(Mouse mouse, bool focused, bool stunned)
+        {
+            if (weaponView == null || !weaponView.HasSight)
+            {
+                LowerSight();
+                return;
+            }
+            bool up = (focused || poseSight) && SightWanted(mouse) && !Sprinting && !Reloading && !stunned;
+            WeaponAim aim = weaponView.Look.aim;
+            sight = Mathf.MoveTowards(sight, up ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, up ? aim.enter : aim.exit));
+            AimView.Fraction = Mathf.SmoothStep(0f, 1f, sight);
+        }
+
+        void LowerSight()
+        {
+            sight = 0f;
+            AimView.Fraction = 0f;
+            var cam = Camera.main;
+            if (cam != null) Zoom(cam);
+        }
+
+        /// <summary>How much closer the world looks right now: 1 from the hip.</summary>
+        float Magnification => AimView.Fraction <= 0f || weaponView == null || weaponView.Look == null ? 1f : Mathf.Lerp(1f, weaponView.Look.aim.zoom, AimView.Fraction);
+
+        void Zoom(Camera cam)
+        {
+            float closer = Magnification;
+            if (closer <= 1f)
+            {
+                if (hipFieldOfView > 0f) cam.fieldOfView = hipFieldOfView;
+                hipFieldOfView = 0f;
+                return;
+            }
+            if (hipFieldOfView <= 0f) hipFieldOfView = cam.fieldOfView;
+            cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(hipFieldOfView * 0.5f * Mathf.Deg2Rad) / closer) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Where shots leave from on screen: the end of the weapon in the player's hands.</summary>
         public Vector3 Muzzle
         {
             get
             {
-                var cam = Camera.main;
-                if (viewModel != null) return viewModel.TransformPoint(new Vector3(0f, 0.03f, 0.45f));
-                return cam != null ? cam.transform.position : transform.position;
+                if (weaponView != null && weaponView.gameObject.activeSelf) return weaponView.Muzzle;
+                return transform.position + Vector3.up * eyeHeight;
             }
+        }
+
+        /// <summary>Move the arms and draw the blade's streak. CombatView calls it once the camera is in place.</summary>
+        public void DrawWeapon(Camera cam, WeaponFx fx)
+        {
+            if (!Active || freeCamera || weaponView == null || weaponView.Look == null) return;
+            float speed = controller.isGrounded ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
+            weaponView.SwingOn = scripted || TriggerHeld();
+            weaponView.Tick(cam, yaw, pitch, speed, Sprinting || poseSprint, AimView.Fraction);
+            weaponView.DrawSweep(fx);
+        }
+
+        /// <summary>The player's swing just hit someone.</summary>
+        public void SwingStrikes()
+        {
+            if (weaponView != null && weaponView.gameObject.activeSelf) weaponView.Strike();
+        }
+
+        /// <summary>The flash at the end of the player's own weapon. It rides on the camera, so turning doesn't leave it behind.</summary>
+        public void DrawFlash(WeaponFx fx, WeaponLook look)
+        {
+            var cam = Camera.main;
+            if (cam == null || !Active || freeCamera || weaponView == null) return;
+            fx.EmitOnCamera(look.flash, cam.transform.InverseTransformPoint(Muzzle), weaponView.EffectScale * Mathf.Lerp(1f, look.aim.flash, AimView.Fraction));
+        }
+
+        void HoldWeapon(WeaponDef def, WeaponState state)
+        {
+            if (weaponView == null) return;
+            weaponView.Show(WeaponLooks.Current.ForWeapon(def.id));
+            if (state.Reloading && !wasReloading) weaponView.Reload(state.reloadLeft);
+            else if (!state.Reloading && wasReloading) weaponView.StopReload();
+            wasReloading = state.Reloading;
         }
 
         void Report()
@@ -574,6 +694,7 @@ namespace DuckAndCover.Game
             if (unacknowledged == 0) { shotBaseline = state.shotsFired; shotsSent = 0; }
             if (wantedSlot == state.current) wantedSlot = -1;
 
+            HoldWeapon(def, state);
             WeaponName = def.displayName;
             Magazine = state.CurrentMagazine > 0 ? state.CurrentMagazine : def.magazine;
             Reloading = state.Reloading;
@@ -582,6 +703,7 @@ namespace DuckAndCover.Game
             Melee = def.kind == WeaponKind.Melee;
             NoAmmo = def.NoAmmo();
             if (NoAmmo) { Ammo = Magazine; shotsSent = 0; } // a swing or an endless weapon spends nothing
+            if (poseAim || poseSight) HoldThrow(def, state, poseAim);
             if (!focused || scripted || stunned) return;
 
             int slot = SlotAsked(keyboard, mouse, state);
@@ -598,8 +720,59 @@ namespace DuckAndCover.Game
                 return;
             }
 
+            if (def.Thrown)
+            {
+                Throw(mouse, def, state);
+                return;
+            }
+
             bool trigger = mouse != null && (def.automatic ? mouse.leftButton.isPressed : mouse.leftButton.wasPressedThisFrame);
-            if (trigger) TryFire(def, state);
+            // A click made while the weapon is still coming up from a sprint fires as soon as it is up.
+            bool raising = Time.time < weaponUpAt;
+            if (trigger && raising) shotWaiting = true;
+            if ((trigger || shotWaiting) && !raising)
+            {
+                shotWaiting = false;
+                TryFire(def, state);
+            }
+        }
+
+        /// <summary>
+        /// A weapon thrown by hand: holding fire aims it, letting go throws it, and a quick tap throws straight away.
+        /// Holding through the regrow aims again as soon as the next one is in hand.
+        /// </summary>
+        void Throw(Mouse mouse, WeaponDef def, WeaponState state)
+        {
+            if (mouse == null) return;
+            if (mouse.leftButton.wasPressedThisFrame) throwHeld = true;
+            bool raising = Time.time < weaponUpAt;
+            if (throwHeld && !mouse.leftButton.isPressed)
+            {
+                throwHeld = false;
+                shotWaiting = true;
+            }
+            if (shotWaiting && !raising)
+            {
+                shotWaiting = false;
+                TryFire(def, state);
+                return;
+            }
+            HoldThrow(def, state, throwHeld);
+        }
+
+        void HoldThrow(WeaponDef def, WeaponState state, bool held)
+        {
+            bool ready = def.Thrown && CanFire(state);
+            Aiming = held && ready;
+            Aimed = def;
+            ThrowPath = !ready ? 0f : Mathf.Max(AimView.Fraction, Aiming ? PathWithoutFocus : 0f);
+        }
+
+        /// <summary>Holding fire ends a sprint, and keeps it ended.</summary>
+        bool TriggerHeld()
+        {
+            var mouse = Mouse.current;
+            return mouse != null && mouse.leftButton.isPressed;
         }
 
         static int SlotAsked(Keyboard keyboard, Mouse mouse, WeaponState state)
@@ -622,25 +795,37 @@ namespace DuckAndCover.Game
             return -1;
         }
 
-        bool TryFire(WeaponDef def, WeaponState state)
+        bool CanFire(WeaponState state)
         {
             if (Reloading || Ammo <= 0 || wantedSlot >= 0 || state.switchLeft > 0f) return false;
-            if (Time.time < nextFireAt || Time.time < switchBlockUntil) return false;
+            return Time.time >= nextFireAt && Time.time >= switchBlockUntil && !Sprinting && Time.time >= weaponUpAt;
+        }
+
+        bool TryFire(WeaponDef def, WeaponState state)
+        {
+            if (!CanFire(state)) return false;
             var cam = Camera.main;
             if (cam == null) return false;
             nextFireAt = Time.time + def.fireInterval / fireRate;
+            noSprintUntil = Time.time + AfterShotSeconds;
             if (!def.NoAmmo()) shotsSent++;
 
-            Vec3 origin = (transform.position + Vector3.up * eyeHeight).ToVec3();
+            Vec3 origin = Eye;
             Vec3 direction = MoveMath.AimDirection(yaw, pitch);
             // The tick this player is looking at: other players are drawn a little in the past.
             client.Send(new FireCommand { weaponId = def.id, origin = origin, direction = direction, tick = view != null ? view.RenderTick : 0 });
-            if (view != null && def.kind == WeaponKind.Hitscan) view.DrawOwnShot(def, origin, direction, Muzzle);
-            if (view != null && def.kind == WeaponKind.Melee) view.DrawSwing(client.PlayerId, def.range, def.arcDegrees, origin, direction);
+            if (weaponView != null) weaponView.Fire(def.fireInterval / fireRate);
+            if (view != null && def.kind == WeaponKind.Hitscan) view.DrawOwnShot(def, origin, direction, HealRounds);
             return true;
         }
 
         // ---- For the screenshot run, which has no keyboard or mouse ----
+
+        /// <summary>Only the arms' part of a leap.</summary>
+        public void PoseLeap(float seconds)
+        {
+            if (weaponView != null) weaponView.Leap(seconds);
+        }
 
         public void LookAt(float newYaw, float newPitch)
         {

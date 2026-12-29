@@ -7,7 +7,7 @@ using static HeroHarness;
 /// The vampire lord (Nocturne): Blood Darts thrown from his hands (no ammo, no reload), Grasping Claw (a
 /// grab that steals max health), Bat Swarm (an untouchable dash) and Crimson Sweep (a life-stealing sweep
 /// that hits everyone in front), and his two paths, Blood Tyrant (left) and Nightstalker (right). Also the
-/// new pieces they rest on: endless weapons, projectile head hits, the headDamage stat, the invulnerable
+/// new pieces they rest on: projectile head hits, the headDamage stat, the invulnerable
 /// status flag, arc sweeps, effect life steal, minTargets, pulls toward the caster and the execute effect.
 /// </summary>
 static class VampireKitTests
@@ -52,14 +52,15 @@ static class VampireKitTests
         Check.Equal("blood_darts", string.Join(",", h.Combat.Weapons.Weapons(A1).weapons), "his darts and nothing else: no gun");
         var darts = h.Combat.Weapons.Library.Weapon("blood_darts");
         Check.Equal(WeaponKind.Projectile, darts.kind, "darts fly");
-        Check.True(darts.NoAmmo(), "and spend no ammo");
+        Check.Equal(16, darts.magazine, "sixteen to a load");
+        Check.Near(1.6f, darts.reloadSeconds, "and 1.6 s to cover his hands in blood again");
         Check.Near(16f, h.Abilities.AbilityIn(A1, Sweep).cooldown, "Crimson Sweep runs on a plain 16 s cooldown");
         Check.Near(250f, h.Health(A1), "250 health");
         Check.True(h.Use(A1, Sweep, Ahead).IsAccepted, "and works at level 1");
     }
 
     [Test]
-    static void DartsFlyNeverReloadAndHitHarderInTheHead()
+    static void DartsFlyReloadAndHitHarderInTheHead()
     {
         var h = Duel(15f);
         float body = Dart(h, h.ChestOf(B1));
@@ -67,18 +68,20 @@ static class VampireKitTests
         Check.Equal(1, h.Of<ProjectileLaunchedEvent>().Count, "a dart is a projectile");
         Check.Near(28f * 1.75f, Dart(h, Head(h, B1)), "1.75x to the head: a dart counts where it strikes", 0.01f);
 
+        h.Run(0.25f);
+        Check.True(h.Combat.Apply(new ReloadCommand { playerId = A1 }).IsAccepted, "he can reload early");
+        h.Run(1.7f);
         h.Forget();
-        int thrown = 0;
-        for (int i = 0; i < 60; i++)
+        for (int i = 0; i < 16; i++)
         {
+            Check.True(h.FireAt(A1, h.ChestOf(B1) + Vec3.Up * 30f).IsAccepted, "dart " + (i + 1) + " of 16");
+            if (i == 0) Check.False(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "shots faster than the rate are refused");
             h.Run(0.25f);
-            if (h.FireAt(A1, h.ChestOf(B1) + Vec3.Up * 30f).IsAccepted) thrown++;
         }
-        Check.Equal(60, thrown, "60 throws in a row, one every quarter second");
-        Check.Equal(0, h.Of<ReloadStartedEvent>().Count, "and never a reload");
-        Check.False(h.Combat.Weapons.Weapons(A1).Reloading, "nothing to wait for");
-        Check.False(h.Combat.Apply(new ReloadCommand { playerId = A1 }).IsAccepted, "there is nothing to reload");
-        Check.False(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "throws faster than the rate are refused");
+        Check.False(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "then his hands are dry");
+        Check.Equal(1, h.Of<ReloadStartedEvent>().Count, "and he reloads");
+        h.Run(1.7f);
+        Check.True(h.FireAt(A1, h.ChestOf(B1)).IsAccepted, "and shoots again");
     }
 
     [Test]

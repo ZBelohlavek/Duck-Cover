@@ -23,24 +23,52 @@ namespace DuckAndCover.Game
             public bool hasPose;
         }
 
+        /// <summary>A projectile the server is flying: a thrown bomb (a model) or a dart (a streak).</summary>
         sealed class Flying
         {
             public GameObject go;
+            public WeaponLook look;
+            public Vector3 position;
             public Vector3 velocity;
             public float gravity;
+            /// <summary>From the real path to the hand that threw it; shrinks to nothing over the first moments.</summary>
+            public Vector3 fromHand;
+            public float age;
+
+            public Vector3 Drawn => position + fromHand * Mathf.Clamp01(1f - age / JoinPathSeconds);
         }
 
-        static readonly Color TracerColor = new Color(1f, 0.92f, 0.55f);
-        static readonly Color BlastColor = new Color(1f, 0.55f, 0.15f);
-        /// <summary>Projectiles with no splash (the vampire's Blood Darts): small and blood red.</summary>
-        static readonly Color DartColor = new Color(0.95f, 0.08f, 0.16f);
+        /// <summary>A spear bolt on its way to where the shot landed, then stuck there for a moment. Looks only.</summary>
+        sealed class Bolt
+        {
+            public GameObject go;
+            public WeaponLook look;
+            public Vector3 from, to;
+            public float age;
+            public bool sticks;
+        }
+
+        sealed class Swing
+        {
+            public Vector3 center, forward;
+            public float reach, halfArc, age, side;
+            public WeaponLook look;
+        }
+
+        const float JoinPathSeconds = 0.25f;
+        const float SwingSeconds = 0.16f;
+        const float SwingFadeSeconds = 0.12f;
+        const float BombTurnsPerSecond = 1.2f;
 
         readonly Dictionary<int, Body> bodies = new Dictionary<int, Body>();
         readonly Dictionary<int, Flying> projectiles = new Dictionary<int, Flying>();
         readonly List<int> scratch = new List<int>();
         SessionClient client;
         LocalPlayer local;
+        readonly List<Bolt> bolts = new List<Bolt>();
+        readonly List<Swing> swings = new List<Swing>();
         Transform effects;
+        WeaponFx fx;
 
         int fromTick, toTick;
         float arrivedAt, interval = 0.1f;
@@ -74,6 +102,7 @@ namespace DuckAndCover.Game
             Instance = this;
             effects = new GameObject("Effects").transform;
             effects.SetParent(transform, false);
+            fx = WeaponFx.Create(transform);
             local = LocalPlayer.Create(this);
             local.transform.SetParent(transform, false);
             gameObject.AddComponent<AbilityView>(); // what abilities do (WP11)
@@ -100,6 +129,10 @@ namespace DuckAndCover.Game
             bodies.Clear();
             foreach (var p in projectiles.Values) if (p.go != null) Destroy(p.go);
             projectiles.Clear();
+            foreach (var bolt in bolts) if (bolt.go != null) Destroy(bolt.go);
+            bolts.Clear();
+            swings.Clear();
+            fx.Clear();
             fromTick = toTick = 0;
             if (client != null)
             {
@@ -139,23 +172,77 @@ namespace DuckAndCover.Game
                 if (b.view.gameObject.activeSelf != show) b.view.gameObject.SetActive(show);
                 if (!show) continue;
                 b.view.Pose(feet, Mathf.LerpAngle(b.yawFrom, b.yawTo, k), b.crouched);
+                var held = snapshot.Weapons(pair.Key);
+                b.view.Weapon.Show(LookOf(held == null ? "" : held.CurrentId, pair.Key));
+                var motion = snapshot.Motion(pair.Key);
+                b.view.Weapon.Tick(held != null && held.Reloading, motion != null && motion.sprinting);
                 float max = unit == null ? 1f : Mathf.Max(1f, unit.stats.Get(StatIds.MaxHealth));
                 var progress = snapshot.progression == null ? null : snapshot.progression.Player(pair.Key);
                 b.view.ShowBar(unit == null ? 1f : unit.health / max, myTeam == p.team, progress == null ? 1 : progress.level, cam);
             }
 
-            float dt = Time.deltaTime;
-            foreach (var f in projectiles.Values)
-            {
-                if (f.go == null) continue;
-                Vector3 v0 = f.velocity;
-                f.velocity = v0 + Vector3.down * (f.gravity * dt);
-                f.go.transform.position += (v0 + f.velocity) * (0.5f * dt);
-            }
-
             // Out of the fight (waiting to respawn, or not deployed yet): watch from above.
             if (local != null && !local.Active) ResetCamera();
         }
+
+        /// <summary>After every camera and body has moved: the weapon in hand, what is in flight, and the effects.</summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (client == null || cam == null) return;
+            float dt = Time.deltaTime;
+            fx.Begin(cam);
+            local.DrawWeapon(cam, fx);
+            if (local.ThrowPath > 0f) DrawThrowPath(local.Aimed);
+            foreach (var f in projectiles.Values) Fly(f, dt);
+            for (int i = bolts.Count - 1; i >= 0; i--)
+                if (!FlyBolt(bolts[i], dt)) bolts.RemoveAt(i);
+            for (int i = swings.Count - 1; i >= 0; i--)
+                if (!DrawSwing(swings[i], dt)) swings.RemoveAt(i);
+            fx.End();
+        }
+
+        void Fly(Flying f, float dt)
+        {
+            Vector3 v0 = f.velocity;
+            f.velocity = v0 + Vector3.down * (f.gravity * dt);
+            f.position += (v0 + f.velocity) * (0.5f * dt);
+            f.age += dt;
+            Vector3 at = f.Drawn;
+            if (f.go != null)
+            {
+                f.go.transform.position = at;
+                float yaw = Mathf.Atan2(f.velocity.x, f.velocity.z) * Mathf.Rad2Deg;
+                f.go.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(f.age * 360f * BombTurnsPerSecond, 0f, 0f);
+                fx.Emit(f.look.trail, at, Vector3.up);
+            }
+            else
+            {
+                float length = Mathf.Min(f.look.beam.length, f.velocity.magnitude * f.age);
+                fx.Streak(f.look.beam, at - f.velocity.normalized * length, at);
+            }
+        }
+
+        static bool FlyBolt(Bolt bolt, float dt)
+        {
+            bolt.age += dt;
+            Vector3 along = bolt.to - bolt.from;
+            float flight = along.magnitude / bolt.look.beam.speed;
+            bool done = bolt.age >= flight + (bolt.sticks ? bolt.look.modelLife : 0f);
+            if (done) Destroy(bolt.go);
+            else bolt.go.transform.position = Vector3.Lerp(bolt.from, bolt.to, bolt.age / Mathf.Max(0.001f, flight));
+            return !done;
+        }
+
+        WeaponLook LookOf(string weaponId, int playerId)
+        {
+            var state = client == null || client.Snapshot == null ? null : client.Snapshot.Weapons(playerId);
+            return WeaponLooks.Current.ForWeapon(weaponId, state != null && state.healRounds > 0);
+        }
+
+        /// <summary>The body holding a weapon, if it is on screen.</summary>
+        HeldWeapon HeldBy(int playerId) =>
+            bodies.TryGetValue(playerId, out var b) && b.view != null && b.view.gameObject.activeSelf && b.view.Weapon.Look != null ? b.view.Weapon : null;
 
         /// <summary>
         /// A cloaked player is drawn for their own team, and for an enemy only within the shimmer range of
@@ -219,113 +306,241 @@ namespace DuckAndCover.Game
             switch (e)
             {
                 case ShotFiredEvent shot:
-                    if (shot.playerId == client.PlayerId) break; // drawn already, the moment it was fired
-                    Vector3 from = shot.origin.ToVector3() + Vector3.down * 0.15f;
-                    foreach (var end in shot.ends) Tracer(from, end.ToVector3());
-                    break;
-                case MeleeSwungEvent swung:
-                    if (swung.playerId == client.PlayerId) break; // drawn already, the moment it was swung
-                    DrawSwing(swung.playerId, swung.reach, swung.arcDegrees, swung.origin, swung.direction);
-                    break;
-                case ProjectileLaunchedEvent launched:
                 {
+                    if (shot.playerId == client.PlayerId) break; // drawn already, the moment it was fired
+                    var look = LookOf(shot.weaponId, shot.playerId);
+                    Vector3 from = Fired(shot.playerId, shot.origin.ToVector3() + Vector3.down * 0.15f);
+                    if (shot.ends.Length > 0) fx.Emit(look.flash, from, shot.ends[0].ToVector3() - from);
                     var runner = SessionRunner.Instance;
-                    var weapon = runner != null && runner.Weapons != null ? runner.Weapons.Weapon(launched.weaponId) : null;
-                    bool dart = weapon != null && weapon.splashRadius <= 0f;
-                    var go = Paint.Shape(PrimitiveType.Sphere, effects, "Projectile " + launched.projectileId, launched.origin.ToVector3(),
-                        dart ? new Vector3(0.09f, 0.09f, 0.09f) : Vector3.one * 0.22f, dart ? DartColor : BlastColor, false);
-                    projectiles[launched.projectileId] = new Flying { go = go, velocity = launched.velocity.ToVector3(), gravity = launched.gravity };
+                    var weapon = runner == null || runner.Weapons == null ? null : runner.Weapons.Weapon(shot.weaponId);
+                    for (int i = 0; i < shot.ends.Length; i++)
+                    {
+                        bool onBody = i < shot.hitPlayers.Length && shot.hitPlayers[i] >= 0;
+                        // A shot that ended at the weapon's full range hit nothing.
+                        bool landed = onBody || weapon == null || Vec3.Distance(shot.origin, shot.ends[i]) < weapon.range - 0.1f;
+                        DrawShot(look, from, shot.ends[i].ToVector3(), landed, onBody);
+                    }
                     break;
                 }
+                case MeleeSwungEvent swung:
+                {
+                    var look = LookOf(swung.weaponId, swung.playerId);
+                    if (swung.playerId == client.PlayerId && swung.hitIds.Length > 0) local.SwingStrikes();
+                    foreach (int id in swung.hitIds) MeleeHit(look, id, swung.origin.ToVector3());
+                    break;
+                }
+                case MeleeStartedEvent started:
+                {
+                    if (started.playerId == client.PlayerId) break; // the swing is in the player's own hands
+                    Fired(started.playerId, Vector3.zero);
+                    StartSwing(LookOf(started.weaponId, started.playerId), started);
+                    break;
+                }
+                case ProjectileLaunchedEvent launched:
+                    Launch(launched);
+                    break;
                 case ProjectileExplodedEvent boom:
                 {
+                    Vector3 back = Vector3.up;
                     if (projectiles.TryGetValue(boom.projectileId, out var f))
                     {
+                        if (boom.splashRadius <= 0f) back = -f.velocity;
                         if (f.go != null) Destroy(f.go);
                         projectiles.Remove(boom.projectileId);
                     }
-                    float size = Mathf.Max(0.6f, boom.splashRadius * 2f);
-                    bool splash = boom.splashRadius > 0f;
-                    if (!splash) size = 0.3f; // a dart's small red spatter
-                    var blast = Paint.Shape(PrimitiveType.Sphere, effects, "Blast", boom.point.ToVector3(), Vector3.one * size, splash ? BlastColor : DartColor, false);
-                    Destroy(blast, 0.12f);
+                    fx.Emit(LookOf(boom.weaponId, boom.ownerId).hit, boom.point.ToVector3(), back);
+                    if (boom.directHit >= 0) fx.Emit(WeaponLooks.BodyHit, boom.point.ToVector3(), back);
                     break;
                 }
             }
+        }
+
+        /// <summary>Another player's weapon goes off: play it on their body. Returns the end of the weapon, or a stand-in when they aren't drawn.</summary>
+        Vector3 Fired(int playerId, Vector3 unseen)
+        {
+            var held = HeldBy(playerId);
+            if (held == null) return unseen;
+            held.Fire();
+            return held.Muzzle;
+        }
+
+        void Launch(ProjectileLaunchedEvent launched)
+        {
+            var look = LookOf(launched.weaponId, launched.ownerId);
+            var f = new Flying { look = look, position = launched.origin.ToVector3(), velocity = launched.velocity.ToVector3(), gravity = launched.gravity };
+            if (launched.ownerId == client.PlayerId)
+            {
+                if (local.Active && !local.freeCamera) f.fromHand = local.Muzzle - f.position;
+                local.DrawFlash(fx, look);
+            }
+            else
+            {
+                Vector3 hand = Fired(launched.ownerId, f.position);
+                f.fromHand = hand - f.position;
+                fx.Emit(look.flash, hand, f.velocity);
+            }
+            if (look.model != "dart") f.go = WeaponPart(look, "Projectile " + launched.projectileId, f.Drawn);
+            projectiles[launched.projectileId] = f;
+        }
+
+        /// <summary>The flying part of a weapon's model (a bolt, a bomb) as an object of its own.</summary>
+        GameObject WeaponPart(WeaponLook look, string name, Vector3 position)
+        {
+            var art = HeroWeaponArt.Get(look.art);
+            if (art == null || !art.parts.TryGetValue(look.model, out var mesh)) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(effects, false);
+            go.transform.position = position;
+            // The mesh sits where the hand holds it: centre it, so it turns about itself.
+            var model = new GameObject("Model");
+            model.transform.SetParent(go.transform, false);
+            model.transform.localPosition = -mesh.bounds.center;
+            model.AddComponent<MeshFilter>().sharedMesh = mesh;
+            model.AddComponent<MeshRenderer>().sharedMaterial = art.material;
+            return go;
+        }
+
+        /// <summary>One ray of a shot: its tracer (or bolt), and the mark where it lands, if it does.</summary>
+        void DrawShot(WeaponLook look, Vector3 from, Vector3 to, bool landed, bool onBody)
+        {
+            Vector3 back = from - to;
+            // On a body the mark shows at once: it tells the shooter that the shot counted.
+            fx.Shoot(look.beam, from, to, landed && !onBody ? look.hit : null);
+            if (landed && onBody) fx.Emit(look.hit, to, back);
+            if (onBody && !look.Heals) fx.Emit(WeaponLooks.BodyHit, to, back);
+            if (string.IsNullOrEmpty(look.model) || back.sqrMagnitude < 0.01f) return;
+            var go = WeaponPart(look, "Bolt", from);
+            if (go == null) return;
+            go.transform.rotation = Quaternion.LookRotation(to - from);
+            bolts.Add(new Bolt { go = go, look = look, from = from, to = to, sticks = landed && !onBody });
+        }
+
+        void MeleeHit(WeaponLook look, int targetId, Vector3 swinger)
+        {
+            if (!DrawnFeet(targetId, out Vector3 feet))
+            {
+                var unit = client.Snapshot == null ? null : client.Snapshot.Unit(targetId);
+                if (unit == null) return;
+                feet = unit.position.ToVector3();
+            }
+            Vector3 chest = feet + Vector3.up * 1.1f;
+            Vector3 back = swinger - chest;
+            Vector3 at = chest + back.normalized * 0.35f;
+            fx.Emit(look.hit, at, back);
+            fx.Emit(WeaponLooks.BodyHit, at, back);
         }
 
         /// <summary>
         /// The local player's own shot, drawn the moment the trigger is pulled: each pellet goes to
         /// the first wall or the first body (as drawn right now) it would reach. The server's answer
-        /// decides the damage.
+        /// decides the damage. Healing rounds stop on teammates too.
         /// </summary>
-        public void DrawOwnShot(WeaponDef def, Vec3 origin, Vec3 direction, Vector3 muzzle)
+        public void DrawOwnShot(WeaponDef def, Vec3 origin, Vec3 direction, bool healing)
         {
             var runner = SessionRunner.Instance;
             var rules = runner == null ? null : runner.ClientRules;
             if (rules == null) return;
-            float k = Blend;
+            var look = WeaponLooks.Current.ForWeapon(def.id, healing);
+            Vector3 muzzle = local.Muzzle;
+            local.DrawFlash(fx, look);
             for (int i = 0; i < def.pellets; i++)
             {
                 Vec3 d = SpreadPattern.Direction(direction, i, def.pellets, def.spreadDegrees);
-                float reach = def.range;
-                if (PhysicsWorld.Cast(origin, d, reach, out var wall)) reach = wall.distance;
-                foreach (var pair in bodies)
-                {
-                    var b = pair.Value;
-                    if (b.view == null || !b.view.gameObject.activeSelf) continue;
-                    if (!rules.friendlyFire && b.team == client.Team) continue;
-                    var pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), b.crouched);
-                    if (Hitboxes.Raycast(rules, pose, origin, d, reach, out float hit, out _)) reach = hit;
-                }
-                if (UnitView.Instance != null && UnitView.Instance.Raycast(rules, client.Team, origin, d, reach, out float unitHit)) reach = unitHit;
-                Tracer(muzzle, (origin + d * reach).ToVector3());
+                bool landed = PhysicsWorld.Cast(origin, d, def.range, out var wall);
+                float reach = landed ? wall.distance : def.range;
+                bool onBody = HitsBody(rules, origin, d, healing, ref reach);
+                DrawShot(look, muzzle, (origin + d * reach).ToVector3(), landed || onBody, onBody);
             }
         }
 
-        /// <summary>
-        /// A melee swing: a short-lived fan of blade streaks across the arc, at chest height in front of the
-        /// swinger, so other players see where the axe went. Placeholder until swing animations.
-        /// </summary>
-        public void DrawSwing(int playerId, float reach, float arcDegrees, Vec3 origin, Vec3 direction)
+        /// <summary>Whether the ray meets a body as it is drawn now, enemies only unless <paramref name="everyone"/>. Shortens <paramref name="reach"/> to it.</summary>
+        bool HitsBody(Ruleset rules, Vec3 origin, Vec3 d, bool everyone, ref float reach)
         {
-            Vector3 eye = origin.ToVector3() + Vector3.down * 0.35f;
-            Vector3 level = direction.ToVector3();
-            level.y = 0f;
-            if (level.sqrMagnitude < 1e-6f) return;
-            level = level.normalized;
-            const int Streaks = 7;
-            float half = Mathf.Min(arcDegrees, 160f) * 0.5f;
-            Vector3 last = Vector3.zero;
-            for (int i = 0; i < Streaks; i++)
+            bool found = false;
+            float k = Blend;
+            foreach (var pair in bodies)
             {
-                float a = Mathf.Lerp(-half, half, i / (float)(Streaks - 1));
-                Vector3 tip = eye + Quaternion.Euler(0f, a, 0f) * level * Mathf.Max(0.5f, reach) + Vector3.down * (0.3f * i / (Streaks - 1));
-                if (i > 0) Streak(last, tip, 0.12f + 0.02f * i);
-                last = tip;
+                var b = pair.Value;
+                if (b.view == null || !b.view.gameObject.activeSelf) continue;
+                if (!rules.friendlyFire && !everyone && b.team == client.Team) continue;
+                var pose = new BodyPose(Vector3.Lerp(b.from, b.to, k).ToVec3(), b.crouched);
+                if (Hitboxes.Raycast(rules, pose, origin, d, reach, out float hit, out _)) { reach = hit; found = true; }
             }
+            if (UnitView.Instance != null && UnitView.Instance.Raycast(rules, client.Team, origin, d, reach, out float unitHit)) { reach = unitHit; found = true; }
+            return found;
         }
 
-        void Streak(Vector3 from, Vector3 to, float life)
+        /// <summary>The arc of the throw the player is aiming, flown with the server's own steps so it ends where the bomb will land.</summary>
+        void DrawThrowPath(WeaponDef def)
         {
-            Vector3 along = to - from;
-            float length = along.magnitude;
-            if (length < 0.05f) return;
-            var go = Paint.Block(effects, "Swing", (from + to) * 0.5f, new Vector3(0.06f, 0.06f, length), TracerColor, false);
-            go.transform.rotation = Quaternion.LookRotation(along);
-            Destroy(go, life);
+            var runner = SessionRunner.Instance;
+            var rules = runner == null ? null : runner.ClientRules;
+            if (rules == null) return;
+            Vec3 origin = local.Eye;
+            Vec3 velocity = def.ThrowDirection(MoveMath.AimDirection(local.Yaw, local.Pitch)) * def.projectileSpeed;
+            bool lands = ThrowArc.Trace(origin, velocity, def.projectileGravity, runner.Settings.TickSeconds, rules.projectileMaxSeconds,
+                (Vec3 from, Vec3 d, float length, out HitInfo hit) => StopsThrow(rules, from, d, length, out hit), out var landing, out float seconds);
+            Vector3 eye = origin.ToVector3();
+            fx.ThrowPath(WeaponLooks.Current.ForWeapon(def.id).beam, eye, velocity.ToVector3(), def.projectileGravity, seconds,
+                local.Muzzle - eye, JoinPathSeconds, lands, landing.point.ToVector3(), landing.normal.ToVector3(), local.ThrowPath, def.splashRadius * AimView.Fraction);
         }
 
-        void Tracer(Vector3 from, Vector3 to)
+        bool StopsThrow(Ruleset rules, Vec3 from, Vec3 d, float length, out HitInfo hit)
         {
-            Vector3 along = to - from;
-            float length = along.magnitude;
-            if (length < 0.05f) return;
-            var go = Paint.Block(effects, "Tracer", (from + to) * 0.5f, new Vector3(0.025f, 0.025f, length), TracerColor, false);
-            go.transform.rotation = Quaternion.LookRotation(along);
-            Destroy(go, 0.07f);
-            var spark = Paint.Block(effects, "Impact", to, Vector3.one * 0.09f, TracerColor, false);
-            Destroy(spark, 0.12f);
+            float reach = length;
+            bool found = PhysicsWorld.Cast(from, d, reach, out hit);
+            if (found) reach = hit.distance;
+            // Barriers and drones the other team has put down stop it too.
+            var placed = client.Snapshot == null || client.Snapshot.abilities == null ? null : client.Snapshot.abilities.objects;
+            if (SolidObjects.Raycast(placed, from, d, reach, o => o.team == client.Team && !rules.friendlyFire, out var solid))
+            {
+                hit = solid;
+                reach = solid.distance;
+                found = true;
+            }
+            if (!HitsBody(rules, from, d, false, ref reach)) return found;
+            hit = new HitInfo { kind = HitKind.Player, point = from + d * reach, normal = Vec3.Up, distance = reach, playerId = -1, deviceId = -1, cell = SurfaceCell.None };
+            return true;
+        }
+
+        void StartSwing(WeaponLook look, MeleeStartedEvent swung)
+        {
+            Vector3 forward = swung.direction.ToVector3();
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 1e-6f) return;
+            swings.Add(new Swing
+            {
+                look = look, center = swung.origin.ToVector3() + Vector3.down * 0.35f, forward = forward.normalized, reach = Mathf.Max(0.5f, swung.reach),
+                halfArc = Mathf.Min(swung.arcDegrees, 160f) * 0.5f, age = SwingSeconds * 0.5f - swung.seconds, side = swings.Count % 2 == 0 ? 1f : -1f,
+            });
+        }
+
+        /// <summary>Another player's swing: a band of light that follows the blade across the arc and fades behind it.</summary>
+        bool DrawSwing(Swing swing, float dt)
+        {
+            swing.age += dt;
+            if (swing.age > SwingSeconds + SwingFadeSeconds) return false;
+            const int Slices = 14;
+            for (int i = 0; i < Slices; i++)
+            {
+                float a = i / (float)Slices, b = (i + 1) / (float)Slices;
+                float before = SwingGlow(swing, a), now = SwingGlow(swing, b);
+                if (before <= 0f && now <= 0f) continue;
+                fx.Ribbon(SwingPoint(swing, a, 0.6f), SwingPoint(swing, a, 1f), SwingPoint(swing, b, 0.6f), SwingPoint(swing, b, 1f), swing.look.sweepTint, before, now);
+            }
+            return true;
+        }
+
+        static float SwingGlow(Swing swing, float along)
+        {
+            float since = swing.age - along * SwingSeconds;
+            return since < 0f ? 0f : swing.look.sweepAlpha * Mathf.Clamp01(1f - since / SwingFadeSeconds);
+        }
+
+        static Vector3 SwingPoint(Swing swing, float along, float out01)
+        {
+            float angle = Mathf.Lerp(-swing.halfArc, swing.halfArc, along) * swing.side;
+            return swing.center + Quaternion.Euler(0f, angle, 0f) * swing.forward * (swing.reach * out01) + Vector3.down * (0.3f * along);
         }
     }
 }

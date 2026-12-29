@@ -21,8 +21,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -48,8 +50,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -75,8 +79,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -102,8 +108,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -129,15 +137,17 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 32,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 3.5,
       "splashDamage": 70,
       "splashMinShare": 0.3
     },
     {
       "id": "scrap_rifle",
-      "displayName": "Scrap Rifle",
+      "displayName": "Speargun",
       "kind": 0,
       "automatic": true,
       "fireInterval": 0.15,
@@ -156,8 +166,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -167,11 +179,11 @@
       "displayName": "Greataxe",
       "kind": 2,
       "automatic": true,
-      "fireInterval": 0.75,
+      "fireInterval": 0.96,
       "magazine": 1,
       "reloadSeconds": 0,
       "endless": false,
-      "damage": 60,
+      "damage": 77,
       "headMultiplier": 1,
       "legsMultiplier": 1,
       "pellets": 1,
@@ -183,8 +195,10 @@
       "allyHeal": 0,
       "arcDegrees": 100,
       "maxTargets": 0,
+      "contactSeconds": 0.36,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -210,8 +224,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 30,
       "projectileGravity": 9,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -222,8 +238,8 @@
       "kind": 1,
       "automatic": false,
       "fireInterval": 0.7,
-      "magazine": 6,
-      "reloadSeconds": 2.0,
+      "magazine": 1,
+      "reloadSeconds": 0.9,
       "endless": false,
       "damage": 10,
       "headMultiplier": 1,
@@ -237,8 +253,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
-      "projectileSpeed": 24,
-      "projectileGravity": 12,
+      "contactSeconds": 0,
+      "projectileSpeed": 18,
+      "projectileGravity": 10,
+      "loftDegrees": 8,
       "splashRadius": 2.5,
       "splashDamage": 25,
       "splashMinShare": 0.4
@@ -249,9 +267,9 @@
       "kind": 1,
       "automatic": true,
       "fireInterval": 0.25,
-      "magazine": 1,
-      "reloadSeconds": 0,
-      "endless": true,
+      "magazine": 16,
+      "reloadSeconds": 1.6,
+      "endless": false,
       "damage": 28,
       "headMultiplier": 1.75,
       "legsMultiplier": 0.85,
@@ -264,8 +282,10 @@
       "allyHeal": 0,
       "arcDegrees": 0,
       "maxTargets": 0,
+      "contactSeconds": 0,
       "projectileSpeed": 75,
       "projectileGravity": 0,
+      "loftDegrees": 0,
       "splashRadius": 0,
       "splashDamage": 0,
       "splashMinShare": 0.3
@@ -275,22 +295,19 @@
     {
       "heroId": "",
       "weapons": [
-        "rifle",
-        "pistol"
+        "rifle"
       ]
     },
     {
       "heroId": "bulwark",
       "weapons": [
-        "shotgun",
-        "pistol"
+        "shotgun"
       ]
     },
     {
       "heroId": "lancer",
       "weapons": [
-        "rifle",
-        "pistol"
+        "rifle"
       ]
     },
     {
@@ -302,8 +319,7 @@
     {
       "heroId": "rigger",
       "weapons": [
-        "smg",
-        "pistol"
+        "smg"
       ]
     },
     {

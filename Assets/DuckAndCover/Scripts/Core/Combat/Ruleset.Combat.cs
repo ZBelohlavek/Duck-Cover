@@ -69,6 +69,10 @@ namespace DuckAndCover.Core
         public float fireBurstShots = 1.5f;
         /// <summary>Seconds to put one weapon away and raise another.</summary>
         public float weaponSwitchSeconds = 0.35f;
+        /// <summary>No weapon fires while its owner sprints, nor for this long after: the time it takes to bring it up.</summary>
+        public float sprintRaiseSeconds = 0.2f;
+        /// <summary>How much of that wait the server forgives, since word that a sprint ended can arrive late.</summary>
+        public float sprintRaiseSlack = 0.1f;
         /// <summary>Share of splash damage a player takes from their own explosions.</summary>
         public float selfSplashShare = 0f;
         /// <summary>Projectiles that hit nothing are removed after this many seconds.</summary>
@@ -112,6 +116,7 @@ namespace DuckAndCover.Core
             if (maxRewindSeconds < 0f || shotOriginTolerance <= 0f) e.Add("lag compensation numbers are wrong");
             if (meleeReachUp <= 0f) e.Add("meleeReachUp must be positive");
             if (fireBurstShots < 1f || weaponSwitchSeconds < 0f) e.Add("fireBurstShots must be at least 1");
+            if (sprintRaiseSeconds < 0f || sprintRaiseSlack < 0f || sprintRaiseSlack > sprintRaiseSeconds) e.Add("sprintRaiseSlack must be between 0 and sprintRaiseSeconds");
             if (selfSplashShare < 0f || selfSplashShare > 1f) e.Add("selfSplashShare must be 0..1");
             if (projectileMaxSeconds <= 0f) e.Add("projectileMaxSeconds must be positive");
             if (weaponPushSeconds <= 0f || weaponSlowSeconds <= 0f) e.Add("weaponPushSeconds and weaponSlowSeconds must be positive");
